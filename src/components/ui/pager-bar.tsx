@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/components/providers/language-provider";
 import { useSecurityLook } from "@/lib/ui/security-look";
-import { scrollPageToTop } from "@/lib/ui/scroll-top";
+import { scrollPageToTop, scrollToListTop } from "@/lib/ui/scroll-top";
 
 /** The app frames (dashboard shell, student shell) render this slot at the bottom of the screen. */
 export const PAGE_FOOTER_SLOT_ID = "page-footer-slot";
@@ -91,7 +91,12 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
         disabled={opts.disabled}
         aria-current={opts.active ? "page" : undefined}
         aria-label={opts.ariaLabel}
-        onClick={() => !opts.active && onPageChange?.(p)}
+        onClick={() => {
+          if (opts.active) return;
+          onPageChange?.(p);
+          // Lists that mark their top: the new page's first rows come into view
+          scrollToListTop();
+        }}
         className={cls}
       >
         {label}

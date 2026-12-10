@@ -9,6 +9,7 @@ import React, { useState, useEffect } from "react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { StatCard, StatusBadge, Badge, EmptyState, Modal, Select } from "@/components/ui/primitives";
 import { Card, CardContent } from "@/components/ui/card";
+import { TableFade } from "@/components/ui/table-fade";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { formatDateTime, formatDate, getRelativeTime } from "@/lib/utils";
@@ -37,6 +38,7 @@ import {
   User,
   Shield,
   Car,
+  Footprints,
   AlertCircle,
   ExternalLink,
   Calendar,
@@ -273,11 +275,13 @@ export function ActivityClient({ user }: Props) {
   const searchInputClass =
     "h-10 rounded-full pl-10 pr-4 text-sm focus:ring-4 focus:ring-orange-500/10 focus:border-orange-500/50";
   const tabClass = (active: boolean) =>
-    `inline-flex h-10 sm:h-9 items-center gap-2 px-4 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-      active ? "bg-zinc-900 text-zinc-100 shadow-card" : "text-zinc-500 hover:text-zinc-200"
+    `inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 sm:px-5 text-sm font-semibold whitespace-nowrap transition-[background-color,box-shadow,color] cursor-pointer active:scale-[0.98] ${
+      active
+        ? "bg-gradient-to-b from-[#ff6a55] to-[#e2432b] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_10px_22px_-14px_rgba(210,52,32,0.85)]"
+        : "bg-white text-zinc-200 ring-1 ring-inset ring-zinc-700 hover:bg-orange-50 hover:text-zinc-100 hover:ring-orange-300"
     }`;
   const countChipClass = (active: boolean) =>
-    `rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none ${active ? "bg-orange-500/10 text-orange-400" : "bg-zinc-800/70 text-zinc-500"}`;
+    `min-w-6 rounded-full px-2 py-1 text-center text-xs font-bold leading-none tabular-nums ${active ? "bg-white/25 text-white" : "bg-orange-50 text-orange-600 ring-1 ring-inset ring-orange-200"}`;
 
   // Approved passes not scanned at the gate yet: amber, apart from the real gate scans
   const waitingChipClass = "rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-amber-700";
@@ -447,7 +451,7 @@ export function ActivityClient({ user }: Props) {
                               </button>
       </RowActions>
     ) : (
-      <span className="text-xs text-zinc-500 italic">Completed</span>
+      <span className="text-zinc-600" aria-label="Completed">—</span>
     );
 
   return (
@@ -535,13 +539,13 @@ export function ActivityClient({ user }: Props) {
           {/* Movement Tabs */}
           <div className="space-y-4">
             <div
-              className="inline-flex max-w-full rounded-full bg-zinc-950 p-1 border border-zinc-800 overflow-x-auto scrollbar-none"
+              className="-mx-1 flex max-w-full gap-2 overflow-x-auto px-1 py-1 scrollbar-none"
               role="tablist"
               aria-label="Movement type"
             >
               {/* Tab 1: Entries */}
               <button role="tab" aria-selected={activeTab === "entries"} onClick={() => setActiveTab("entries")} className={tabClass(activeTab === "entries")}>
-                <ArrowDownLeft className="h-4 w-4" />
+                <ArrowDownLeft className="h-[18px] w-[18px]" />
                 Campus Entries
                 <span className={countChipClass(activeTab === "entries")}>{counts.entries}</span>
                 {(counts.entriesWaiting ?? 0) > 0 && <span className={waitingChipClass} title="Approved, not scanned yet">+{counts.entriesWaiting} waiting</span>}
@@ -549,7 +553,7 @@ export function ActivityClient({ user }: Props) {
 
               {/* Tab 2: Exits */}
               <button role="tab" aria-selected={activeTab === "exits"} onClick={() => setActiveTab("exits")} className={tabClass(activeTab === "exits")}>
-                <ArrowUpRight className="h-4 w-4" />
+                <ArrowUpRight className="h-[18px] w-[18px]" />
                 Campus Exits
                 <span className={countChipClass(activeTab === "exits")}>{counts.exits}</span>
                 {(counts.exitsWaiting ?? 0) > 0 && <span className={waitingChipClass} title="Approved, not scanned yet">+{counts.exitsWaiting} waiting</span>}
@@ -557,8 +561,8 @@ export function ActivityClient({ user }: Props) {
 
               {/* Tab 3: Visitors (Parents, Guests & Vendors) */}
               <button role="tab" aria-selected={activeTab === "outsiders"} onClick={() => setActiveTab("outsiders")} className={tabClass(activeTab === "outsiders")}>
-                <UserCheck className="h-4 w-4" />
-                Visitors (Parents, Guests & Vendors)
+                <UserCheck className="h-[18px] w-[18px]" />
+                Visitors <span className="hidden font-medium opacity-80 sm:inline">(Parents, Guests & Vendors)</span>
                 <span className={countChipClass(activeTab === "outsiders")}>{counts.outsiders}</span>
               </button>
             </div>
@@ -592,6 +596,7 @@ export function ActivityClient({ user }: Props) {
                   </div>
                 </div>
 
+                <TableFade busy={day.busy} empty={tabRows.length === 0}>
                 <CardContent className="p-0 sm:p-0">
                   {/* Phones: stacked rows */}
                   <ul className={`sm:hidden ${dt.mobileList}`}>
@@ -635,6 +640,7 @@ export function ActivityClient({ user }: Props) {
                     />
                   )}
                 </CardContent>
+                </TableFade>
               </Card>
             )}
 
@@ -667,6 +673,7 @@ export function ActivityClient({ user }: Props) {
                   </div>
                 </div>
 
+                <TableFade busy={day.busy} empty={tabRows.length === 0}>
                 <CardContent className="p-0 sm:p-0">
                   {/* Phones: stacked rows */}
                   <ul className={`sm:hidden ${dt.mobileList}`}>
@@ -710,6 +717,7 @@ export function ActivityClient({ user }: Props) {
                     />
                   )}
                 </CardContent>
+                </TableFade>
               </Card>
             )}
 
@@ -770,7 +778,8 @@ export function ActivityClient({ user }: Props) {
                     </div>
                   </div>
 
-                  <CardContent className="p-0 sm:p-0">
+                  <TableFade busy={day.busy} empty={tabRows.length === 0}>
+                <CardContent className="p-0 sm:p-0">
                     {/* Phones: one tidy card per visitor — who, why, how they came, in / out times, status */}
                     <ul className="space-y-3 bg-zinc-950 p-3 md:hidden">
                       {pageSlice(filteredOutsiders).map((o) => {
@@ -810,7 +819,7 @@ export function ActivityClient({ user }: Props) {
 
                             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                               <span className="inline-flex items-center gap-1 rounded-full bg-zinc-950 px-2.5 py-1 text-xs font-semibold text-zinc-200 ring-1 ring-inset ring-zinc-800">
-                                <Car className="h-3.5 w-3.5 text-zinc-400" />
+                                {!o.vehicleNumber || /on foot/i.test(o.vehicleNumber) ? <Footprints className="h-3.5 w-3.5 text-zinc-400" /> : <Car className="h-3.5 w-3.5 text-zinc-400" />}
                                 {o.vehicleNumber || "On foot"}
                               </span>
                               {o.gate && (
@@ -873,8 +882,8 @@ export function ActivityClient({ user }: Props) {
                                     </span>
                                   }
                                 />
-                                <p className="text-[11px] text-zinc-500 mt-1 truncate tabular-nums">
-                                  Entered via {o.gate} • {formatDateTime(o.entryTime)}
+                                <p className="text-[11px] text-zinc-500 mt-1 max-w-[17rem] truncate tabular-nums">
+                                  Entered{o.gate ? ` via ${o.gate}` : ""} • {formatDateTime(o.entryTime)}
                                 </p>
                               </td>
 
@@ -883,15 +892,15 @@ export function ActivityClient({ user }: Props) {
 
                               {/* Visiting Target */}
                               <td className={`${dt.td} text-xs`}>
-                                <p className="font-medium text-zinc-200 truncate">{o.visitingStudent}</p>
+                                {o.visitingStudent ? <p className="font-medium text-zinc-200 max-w-[13rem] truncate" title={o.visitingStudent}>{o.visitingStudent}</p> : <span className="text-zinc-600">—</span>}
                               </td>
 
                               {/* Purpose & Vehicle */}
                               <td className={`${dt.td} text-xs`}>
-                                <p className="text-zinc-300 truncate">{o.purpose}</p>
+                                <p className="text-zinc-300 max-w-[15rem] truncate" title={o.purpose}>{o.purpose || "—"}</p>
                                 {o.vehicleNumber && (
-                                  <p className="text-[11px] text-zinc-500 flex items-center gap-1 mt-0.5 truncate">
-                                    <Car className="h-3 w-3 shrink-0" />
+                                  <p className="text-[11px] text-zinc-500 flex max-w-[15rem] items-center gap-1 mt-0.5 truncate">
+                                    {/on foot/i.test(o.vehicleNumber) ? <Footprints className="h-3 w-3 shrink-0" /> : <Car className="h-3 w-3 shrink-0" />}
                                     <span className="truncate">{o.vehicleNumber}</span>
                                   </p>
                                 )}
@@ -942,6 +951,7 @@ export function ActivityClient({ user }: Props) {
                       />
                     )}
                   </CardContent>
+                </TableFade>
                 </Card>
               </div>
             )}

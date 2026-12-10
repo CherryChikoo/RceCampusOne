@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** Soft placeholder rows for a list's very first load (no spinner). */
@@ -21,13 +22,13 @@ export function TableRowsSkeleton({ rows = 6 }: { rows?: number }) {
 
 /**
  * Wraps a table / list. While `busy`, a soft white translucent veil fades in over the
- * rows already on screen (no spinner, no layout change). With nothing to show yet
+ * rows already on screen with a coral "Loading…" spinner (no layout change). With nothing to show yet
  * (`empty`), soft skeleton rows stand in for the rows on the first load.
  */
 export function TableFade({ busy, empty = false, className, children }: { busy: boolean; empty?: boolean; className?: string; children: ReactNode }) {
   const first = busy && empty;
   return (
-    <div className={cn("relative", className)} aria-busy={busy}>
+    <div className={cn("relative", className)} aria-busy={busy} data-list-top="">
       {first ? <TableRowsSkeleton /> : children}
       <div
         aria-hidden="true"
@@ -35,7 +36,14 @@ export function TableFade({ busy, empty = false, className, children }: { busy: 
           "pointer-events-none absolute inset-0 z-10 rounded-[inherit] bg-white/60 transition-opacity duration-200 ease-out motion-reduce:transition-none",
           busy && !first ? "pointer-events-auto opacity-100" : "opacity-0"
         )}
-      />
+      >
+        {/* The same coral "Loading…" as Security's lists, near the top of the rows */}
+        <div className="flex justify-center pt-20">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-orange-600 shadow-[0_8px_20px_-12px_rgba(207,62,37,0.55)] ring-1 ring-orange-200">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading…
+          </span>
+        </div>
+      </div>
     </div>
   );
 }

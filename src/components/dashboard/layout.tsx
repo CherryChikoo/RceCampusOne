@@ -491,7 +491,7 @@ export function DashboardLayout({
           </div>
 
           {/* More above: the same small round button, pointing up (tap to scroll up) */}
-          <div className={cn("flex justify-center transition-[height,opacity] duration-200", navMore.up ? "h-6 opacity-100" : "pointer-events-none h-0 opacity-0")}>
+          <div className={cn("flex justify-center transition-opacity duration-200", navMore.up || navMore.down ? "h-6" : "h-0", navMore.up ? "opacity-100" : "pointer-events-none opacity-0")}>
             <button
               type="button"
               tabIndex={navMore.up ? 0 : -1}
@@ -587,7 +587,7 @@ export function DashboardLayout({
           </nav>
           </div>
           {/* More below: a small round ▾ in the gap under the list (tap to scroll down) */}
-          <div className={cn("flex justify-center transition-[height,opacity] duration-200", navMore.down ? "h-6 opacity-100" : "pointer-events-none h-0 opacity-0")}>
+          <div className={cn("flex justify-center transition-opacity duration-200", navMore.up || navMore.down ? "h-6" : "h-0", navMore.down ? "opacity-100" : "pointer-events-none opacity-0")}>
             <button
               type="button"
               tabIndex={navMore.down ? 0 : -1}

@@ -10,6 +10,21 @@ export function scrollPageToTop() {
   window.scrollTo({ top: 0 });
 }
 
+/** After a page change: the list's top (marked data-list-top) glides up under the floating top bar */
+export function scrollToListTop() {
+  if (typeof document === "undefined") return;
+  const el = document.querySelector<HTMLElement>("[data-list-top]");
+  if (!el) return;
+  const area = pageArea();
+  if (area) {
+    const bar = parseFloat(getComputedStyle(area).getPropertyValue("--bar-top")) || 76;
+    const top = el.getBoundingClientRect().top - area.getBoundingClientRect().top + area.scrollTop - bar - 12;
+    area.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  } else {
+    window.scrollTo({ top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - 88), behavior: "smooth" });
+  }
+}
+
 /** The portal's page scroll area (or the window) */
 function pageArea() {
   return typeof document === "undefined" ? null : document.querySelector<HTMLElement>("[data-page-scroll]");
