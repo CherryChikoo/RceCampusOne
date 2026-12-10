@@ -12,6 +12,7 @@
   --font-sans: var(--font-poppins), var(--font-telugu), ui-sans-serif, system-ui, sans-serif;
   --font-poppins: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-poppins), var(--font-telugu), ui-sans-serif, system-ui, sans-serif;
+  --font-brand: var(--font-jakarta), var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
 
   /* Neutrals (light theme; low numbers = text, high numbers = surfaces) */
   --color-zinc-50: #0f0f11;

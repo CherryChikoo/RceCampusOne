@@ -9,6 +9,7 @@ import { broadcastSessionEvent, hardNavigate, prefetchPreload } from "@/stores/a
 import { SigningInOverlay, type SigningInStep } from "@/components/ui/signing-in-overlay";
 import { resetActivity } from "@/lib/signed-out";
 import { timeoutSignal } from "@/lib/timeout-signal";
+import { CampusOneLogo } from "@/components/ui/campus-one-logo";
 
 /** Signed in but the dashboard has not opened after this long: open it as a full page */
 const SIGNED_IN_FALLBACK_MS = 5_000;
@@ -177,7 +178,11 @@ export function LoginForm() {
           />
 
           <div className="mt-6 sm:mt-7 text-center">
-            <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-tight text-zinc-100">{t("Sign in to CampusOne")}</h1>
+            <h1 className="text-zinc-100">
+              <span className="sr-only">{t("Sign in to CampusOne")}</span>
+              <CampusOneLogo className="text-[34px] sm:text-[40px]" />
+            </h1>
+            <p className="mt-1.5 text-sm text-zinc-500">{t("Sign in to continue")}</p>
           </div>
 
           {notice && !error && (

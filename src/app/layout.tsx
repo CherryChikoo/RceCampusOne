@@ -31,6 +31,14 @@ const outfit = localFont({
   variable: "--font-outfit",
 });
 
+// CampusOne word logo (Plus Jakarta Sans ExtraBold, one small file, kept in the app too)
+const brand = localFont({
+  src: "./fonts/plus-jakarta-800.woff2",
+  weight: "800",
+  display: "swap",
+  variable: "--font-jakarta",
+});
+
 // Telugu letters for the Security screens (Poppins has none). Not preloaded, and
 // limited to Telugu letters: the browser only fetches it when Telugu text is on
 // screen, so other pages pay nothing.
@@ -71,7 +79,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${poppins.variable} ${outfit.variable} ${telugu.variable}`} data-scroll-behavior="smooth">
+    <html lang="en" className={`${poppins.variable} ${outfit.variable} ${brand.variable} ${telugu.variable}`} data-scroll-behavior="smooth">
       <body className="font-sans min-h-[100dvh] bg-zinc-950 text-zinc-100 antialiased">
         <NextTopLoader color="#f2492f" showSpinner={false} />
         <VersionWatcher />

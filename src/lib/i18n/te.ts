@@ -52,6 +52,7 @@ export const te: Record<string, string> = {
   "Go Back": "వెనక్కి వెళ్ళండి",
 
   // ─── Sign in ──────────────────────────────────────────────
+  "Sign in to continue": "కొనసాగించడానికి సైన్ ఇన్ చేయండి",
   "Sign in to CampusOne": "CampusOne‌లోకి సైన్ ఇన్ చేయండి",
   "Campus gate passes for students, faculty and staff.": "విద్యార్థులు, అధ్యాపకులు మరియు సిబ్బంది కోసం క్యాంపస్ గేట్ పాస్‌లు.",
   Email: "ఇమెయిల్",

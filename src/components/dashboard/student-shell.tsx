@@ -13,6 +13,7 @@ import { SigningOutOverlay } from "@/components/ui/signing-out-overlay";
 import { useT } from "@/components/providers/language-provider";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { useGlassSupport } from "@/lib/ui/bar-space";
+import { CampusOneLogo } from "@/components/ui/campus-one-logo";
 
 /**
  * Minimal student layout: a slim top bar (brand, student, sign out) and the
@@ -54,7 +55,7 @@ export function StudentShell({
               <Image src="/brand/logo-mark.webp" alt="Ramachandra College of Engineering" width={28} height={28} priority />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-[15px] font-semibold tracking-tight">CampusOne</p>
+              <CampusOneLogo className="block text-[16px] text-zinc-100" />
               <p className="truncate text-xs text-zinc-500" title={userEmail}>
                 {userName}
               </p>

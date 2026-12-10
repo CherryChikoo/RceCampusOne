@@ -7,6 +7,7 @@ import { hardNavigate, logoutAndClear } from "@/stores/app-store";
 import { resetActivity } from "@/lib/signed-out";
 import { timeoutSignal } from "@/lib/timeout-signal";
 import { passwordProblem } from "@/lib/auth/set-password";
+import { CampusOneLogo } from "@/components/ui/campus-one-logo";
 
 const INPUT =
   "h-12 w-full rounded-2xl border border-transparent bg-[#eef0f3] pl-11 pr-12 text-base sm:text-[15px] text-zinc-100 placeholder:text-zinc-500 outline-none transition-colors focus:border-orange-500/50 focus:bg-white focus:ring-4 focus:ring-orange-500/10";
@@ -86,7 +87,10 @@ export function SetPasswordForm({ home }: { home: string }) {
               sizes="(max-width: 640px) 85vw, 360px"
               className="mx-auto h-auto w-full max-w-[300px] sm:max-w-[340px]"
             />
-            <h1 className="mt-6 sm:mt-7 text-center text-[22px] sm:text-[26px] font-semibold tracking-tight text-zinc-100">
+            <div className="mt-5 sm:mt-6 text-center text-zinc-100">
+              <CampusOneLogo className="text-[30px] sm:text-[34px]" />
+            </div>
+            <h1 className="mt-3 text-center text-[19px] sm:text-[21px] font-semibold tracking-tight text-zinc-100">
               {t("Set your password")}
             </h1>
 

@@ -12,6 +12,7 @@ import { logoutAndClear, useAppStore } from "@/stores/app-store";
 import { SigningOutOverlay } from "@/components/ui/signing-out-overlay";
 import { LanguageToggle, useT } from "@/components/providers/language-provider";
 import { Tooltip } from "@/components/ui/tooltip";
+import { CampusOneLogo } from "@/components/ui/campus-one-logo";
 import { PAGE_FOOTER_SLOT_ID } from "@/components/ui/pager-bar";
 import { PasswordChangedNotice } from "@/components/users/password-changed-notice";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -92,7 +93,7 @@ interface DashboardLayoutProps {
   avatarUrl?: string | null;
 }
 
-/** College mark + "CampusOne" + the role line (labels hide when the sidebar is collapsed). */
+/** College mark + the CampusOne logo + the role line (labels hide when the sidebar is collapsed). */
 function BrandMark({ compact = false, roleLine, phoneLogoOnly = false }: { compact?: boolean; roleLine: string; phoneLogoOnly?: boolean }) {
   return (
     <div className="flex items-center min-w-0">
@@ -108,7 +109,7 @@ function BrandMark({ compact = false, roleLine, phoneLogoOnly = false }: { compa
         )}
       >
         {/* Just the name of the portal (the person's designation is in the top bar) */}
-        <span className="text-base font-semibold text-zinc-100 tracking-tight leading-tight truncate">CampusOne</span>
+        <CampusOneLogo className="text-[18px] text-zinc-100" />
       </div>
     </div>
   );
