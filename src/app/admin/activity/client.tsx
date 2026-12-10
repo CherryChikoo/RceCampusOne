@@ -1088,140 +1088,7 @@ export function ActivityClient({ user }: Props) {
         title="Record Details"
       >
         {selectedRecord?.permissionId && <PassFullDetails permissionId={selectedRecord.permissionId} preview={selectedRecord} />}
-        {selectedRecord && !selectedRecord.permissionId && (
-          <div className="space-y-5">
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="text-lg font-medium text-zinc-100 min-w-0 break-words">
-                {selectedRecord.student?.profile?.name || selectedRecord.name || "Unknown"}
-              </h3>
-              <StatusBadge status={selectedRecord.type || selectedRecord.status} pass={selectedRecord} />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {selectedRecord.category && (
-                <div>
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Category</p>
-                  <p className="mt-0.5 text-sm text-zinc-200 break-words">{selectedRecord.category}</p>
-                </div>
-              )}
-              {/* Outsider phone or Student phone */}
-              {(selectedRecord.phone || selectedRecord.student?.profile?.phone) && (
-                <div>
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Phone</p>
-                  <p className="mt-0.5 text-sm text-zinc-200 break-words">{selectedRecord.phone || selectedRecord.student?.profile?.phone}</p>
-                </div>
-              )}
-              {/* Student email */}
-              {selectedRecord.student?.profile?.email && (
-                <div>
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Email</p>
-                  <p className="mt-0.5 text-sm text-zinc-200 break-words">{selectedRecord.student.profile.email}</p>
-                </div>
-              )}
-              {/* Outsider purpose or Student permission purpose */}
-              {(selectedRecord.purpose || selectedRecord.permission?.purpose) && (
-                <div className="sm:col-span-2">
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Purpose</p>
-                  <p className="mt-0.5 text-sm text-zinc-200 break-words">{selectedRecord.purpose || selectedRecord.permission?.purpose}</p>
-                </div>
-              )}
-              {selectedRecord.permission?.destination && (
-                <div className="sm:col-span-2">
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Destination</p>
-                  <p className="mt-0.5 text-sm text-zinc-200 break-words">{selectedRecord.permission.destination}</p>
-                </div>
-              )}
-              {selectedRecord.visitingStudent && (
-                <div className="sm:col-span-2">
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Visiting</p>
-                  <p className="mt-0.5 text-sm text-zinc-200 break-words">{selectedRecord.visitingStudent}</p>
-                </div>
-              )}
-              {selectedRecord.vehicleNumber && (
-                <div className="sm:col-span-2">
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Vehicle Number</p>
-                  <p className="mt-0.5 text-sm text-zinc-200 break-words">{selectedRecord.vehicleNumber}</p>
-                </div>
-              )}
-              {selectedRecord.student?.isFaculty && (
-                <div>
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Role</p>
-                  <p className="mt-0.5 text-sm text-zinc-200 break-words">Faculty{selectedRecord.student.designation ? ` • ${selectedRecord.student.designation}` : ""}</p>
-                </div>
-              )}
-              {selectedRecord.student?.studentRoll && (
-                <div>
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">{selectedRecord.student?.isFaculty ? "Employee ID" : "Roll Number"}</p>
-                  <p className="mt-0.5 text-sm text-zinc-200 break-words">{selectedRecord.student.studentRoll}</p>
-                </div>
-              )}
-              {selectedRecord.visitPass?.hostName && (
-                <div className="sm:col-span-2">
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Meeting</p>
-                  <p className="mt-0.5 text-sm text-zinc-200 break-words">
-                    {selectedRecord.visitPass.hostName}
-                    {" · "}
-                    {selectedRecord.visitPass.status === "EXITED" && exitedWithoutHost(selectedRecord.visitPass.exitMethod)
-                      ? `Left without host confirmation${selectedRecord.visitPass.exitedByName ? ` (exit marked by ${selectedRecord.visitPass.exitedByName})` : ""}`
-                      : selectedRecord.visitPass.status === "INSIDE"
-                      ? "Meeting not marked completed"
-                      : `Meeting completed by host${selectedRecord.visitPass.metAt ? ` at ${formatDateTime(selectedRecord.visitPass.metAt)}` : ""}`}
-                  </p>
-                </div>
-              )}
-              {selectedRecord.gate?.name ? (
-                <div>
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Gate</p>
-                  <p className="mt-0.5 text-sm text-zinc-200 break-words">{selectedRecord.gate.name}</p>
-                </div>
-              ) : selectedRecord.gate ? (
-                <div>
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Gate</p>
-                  <p className="mt-0.5 text-sm text-zinc-200 break-words">{selectedRecord.gate}</p>
-                </div>
-              ) : null}
-              {selectedRecord.securityUser?.profile?.name && (
-                <div>
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Processed By</p>
-                  <p className="mt-0.5 text-sm text-zinc-200 break-words">{selectedRecord.securityUser.profile.name}</p>
-                </div>
-              )}
-              {selectedRecord.createdAt ? (
-                <div className="sm:col-span-2">
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Timestamp</p>
-                  <p className="mt-0.5 text-sm text-zinc-200 break-words">{formatDateTime(selectedRecord.createdAt)}</p>
-                </div>
-              ) : selectedRecord.entryTime ? (
-                <div className="sm:col-span-2">
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Entry Time</p>
-                  <p className="mt-0.5 text-sm text-zinc-200 break-words">{formatDateTime(selectedRecord.entryTime)}</p>
-                </div>
-              ) : null}
-              {selectedRecord.exitTime && (
-                <div className="sm:col-span-2">
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Exit Time</p>
-                  <p className="mt-0.5 text-sm text-zinc-200 break-words">{formatDateTime(selectedRecord.exitTime)}</p>
-                </div>
-              )}
-            </div>
-
-            {/* Display photo for outsiders or student movements */}
-            {(selectedRecord.photoUrl || selectedRecord.imagePath) && (
-              <div className="pt-4 border-t border-zinc-800">
-                <p className="text-[11px] uppercase tracking-wider text-zinc-500 mb-2">Captured Photo</p>
-                <div className="rounded-2xl overflow-hidden border border-zinc-800 bg-zinc-950 flex justify-center items-center max-h-64">
-                  {signedPhotoUrl ? (
-                    <img src={signedPhotoUrl} alt="Captured Photo" decoding="async" className="max-h-full object-contain" />
-                  ) : (
-                    <div className="animate-pulse bg-zinc-950 w-full h-full min-h-[120px] flex items-center justify-center">
-                      <span className="text-xs text-zinc-500">Loading photo...</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+        {selectedRecord && !selectedRecord.permissionId && <RecordDetails r={selectedRecord} photoUrl={signedPhotoUrl} />}
       </Modal>
 
       {/* The host has not marked the meeting completed: Main Admin may still mark the exit */}
@@ -1234,5 +1101,153 @@ export function ActivityClient({ user }: Props) {
         onConfirm={() => exitFor && void handleMarkExited(exitFor.id, true)}
       />
     </>
+  );
+}
+
+/** A gate record (visitor visit or a gate scan without a pass): the premium details layout */
+function RecordDetails({ r, photoUrl }: { r: any; photoUrl: string | null | undefined }) {
+  const name: string = r.student?.profile?.name || r.name || "Unknown";
+  const initialsOf = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?";
+  const phone: string | undefined = r.phone || r.student?.profile?.phone;
+  const purpose: string | undefined = r.purpose || r.permission?.purpose;
+  const gate: string | undefined = r.gate?.name || (typeof r.gate === "string" ? r.gate : undefined);
+  const isVisitor = !!r.entryTime || !!r.category;
+  const inside = r.status === "INSIDE";
+  const onFoot = !r.vehicleNumber || /on foot/i.test(r.vehicleNumber);
+  const meeting = r.visitPass?.hostName
+    ? `${r.visitPass.hostName} · ${
+        r.visitPass.status === "EXITED" && exitedWithoutHost(r.visitPass.exitMethod)
+          ? `Left without host confirmation${r.visitPass.exitedByName ? ` (exit marked by ${r.visitPass.exitedByName})` : ""}`
+          : r.visitPass.status === "INSIDE"
+          ? "Meeting not marked completed"
+          : `Meeting completed by host${r.visitPass.metAt ? ` at ${formatDateTime(r.visitPass.metAt)}` : ""}`
+      }`
+    : null;
+  const rows: [string, React.ReactNode][] = (
+    [
+      ["Email", r.student?.profile?.email],
+      ["Role", r.student?.isFaculty ? `Faculty${r.student.designation ? ` • ${r.student.designation}` : ""}` : null],
+      ["Destination", r.permission?.destination],
+      ["Visiting", r.visitingStudent],
+      ["Meeting", meeting],
+      [
+        "Came by",
+        isVisitor || r.vehicleNumber ? (
+          <span className="inline-flex items-center gap-1.5">
+            {onFoot ? <Footprints className="h-4 w-4 text-zinc-500" aria-hidden="true" /> : <Car className="h-4 w-4 text-zinc-500" aria-hidden="true" />}
+            {r.vehicleNumber || "On foot"}
+          </span>
+        ) : null,
+      ],
+      ["Gate", gate],
+      ["Recorded by", r.securityUser?.profile?.name],
+    ] as [string, React.ReactNode][]
+  ).filter(([, v]) => v !== null && v !== undefined && v !== "" && v !== false);
+
+  return (
+    <div className="space-y-4">
+      {/* Who: avatar, name, category / ID and phone; status on the right */}
+      <div className="rounded-3xl border border-orange-500/15 bg-white p-4 sm:p-5">
+        <div className="flex items-start gap-3.5">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-[#ff6a55] to-[#e2432b] text-base font-bold text-white shadow-[0_10px_22px_-14px_rgba(210,52,32,0.85)]">
+            {initialsOf}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-3">
+              <p className="min-w-0 text-xl font-semibold leading-snug text-zinc-100 break-words">{name}</p>
+              {isVisitor ? (
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${
+                    inside ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-zinc-950 text-zinc-400 ring-zinc-800"
+                  }`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${inside ? "bg-emerald-500" : "bg-zinc-500"}`} aria-hidden="true" />
+                  {inside ? "On campus" : "Exited"}
+                </span>
+              ) : (
+                <StatusBadge status={r.type || r.status} pass={r} />
+              )}
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {r.category && (
+                <span className="rounded-lg bg-orange-500/10 px-2.5 py-1 text-xs font-semibold tracking-wide text-orange-700">{r.category}</span>
+              )}
+              {r.student?.studentRoll && (
+                <span className="rounded-lg bg-orange-500/10 px-2.5 py-1 text-xs font-semibold tracking-wide text-orange-700 tabular-nums">{r.student.studentRoll}</span>
+              )}
+              {phone && (
+                <a href={`tel:${phone}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-300 tabular-nums hover:text-orange-600">
+                  <Phone className="h-3.5 w-3.5" aria-hidden="true" /> {phone}
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {purpose && (
+          <div className="mt-4 rounded-2xl bg-zinc-950 px-3.5 py-2.5">
+            <p className="text-xs font-medium text-zinc-500">Purpose</p>
+            <p className="mt-0.5 text-[15px] font-medium text-zinc-100 break-words">{purpose}</p>
+          </div>
+        )}
+
+        {/* When: In and Out side by side (a single gate scan shows its one time) */}
+        <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          {isVisitor ? (
+            <>
+              <TimeBox tone="in" label="Came in" time={r.entryTime} note={gate ? `via ${gate}` : null} />
+              <TimeBox tone="out" label="Went out" time={r.exitTime} note={r.exitTime ? null : "Still on campus"} />
+            </>
+          ) : r.createdAt ? (
+            <TimeBox tone={r.type === "EXIT" ? "out" : "in"} label={r.type === "EXIT" ? "Exit" : "Entry"} time={r.createdAt} note={gate ? `via ${gate}` : null} />
+          ) : null}
+        </div>
+      </div>
+
+      {/* More details: label / value rows */}
+      {rows.length > 0 && (
+        <section className="rounded-2xl border border-zinc-800/80 bg-white px-4 py-2">
+          <dl className="divide-y divide-zinc-800/60">
+            {rows.map(([k, v]) => (
+              <div key={k} className="flex min-w-0 items-baseline justify-between gap-4 py-2.5">
+                <dt className="shrink-0 text-[13px] text-zinc-500">{k}</dt>
+                <dd className="min-w-0 break-words text-right text-sm font-medium text-zinc-100">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {/* Photo taken at the gate */}
+      {(r.photoUrl || r.imagePath) && (
+        <section className="rounded-2xl border border-zinc-800/80 bg-white p-3">
+          <p className="mb-2 px-1 text-[13px] text-zinc-500">Photo at the gate</p>
+          <div className="flex max-h-64 items-center justify-center overflow-hidden rounded-xl bg-zinc-950">
+            {photoUrl ? (
+              <img src={photoUrl} alt={`${name} at the gate`} decoding="async" className="max-h-64 object-contain" />
+            ) : (
+              <div className="flex min-h-[120px] w-full animate-pulse items-center justify-center">
+                <span className="text-xs text-zinc-500">Loading photo…</span>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** One time box: green for coming in, coral for going out */
+function TimeBox({ tone, label, time, note }: { tone: "in" | "out"; label: string; time?: string | Date | null; note?: string | null }) {
+  const isIn = tone === "in";
+  return (
+    <div className={`rounded-2xl px-3.5 py-3 ring-1 ring-inset ${isIn ? "bg-emerald-50 ring-emerald-200" : time ? "bg-orange-50 ring-orange-200" : "bg-zinc-950 ring-zinc-800"}`}>
+      <p className={`flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide ${isIn ? "text-emerald-700" : time ? "text-[#b4412c]" : "text-zinc-400"}`}>
+        {isIn ? <ArrowDownLeft className="h-3.5 w-3.5" aria-hidden="true" /> : <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />}
+        {label}
+      </p>
+      <p className="mt-1 text-[15px] font-semibold tabular-nums text-zinc-100">{time ? formatDateTime(time) : "—"}</p>
+      {note && <p className="mt-0.5 text-xs text-zinc-500">{note}</p>}
+    </div>
   );
 }
