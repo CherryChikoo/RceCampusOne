@@ -110,6 +110,8 @@ interface Props {
   gates: any[];
   currentPage: number;
   currentRole: string;
+  /** Filters from the address (a dashboard card: ?status=DISABLED / OUT) */
+  initialFilters?: Record<string, string>;
   /** When the server read initialUsers (the page may have been pre-loaded earlier) */
   loadedAt: number;
 }
@@ -122,6 +124,7 @@ export function UserManagementClient({
   gates,
   currentPage,
   currentRole,
+  initialFilters,
   loadedAt,
 }: Props) {
   const router = useRouter();
@@ -129,7 +132,7 @@ export function UserManagementClient({
   const [searchQuery, setSearchQuery] = useState("");
   // Search + filters run on the server, over every page (not only the 20 rows on screen)
   const q = useDebounced(searchQuery);
-  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [filters, setFilters] = useState<Record<string, string>>(() => initialFilters ?? {});
   // Phones: the filters fold away behind one button
   const [showFilters, setShowFilters] = useState(false);
   const setFilter = (key: string, value: string) => {
@@ -147,7 +150,7 @@ export function UserManagementClient({
   const [role, setRole] = useState(currentRole);
   const [page, setPage] = useState(currentPage);
   useState(() => {
-    seedGateData(usersKey(currentRole, currentPage), initialUsers, loadedAt);
+    seedGateData(usersKey(currentRole, currentPage, "", initialFilters ?? {}), initialUsers, loadedAt);
     return 0;
   });
   const list = useGateData<any>(
@@ -810,6 +813,7 @@ export function UserManagementClient({
               <option value="ALL">Status</option>
               <option value="ACTIVE">Active</option>
               <option value="DISABLED">Disabled</option>
+              {(role === "STUDENT" || role === "FACULTY" || role === "ALL") && <option value="OUT">Out now</option>}
               {(role === "STUDENT" || role === "ALL") && <option value="GRADUATED">Graduated</option>}
             </FilterSelect>
             {anyFilter && (

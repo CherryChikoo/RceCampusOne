@@ -75,21 +75,24 @@ export function AdminDashboardClient({ user }: Props) {
           <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
             <StatCard
               title="Students"
+              href="/admin/users?role=STUDENT"
               value={n(stats.totalStudents)}
               icon={<GraduationCap />}
               description={`${n(stats.boysHostellers)} boys · ${n(stats.ladiesHostellers)} girls · ${n(stats.dayScholars)} day`}
             />
             <StatCard
               title="Faculty"
+              href="/admin/users?role=FACULTY"
               value={n(stats.facultyOnly)}
               icon={<BookOpen />}
               description="Teaching staff"
             />
-            <StatCard title="Wardens" value={n(stats.totalWardens)} icon={<Home />} description="Hostel wardens" />
-            <StatCard title="Security" value={n(stats.totalSecurity)} icon={<Shield />} description={`+ ${n(stats.supervisors)} supervisor${n(stats.supervisors) === 1 ? "" : "s"}`} />
-            <StatCard title="HODs" value={n(stats.hods)} icon={<Building2 />} description={`+ ${n(stats.deansDirectors)} Dean / Director`} />
+            <StatCard title="Wardens" href="/admin/users?role=WARDEN" value={n(stats.totalWardens)} icon={<Home />} description="Hostel wardens" />
+            <StatCard title="Security" href="/admin/users?role=SECURITY" value={n(stats.totalSecurity)} icon={<Shield />} description={`+ ${n(stats.supervisors)} supervisor${n(stats.supervisors) === 1 ? "" : "s"}`} />
+            <StatCard title="HODs" href="/admin/users?role=FACULTY_ADMIN" value={n(stats.hods)} icon={<Building2 />} description={`+ ${n(stats.deansDirectors)} Dean / Director`} />
             <StatCard
               title="Disabled"
+              href={`/admin/users?role=${(stats as any).disabledRole || "ALL"}&status=DISABLED`}
               value={n(stats.disabledAccounts)}
               icon={<UserX />}
               description="Can't sign in"
@@ -103,11 +106,12 @@ export function AdminDashboardClient({ user }: Props) {
           <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
             <StatCard
               title="Students out"
+              href="/admin/users?role=STUDENT&status=OUT"
               value={n(stats.studentsOut)}
               icon={<LogOut />}
               description={`${n(stats.hostellersOut)} hostellers · ${n(stats.dayScholarsOut)} day scholars`}
             />
-            <StatCard title="Faculty out" value={n(stats.facultyOut)} icon={<Briefcase />} description="On an exit pass" />
+            <StatCard title="Faculty out" href="/admin/users?role=FACULTY&status=OUT" value={n(stats.facultyOut)} icon={<Briefcase />} description="On an exit pass" />
             <StatCard title="Visitors inside" value={n(stats.visitorsInside)} icon={<Users />} description="Not checked out" />
             <StatCard
               title="Overdue"

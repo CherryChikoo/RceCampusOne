@@ -5,15 +5,18 @@ import { UserManagementClient } from "./client";
 export default async function AdminUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; role?: string }>;
+  searchParams: Promise<{ page?: string; role?: string; status?: string }>;
 }) {
   const resolvedParams = await searchParams;
   const page = parseInt(resolvedParams.page || "1");
-  const roleFilter = resolvedParams.role && resolvedParams.role !== "ALL" ? resolvedParams.role : "STUDENT";
+  // ?role=ALL only together with a status (e.g. every disabled account); otherwise Students first
+  const status = ["ACTIVE", "DISABLED", "OUT", "GRADUATED"].includes(resolvedParams.status ?? "") ? resolvedParams.status! : "";
+  const roleFilter = resolvedParams.role === "ALL" && status ? "ALL" : resolvedParams.role && resolvedParams.role !== "ALL" ? resolvedParams.role : "STUDENT";
+  const initialFilters: Record<string, string> = status ? { status } : {};
 
   const user = await requireRole("ADMIN");
   const [usersData, faculty, wardens, gates] = await Promise.all([
-    getUsers(page, 15, roleFilter), // Changed from 25 to 15
+    getUsers(page, 15, roleFilter === "ALL" ? undefined : roleFilter, initialFilters),
     getAllFaculty(),
     getAllWardens(),
     getAllGates(),
@@ -28,6 +31,7 @@ export default async function AdminUsersPage({
       gates={gates}
       currentPage={page}
       currentRole={roleFilter}
+      initialFilters={initialFilters}
       loadedAt={Date.now()}
     />
   );

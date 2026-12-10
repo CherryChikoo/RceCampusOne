@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { T } from "@/components/providers/language-provider";
 import { createPortal } from "react-dom";
 import { lockPageScroll } from "@/lib/ui/scroll-lock";
-import { Ban, CheckCheck, CheckCircle2, Clock, Hourglass, LogIn, LogOut, XCircle, type LucideIcon } from "lucide-react";
+import { Ban, CheckCheck, CheckCircle2, ChevronRight, Clock, Hourglass, LogIn, LogOut, XCircle, type LucideIcon } from "lucide-react";
+import Link from "next/link";
 
 // ──────────────────────────────────────────────────────────────
 // Badge
@@ -210,6 +211,8 @@ interface StatCardProps {
   /** Meaning; when left out it is worked out from the title */
   tone?: StatTone;
   className?: string;
+  /** Tap the card to open that list (already filtered) */
+  href?: string;
 }
 
 /** A titled group of StatCards, so a dashboard's counts read in sections (Today, Gate, People…). */
@@ -269,6 +272,7 @@ export function StatCard({
   description,
   tone,
   className,
+  href,
 }: StatCardProps) {
   const kind = tone ?? toneFromTitle(title);
   const look = CORAL;
@@ -276,15 +280,22 @@ export function StatCard({
   // Zero: calm and faded. Needs action (e.g. Overdue above 0): the whole card is tinted.
   const zero = count === 0;
   const attention = NEEDS_ACTION.includes(kind) && count !== null && count > 0;
-  return (
+  const card = (
     <div
       title={description}
       className={cn(
         "glass-card relative min-w-0 overflow-hidden rounded-3xl p-4 sm:p-5 flex flex-col gap-4 sm:gap-5",
         attention && "glass-card-hot",
+        href && "h-full transition-[transform,box-shadow] duration-200 group-hover:-translate-y-0.5 group-active:scale-[0.99]",
         className
       )}
     >
+      {href && (
+        <ChevronRight
+          className="absolute right-4 top-4 h-5 w-5 text-orange-400 opacity-60 transition-[opacity,transform] duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 sm:right-5 sm:top-5"
+          aria-hidden="true"
+        />
+      )}
       <span
         className={cn(
           "stat-tile flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-2xl transition-opacity [&>svg]:h-[18px] [&>svg]:w-[18px] sm:[&>svg]:h-5 sm:[&>svg]:w-5",
@@ -313,6 +324,12 @@ export function StatCard({
         )}
       </div>
     </div>
+  );
+  if (!href) return card;
+  return (
+    <Link href={href} className="group block min-w-0 rounded-3xl outline-none focus-visible:ring-4 focus-visible:ring-orange-500/25">
+      {card}
+    </Link>
   );
 }
 

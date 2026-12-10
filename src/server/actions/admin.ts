@@ -21,7 +21,8 @@ import {
   MAX_MENTORS,
 } from "@/lib/validation/schemas";
 import { getStaffScope, canAccessStudent, canViewProfile } from "@/lib/auth/scope";
-import { istDayRangeFromParam } from "@/lib/time/ist";
+import { istDayRangeFromParam, istStartOfDay } from "@/lib/time/ist";
+import { studentsOutWhere } from "@/lib/dashboard/admin-monitor";
 import {
   NEWEST_FIRST,
   containsText,
@@ -720,7 +721,7 @@ export type UserListFilters = {
   type?: string;
   /** WITH | WITHOUT */
   mentor?: string;
-  /** ACTIVE | DISABLED */
+  /** ACTIVE | DISABLED | GRADUATED | OUT (out of campus right now) */
   status?: string;
 };
 
@@ -2135,6 +2136,15 @@ function usersWhere(roleFilter: string | undefined, filters: UserListFilters | u
     and.push({ OR: [{ student: { is: null } }, { student: { is: { graduatedAt: null } } }] });
     if (status === "ACTIVE") and.push({ active: true });
     else if (status === "DISABLED") and.push({ active: false });
+    else if (status === "OUT") {
+      // Out right now: the same rule as the Admin dashboard's "Students out" / "Faculty out"
+      and.push({
+        OR: [
+          { student: { is: studentsOutWhere(istStartOfDay()) } },
+          { faculty: { is: { permissions: { some: { status: "EXITED" } } } } },
+        ],
+      });
+    }
   }
   return and.length ? { AND: and } : {};
 }
