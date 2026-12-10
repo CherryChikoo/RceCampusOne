@@ -101,7 +101,7 @@ export function NotificationSettings({ role }: { role: string }) {
         </div>
         {push.state === "needs-install" && (
           <p className="rounded-2xl bg-amber-500/10 px-4 py-3 text-sm font-medium text-amber-700" data-keep>
-            {t("iPhone: tap Share → Add to Home Screen, then open Gate Pass from the Home Screen")}
+            {t("iPhone: tap Share → Add to Home Screen, then open CampusOne from the Home Screen")}
           </p>
         )}
         {push.state === "blocked" && (

@@ -575,7 +575,7 @@ function EditForm({
       )}
 
       {(user.role === "SECURITY_SUPERVISOR" || user.role === "ESTATE_MANAGER" || user.role === "CIVIL_ENGINEER" || user.role === "CIVIL_SUPERVISOR") && (
-        <Part no={next()} title="Job" hint="Shown under “Gate Pass”">
+        <Part no={next()} title="Job" hint="Shown under “CampusOne”">
           <Input label="Designation" name="designation" maxLength={100} defaultValue={user.designation || ""} placeholder="e.g. Chief Security Officer" wrapperClassName="sm:col-span-2" />
         </Part>
       )}

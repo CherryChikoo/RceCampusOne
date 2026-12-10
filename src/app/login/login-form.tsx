@@ -177,7 +177,7 @@ export function LoginForm() {
           />
 
           <div className="mt-6 sm:mt-7 text-center">
-            <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-tight text-zinc-100">{t("Sign in to Gate Pass")}</h1>
+            <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-tight text-zinc-100">{t("Sign in to CampusOne")}</h1>
           </div>
 
           {notice && !error && (

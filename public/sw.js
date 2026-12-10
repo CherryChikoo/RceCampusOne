@@ -1,5 +1,5 @@
 /*
- * GatePass service worker — phone / desktop notifications only.
+ * CampusOne service worker — phone / desktop notifications only.
  * (No page caching: the portal always loads fresh from the server.)
  *
  * push: always shows the device notification — also while the portal is open
@@ -14,12 +14,12 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch (e) {
-    data = { title: "Gate Pass", body: event.data ? event.data.text() : "" };
+    data = { title: "CampusOne", body: event.data ? event.data.text() : "" };
   }
   event.waitUntil(
     (async () => {
       const urgent = data.level === "URGENT";
-      await self.registration.showNotification(data.title || "Gate Pass", {
+      await self.registration.showNotification(data.title || "CampusOne", {
         body: data.body || "",
         icon: "/brand/icon-192.png",
         badge: "/brand/badge-96.png",

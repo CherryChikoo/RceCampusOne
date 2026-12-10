@@ -54,7 +54,7 @@ export function StudentShell({
               <Image src="/brand/logo-mark.webp" alt="Ramachandra College of Engineering" width={28} height={28} priority />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-[15px] font-semibold tracking-tight">Gate Pass</p>
+              <p className="truncate text-[15px] font-semibold tracking-tight">CampusOne</p>
               <p className="truncate text-xs text-zinc-500" title={userEmail}>
                 {userName}
               </p>

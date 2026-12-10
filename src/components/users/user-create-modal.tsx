@@ -286,7 +286,7 @@ function CreateForm({
       )}
 
       {(role === "SECURITY_SUPERVISOR" || role === "ESTATE_MANAGER" || role === "CIVIL_ENGINEER" || role === "CIVIL_SUPERVISOR" || role === "ADMIN") && (
-        <Part no={next()} title="Job" hint="Shown under “Gate Pass”">
+        <Part no={next()} title="Job" hint="Shown under “CampusOne”">
           <Input
             label="Designation"
             name="designation"

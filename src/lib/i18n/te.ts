@@ -52,7 +52,7 @@ export const te: Record<string, string> = {
   "Go Back": "వెనక్కి వెళ్ళండి",
 
   // ─── Sign in ──────────────────────────────────────────────
-  "Sign in to Gate Pass": "Gate Pass‌లోకి సైన్ ఇన్ చేయండి",
+  "Sign in to CampusOne": "CampusOne‌లోకి సైన్ ఇన్ చేయండి",
   "Campus gate passes for students, faculty and staff.": "విద్యార్థులు, అధ్యాపకులు మరియు సిబ్బంది కోసం క్యాంపస్ గేట్ పాస్‌లు.",
   Email: "ఇమెయిల్",
   Password: "పాస్‌వర్డ్",
@@ -77,9 +77,9 @@ export const te: Record<string, string> = {
   "Opening your dashboard": "మీ డాష్‌బోర్డ్ తెరుస్తున్నాం",
   "Don't have an account? Contact your administrator.": "ఖాతా లేదా? మీ అడ్మినిస్ట్రేటర్‌ను సంప్రదించండి.",
   "Could not sign in. Check your connection and try again.": "సైన్ ఇన్ కాలేదు. మీ ఇంటర్నెట్ కనెక్షన్ చూసి మళ్ళీ ప్రయత్నించండి.",
-  "A new version of Gate Pass is available. Reloading…": "Gate Pass కొత్త వెర్షన్ అందుబాటులో ఉంది. మళ్ళీ లోడ్ అవుతోంది…",
-  "A new version of Gate Pass is available. Please refresh this page and sign in again.":
-    "Gate Pass కొత్త వెర్షన్ అందుబాటులో ఉంది. దయచేసి ఈ పేజీని రిఫ్రెష్ చేసి మళ్ళీ సైన్ ఇన్ చేయండి.",
+  "A new version of CampusOne is available. Reloading…": "CampusOne కొత్త వెర్షన్ అందుబాటులో ఉంది. మళ్ళీ లోడ్ అవుతోంది…",
+  "A new version of CampusOne is available. Please refresh this page and sign in again.":
+    "CampusOne కొత్త వెర్షన్ అందుబాటులో ఉంది. దయచేసి ఈ పేజీని రిఫ్రెష్ చేసి మళ్ళీ సైన్ ఇన్ చేయండి.",
   "Invalid email or password": "ఇమెయిల్ లేదా పాస్‌వర్డ్ తప్పు",
   "Account not configured. Contact admin.": "ఖాతా సెటప్ కాలేదు. అడ్మిన్‌ను సంప్రదించండి.",
   "Account is disabled. Contact admin.": "ఖాతా నిలిపివేయబడింది. అడ్మిన్‌ను సంప్రదించండి.",
@@ -1848,7 +1848,7 @@ export const te: Record<string, string> = {
   "Gate scans": "గేట్ స్కాన్‌లు",
   "Reminders & summaries": "రిమైండర్లు & సారాంశాలు",
   "Allow notifications for this site in the browser's settings": "బ్రౌజర్ సెట్టింగ్‌లలో ఈ సైట్‌కి నోటిఫికేషన్లను అనుమతించండి",
-  "iPhone: tap Share → Add to Home Screen, then open Gate Pass from the Home Screen": "ఐఫోన్: షేర్ → హోమ్ స్క్రీన్‌కి జోడించండి, తర్వాత హోమ్ స్క్రీన్ నుండి గేట్ పాస్ తెరవండి",
+  "iPhone: tap Share → Add to Home Screen, then open CampusOne from the Home Screen": "ఐఫోన్: షేర్ → హోమ్ స్క్రీన్‌కి జోడించండి, తర్వాత హోమ్ స్క్రీన్ నుండి CampusOne తెరవండి",
   "Personal": "వ్యక్తిగతం",
   "Your name and contact": "మీ పేరు మరియు ఫోన్",
   "Work": "ఉద్యోగం",
@@ -1976,7 +1976,7 @@ export const te: Record<string, string> = {
   "No gate is set up. Ask the admin to add a gate.": "గేట్ సెట్ చేయలేదు. అడ్మిన్‌ను గేట్ జోడించమని అడగండి.",
   "Arrives in 5 seconds…": "5 సెకన్లలో వస్తుంది…",
   "Test notification": "టెస్ట్ నోటిఫికేషన్",
-  "Gate Pass alerts are working": "గేట్ పాస్ అలర్ట్‌లు పనిచేస్తున్నాయి",
+  "CampusOne alerts are working": "CampusOne అలర్ట్‌లు పనిచేస్తున్నాయి",
   Tap: "నొక్కండి",
   "then Add to Home Screen, and open the portal from there.": "తర్వాత Add to Home Screen ఎంచుకుని, అక్కడి నుండి పోర్టల్ తెరవండి.",
   // ─── Work vehicles: hourly timer ───────────────────────────

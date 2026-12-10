@@ -58,7 +58,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Gate Pass — Ramachandra College of Engineering",
+  title: "CampusOne",
   description:
     "Campus gate pass and movement management for students, faculty, wardens and security.",
   keywords: ["campus", "gate pass", "student management", "permission system"],

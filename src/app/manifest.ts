@@ -6,8 +6,8 @@ import type { MetadataRoute } from "next";
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Gate Pass — Ramachandra College of Engineering",
-    short_name: "Gate Pass",
+    name: "CampusOne",
+    short_name: "CampusOne",
     start_url: "/",
     display: "standalone",
     background_color: "#f4f4f6",

@@ -25,7 +25,7 @@ export async function POST(req: Request) {
         kind: "system",
         level: "IMPORTANT",
         title: "Test notification",
-        body: "Gate Pass alerts are working",
+        body: "CampusOne alerts are working",
         link: null,
         dedupeKey: `test:${user.profileId}:${Date.now()}`,
       },

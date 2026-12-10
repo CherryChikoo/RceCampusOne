@@ -21,7 +21,7 @@ export function actionErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error && err.name === "TimeoutError") return err.message;
   if (isStaleDeploymentError(err)) {
     reloadForNewDeployment();
-    return "A new version of Gate Pass is available. Reloading…";
+    return "A new version of CampusOne is available. Reloading…";
   }
   return fallback;
 }

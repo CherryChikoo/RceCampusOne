@@ -92,7 +92,7 @@ interface DashboardLayoutProps {
   avatarUrl?: string | null;
 }
 
-/** College mark + "Gate Pass" + the role line (labels hide when the sidebar is collapsed). */
+/** College mark + "CampusOne" + the role line (labels hide when the sidebar is collapsed). */
 function BrandMark({ compact = false, roleLine, phoneLogoOnly = false }: { compact?: boolean; roleLine: string; phoneLogoOnly?: boolean }) {
   return (
     <div className="flex items-center min-w-0">
@@ -108,7 +108,7 @@ function BrandMark({ compact = false, roleLine, phoneLogoOnly = false }: { compa
         )}
       >
         {/* Just the name of the portal (the person's designation is in the top bar) */}
-        <span className="text-base font-semibold text-zinc-100 tracking-tight leading-tight truncate">GatePass</span>
+        <span className="text-base font-semibold text-zinc-100 tracking-tight leading-tight truncate">CampusOne</span>
       </div>
     </div>
   );
