@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -54,10 +54,16 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
     if (!inline) setSlot(document.getElementById(PAGE_FOOTER_SLOT_ID));
   }, [inline]);
 
-  // Page change: glide smoothly up to the list first, then show the new rows
+  // Marks where this pager sits in the page, so the glide finds the list it belongs to
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  // Page change: glide smoothly up to the list first, then show the new rows (a pager inside a popup: change at once)
   const goTo = (p: number) => {
     if (!onPageChange) return;
-    void glideToListTop().then(() => onPageChange(p));
+    if (anchorRef.current?.closest("[role=dialog], [role=alertdialog]")) {
+      onPageChange(p);
+      return;
+    }
+    void glideToListTop(anchorRef.current).then(() => onPageChange(p));
   };
 
   const pages = Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
@@ -85,7 +91,7 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
         );
     if (hrefForPage && !opts.disabled && !opts.active) {
       return (
-        <Link key={`${p}-${String(opts.ariaLabel)}`} href={hrefForPage(p)} scroll={false} className={cls} aria-label={opts.ariaLabel}>
+        <Link key={`${p}-${String(opts.ariaLabel)}`} href={hrefForPage(p)} scroll={false} onClick={() => void glideToListTop(anchorRef.current)} className={cls} aria-label={opts.ariaLabel}>
           {label}
         </Link>
       );
@@ -155,7 +161,13 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
     </nav>
   );
 
-  if (inline) return bar;
+  if (inline)
+    return (
+      <>
+        <span ref={anchorRef} hidden aria-hidden="true" />
+        {bar}
+      </>
+    );
 
   // End of the list: a clear "Next page" right where the reader arrives (when there is one)
   const nextLabel = (
@@ -188,7 +200,7 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
           {t("End of page {page} of {pages}", { page: current, pages })}
         </span>
         {hrefForPage ? (
-          <Link href={hrefForPage(current + 1)} className={deskCls}>
+          <Link href={hrefForPage(current + 1)} scroll={false} onClick={() => void glideToListTop(anchorRef.current)} className={deskCls}>
             {deskLabel}
           </Link>
         ) : (
@@ -201,7 +213,7 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
   const endButton =
     current < pages ? (
       hrefForPage ? (
-        <Link href={hrefForPage(current + 1)} className={nextCls}>
+        <Link href={hrefForPage(current + 1)} scroll={false} onClick={() => void glideToListTop(anchorRef.current)} className={nextCls}>
           {nextLabel}
         </Link>
       ) : onPageChange ? (
@@ -218,6 +230,7 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
   // Docked at the bottom of the screen; until the slot is found (first paint) the bar is not drawn
   return (
     <>
+      <span ref={anchorRef} hidden aria-hidden="true" />
       {endButton}
       {deskHint}
       {slot ? createPortal(bar, slot) : null}

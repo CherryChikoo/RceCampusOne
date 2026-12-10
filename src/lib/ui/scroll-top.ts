@@ -15,9 +15,16 @@ export function scrollPageToTop() {
  * else the page top), just under the floating top bar. Resolves when the glide has finished,
  * so the new rows appear only once the reader is at the top of the list.
  */
-export function glideToListTop(): Promise<void> {
+export function glideToListTop(anchor?: HTMLElement | null): Promise<void> {
   if (typeof document === "undefined") return Promise.resolve();
-  const el = document.querySelector<HTMLElement>("[data-list-top]");
+  // The list this pager belongs to: a marked list top near the pager, else any on the page,
+  // else the block that holds the pager and its rows (never the top of the whole page)
+  const host = anchor?.parentElement ?? null;
+  const el =
+    host?.querySelector<HTMLElement>("[data-list-top]") ??
+    listBefore(anchor) ??
+    document.querySelector<HTMLElement>("[data-list-top]") ??
+    host;
   const area = pageArea();
   const scroller: HTMLElement | Window = area ?? window;
   const now = area ? area.scrollTop : window.scrollY;
@@ -44,6 +51,13 @@ export function glideToListTop(): Promise<void> {
     setTimeout(finish, 700);
     scroller.scrollTo({ top, behavior: "smooth" });
   });
+}
+
+/** The rows shown just before a pager: its nearest visible earlier sibling (a phone-only or desktop-only copy that is hidden is skipped) */
+function listBefore(anchor?: HTMLElement | null): HTMLElement | null {
+  let el = anchor?.previousElementSibling as HTMLElement | null;
+  while (el && el.getClientRects().length === 0) el = el.previousElementSibling as HTMLElement | null;
+  return el;
 }
 
 /** The portal's page scroll area (or the window) */
