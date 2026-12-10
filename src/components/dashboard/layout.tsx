@@ -494,19 +494,19 @@ export function DashboardLayout({
             </button>
           </div>
 
-          {/* More above: the same small round button, pointing up (tap to scroll up) */}
-          <div className={cn("flex items-center justify-center transition-opacity duration-200", navMore.up || navMore.down ? "h-9" : "h-0", navMore.up ? "opacity-100" : "pointer-events-none opacity-0")}>
+          <div className="relative flex min-h-0 flex-1 flex-col">
+          {/* More above: a small round ▴ floating over the soft top edge (takes no space; tap to scroll up) */}
+          <div className={cn("pointer-events-none absolute inset-x-0 z-20 flex justify-center transition-opacity duration-200", "top-1", navMore.up ? "opacity-100" : "opacity-0")}>
             <button
               type="button"
               tabIndex={navMore.up ? 0 : -1}
               onClick={() => sideNavRef.current?.scrollBy({ top: -sideNavRef.current.clientHeight * 0.7, behavior: "smooth" })}
               aria-label={t("More sections above")}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-orange-600 shadow-[0_4px_10px_-6px_rgba(207,62,37,0.6)] ring-1 ring-orange-200 transition-colors hover:bg-orange-50"
+              className={cn("flex h-7 w-7 items-center justify-center rounded-full bg-white text-orange-600 shadow-[0_4px_10px_-6px_rgba(207,62,37,0.6)] ring-1 ring-orange-200 transition-colors hover:bg-orange-50", navMore.up && "pointer-events-auto")}
             >
               <ChevronDown className="h-4 w-4 rotate-180" aria-hidden="true" />
             </button>
           </div>
-          <div className="relative flex min-h-0 flex-1 flex-col">
           {/* Where sections are hidden, the list itself dissolves softly into the edge (no hard cut) */}
           <nav ref={sideNavRef} className="scrollbar-none relative flex-1 overflow-y-auto px-3 py-2 space-y-1" style={navMask ? { maskImage: navMask, WebkitMaskImage: navMask } : undefined} aria-label="Main">
             {/* The chosen section's white card: one piece that glides to the section you pick */}
@@ -587,20 +587,20 @@ export function DashboardLayout({
               );
             })}
           </nav>
-          </div>
-          {/* More below: a small round ▾ in the gap under the list (tap to scroll down) */}
-          <div className={cn("flex items-center justify-center transition-opacity duration-200", navMore.up || navMore.down ? "h-9" : "h-0", navMore.down ? "opacity-100" : "pointer-events-none opacity-0")}>
+          {/* More below: a small round ▾ floating over the soft bottom edge (takes no space; tap to scroll down) */}
+          <div className={cn("pointer-events-none absolute inset-x-0 z-20 flex justify-center transition-opacity duration-200", "bottom-1", navMore.down ? "opacity-100" : "opacity-0")}>
             <button
               type="button"
               tabIndex={navMore.down ? 0 : -1}
               onClick={() => sideNavRef.current?.scrollBy({ top: sideNavRef.current.clientHeight * 0.7, behavior: "smooth" })}
               aria-label={t("More sections below")}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-orange-600 shadow-[0_4px_10px_-6px_rgba(207,62,37,0.6)] ring-1 ring-orange-200 transition-colors hover:bg-orange-50 motion-safe:animate-[navNudge_1.8s_ease-in-out_infinite]"
+              className={cn("flex h-7 w-7 items-center justify-center rounded-full bg-white text-orange-600 shadow-[0_4px_10px_-6px_rgba(207,62,37,0.6)] ring-1 ring-orange-200 transition-colors hover:bg-orange-50 motion-safe:animate-[navNudge_1.8s_ease-in-out_infinite]", navMore.down && "pointer-events-auto")}
             >
               <ChevronDown className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
+          </div>
           {/* Collapse toggle (desktop) + sign out: set apart from the pages by a hairline */}
           <div className="mx-3 mb-1 mt-2 h-px bg-gradient-to-r from-transparent via-zinc-800 to-transparent" aria-hidden="true" />
           <div className="px-3 pb-4 pt-2 space-y-1">
