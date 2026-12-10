@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Building2, BookOpen, Check, GraduationCap, Layers, UserCog, UserX, X } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -54,6 +54,37 @@ export function BulkMentors({ admin }: { admin: boolean }) {
   const [notice, setNotice] = useState<{ tone: "success" | "warning"; text: string } | null>(null);
   const q = useDebounced(search);
 
+  // Ticks and filters are remembered in this browser tab: another page, a different filter, another
+  // portal page or a refresh never loses them (cleared after Assign or with ✕)
+  const storeKey = `bulk-mentors|${admin ? "admin" : "hod"}`;
+  const restored = useRef(false);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storeKey) || "null");
+      if (saved && typeof saved === "object") {
+        if (Array.isArray(saved.selected)) setSelected(new Set(saved.selected.filter((x: unknown) => typeof x === "string").slice(0, MAX_PICKED)));
+        if (typeof saved.department === "string") setDepartment(saved.department);
+        if (typeof saved.course === "string") setCourse(saved.course);
+        if (typeof saved.year === "string") setYear(saved.year);
+        if (typeof saved.section === "string") setSection(saved.section);
+        if (typeof saved.search === "string") setSearch(saved.search);
+        if (typeof saved.noMentor === "boolean") setNoMentor(saved.noMentor);
+        if (Number.isInteger(saved.page) && saved.page > 0) setPage(saved.page);
+      }
+    } catch {
+      /* nothing saved, or storage blocked */
+    }
+    restored.current = true;
+  }, [storeKey]);
+  useEffect(() => {
+    if (!restored.current) return;
+    try {
+      sessionStorage.setItem(storeKey, JSON.stringify({ selected: Array.from(selected), department, course, year, section, search, noMentor, page }));
+    } catch {
+      /* storage full or blocked: only the remembering is lost */
+    }
+  }, [storeKey, selected, department, course, year, section, search, noMentor, page]);
+
   const filters: BulkFilters = { department: admin ? department : "ALL", course, year, section, q, noMentor };
   const params = { ...filters, page };
   const list = usePagedList("bulk-mentors", params, () => callList("listBulkStudents", [params], 20_000));
@@ -73,9 +104,9 @@ export function BulkMentors({ admin }: { admin: boolean }) {
       : [];
   const pageAllOn = rows.length > 0 && rows.every((r) => selected.has(r.id));
 
+  // A new filter starts at page 1; the students already ticked stay ticked
   function reset() {
     setPage(1);
-    setSelected(new Set());
     setAllMatching(false);
   }
   function toggle(id: string) {
