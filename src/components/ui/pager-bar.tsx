@@ -183,7 +183,7 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
   );
   const deskHint =
     current < pages && (hrefForPage || onPageChange) ? (
-      <div className="mt-4 hidden items-center justify-center gap-4 border-t border-zinc-800/70 px-4 pt-4 pb-1 lg:flex">
+      <div className="mt-2 hidden items-center justify-center gap-4 border-t border-zinc-800/70 px-4 py-5 lg:flex">
         <span className="text-sm text-zinc-500">
           {t("End of page {page} of {pages}", { page: current, pages })}
         </span>
