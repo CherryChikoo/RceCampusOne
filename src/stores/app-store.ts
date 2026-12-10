@@ -117,7 +117,12 @@ async function fetchPreload(light = false, retried = false): Promise<StoreData> 
     throw new SessionExpiredError("Session expired");
   }
   if (!res.ok) {
-    throw new Error(res.status >= 500 ? "Server error while loading data. Retrying…" : `Failed to load data (${res.status})`);
+    // A short blip (server restarting / redeploying answers 404 or 5xx for a moment): one quiet retry
+    if (!retried && res.status !== 400 && res.status !== 403) {
+      await new Promise((r) => setTimeout(r, 1200));
+      return fetchPreload(light, true);
+    }
+    throw new Error(res.status >= 500 ? "Server error while loading data. Retrying…" : "Could not load your data. Please tap Retry.");
   }
   return res.json();
 }
