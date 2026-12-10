@@ -502,9 +502,9 @@ export function DashboardLayout({
               tabIndex={navMore.up ? 0 : -1}
               onClick={() => sideNavRef.current?.scrollBy({ top: -sideNavRef.current.clientHeight * 0.7, behavior: "smooth" })}
               aria-label={t("More sections above")}
-              className={cn("flex h-7 w-7 items-center justify-center rounded-full bg-white text-orange-600 shadow-[0_4px_10px_-6px_rgba(207,62,37,0.6)] ring-1 ring-orange-200 transition-colors hover:bg-orange-50", navMore.up && "pointer-events-auto")}
+              className={cn("flex h-6 w-6 items-center justify-center rounded-full bg-white text-orange-600 shadow-[0_4px_10px_-6px_rgba(207,62,37,0.6)] ring-1 ring-orange-200 transition-colors hover:bg-orange-50", navMore.up && "pointer-events-auto")}
             >
-              <ChevronDown className="h-4 w-4 rotate-180" aria-hidden="true" />
+              <ChevronDown className="h-3.5 w-3.5 rotate-180" aria-hidden="true" />
             </button>
           </div>
           {/* Where sections are hidden, the list itself dissolves softly into the edge (no hard cut) */}
@@ -587,16 +587,16 @@ export function DashboardLayout({
               );
             })}
           </nav>
-          {/* More below: a small round ▾ floating over the soft bottom edge (takes no space; tap to scroll down) */}
-          <div className={cn("pointer-events-none absolute inset-x-0 z-20 flex justify-center transition-opacity duration-200", "bottom-1", navMore.down ? "opacity-100" : "opacity-0")}>
+          {/* More below: a small round ▾ sitting on the divider under the list (covers no section; tap to scroll down) */}
+          <div className={cn("pointer-events-none absolute inset-x-0 z-20 flex justify-center transition-opacity duration-200", "-bottom-2 translate-y-1/2", navMore.down ? "opacity-100" : "opacity-0")}>
             <button
               type="button"
               tabIndex={navMore.down ? 0 : -1}
               onClick={() => sideNavRef.current?.scrollBy({ top: sideNavRef.current.clientHeight * 0.7, behavior: "smooth" })}
               aria-label={t("More sections below")}
-              className={cn("flex h-7 w-7 items-center justify-center rounded-full bg-white text-orange-600 shadow-[0_4px_10px_-6px_rgba(207,62,37,0.6)] ring-1 ring-orange-200 transition-colors hover:bg-orange-50 motion-safe:animate-[navNudge_1.8s_ease-in-out_infinite]", navMore.down && "pointer-events-auto")}
+              className={cn("flex h-6 w-6 items-center justify-center rounded-full bg-white text-orange-600 shadow-[0_4px_10px_-6px_rgba(207,62,37,0.6)] ring-1 ring-orange-200 transition-colors hover:bg-orange-50 motion-safe:animate-[navNudge_1.8s_ease-in-out_infinite]", navMore.down && "pointer-events-auto")}
             >
-              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
 
