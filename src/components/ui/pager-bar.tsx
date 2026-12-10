@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/components/providers/language-provider";
 import { useSecurityLook } from "@/lib/ui/security-look";
-import { scrollPageToTop, scrollToListTop } from "@/lib/ui/scroll-top";
+import { glideToListTop } from "@/lib/ui/scroll-top";
 
 /** The app frames (dashboard shell, student shell) render this slot at the bottom of the screen. */
 export const PAGE_FOOTER_SLOT_ID = "page-footer-slot";
@@ -54,6 +54,12 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
     if (!inline) setSlot(document.getElementById(PAGE_FOOTER_SLOT_ID));
   }, [inline]);
 
+  // Page change: glide smoothly up to the list first, then show the new rows
+  const goTo = (p: number) => {
+    if (!onPageChange) return;
+    void glideToListTop().then(() => onPageChange(p));
+  };
+
   const pages = Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
   const current = Math.min(Math.max(1, page), pages);
   const from = total === 0 ? 0 : (current - 1) * pageSize + 1;
@@ -91,12 +97,7 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
         disabled={opts.disabled}
         aria-current={opts.active ? "page" : undefined}
         aria-label={opts.ariaLabel}
-        onClick={() => {
-          if (opts.active) return;
-          onPageChange?.(p);
-          // Lists that mark their top: the new page's first rows come into view
-          scrollToListTop();
-        }}
+        onClick={() => !opts.active && goTo(p)}
         className={cls}
       >
         {label}
@@ -171,35 +172,31 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
     "mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#ff6a55] to-[#d23420] font-semibold lg:hidden text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_22px_-14px_rgba(210,52,32,0.75)] transition-[filter,transform] hover:brightness-105 active:scale-[0.99]",
     big ? "h-16 text-lg" : "h-12 text-sm"
   );
-  // Computers: a lighter "end of this page · next page" hint (the bar below has the page numbers)
+  // Computers: end of the list — a quiet "End of page 1 of 2" and a clear coral Next page button
   const deskCls =
-    "mt-4 hidden w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-orange-300/70 bg-orange-50/60 py-3 text-sm font-semibold text-[#b4412c] transition-colors hover:bg-orange-50 lg:flex";
+    "inline-flex h-10 items-center gap-1.5 rounded-full bg-gradient-to-b from-[#ff6a55] to-[#e2432b] pl-5 pr-4 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_10px_22px_-14px_rgba(210,52,32,0.85)] transition-[filter,transform] hover:brightness-105 active:scale-[0.98]";
   const deskLabel = (
     <>
-      <span className="font-medium text-zinc-300">{t("End of page {page} of {pages}", { page: current, pages })}</span>
-      <span aria-hidden="true">·</span>
-      <span>{t("Next page")}</span>
+      {t("Next page")}
       <ChevronRight className="h-4 w-4" aria-hidden="true" />
     </>
   );
   const deskHint =
-    current < pages ? (
-      hrefForPage ? (
-        <Link href={hrefForPage(current + 1)} className={deskCls}>
-          {deskLabel}
-        </Link>
-      ) : onPageChange ? (
-        <button
-          type="button"
-          className={deskCls}
-          onClick={() => {
-            onPageChange(current + 1);
-            scrollPageToTop();
-          }}
-        >
-          {deskLabel}
-        </button>
-      ) : null
+    current < pages && (hrefForPage || onPageChange) ? (
+      <div className="mt-4 hidden items-center justify-center gap-4 border-t border-zinc-800/70 px-4 pt-4 pb-1 lg:flex">
+        <span className="text-sm text-zinc-500">
+          {t("End of page {page} of {pages}", { page: current, pages })}
+        </span>
+        {hrefForPage ? (
+          <Link href={hrefForPage(current + 1)} className={deskCls}>
+            {deskLabel}
+          </Link>
+        ) : (
+          <button type="button" className={deskCls} onClick={() => goTo(current + 1)}>
+            {deskLabel}
+          </button>
+        )}
+      </div>
     ) : null;
   const endButton =
     current < pages ? (
@@ -211,11 +208,7 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
         <button
           type="button"
           className={nextCls}
-          onClick={() => {
-            onPageChange(current + 1);
-            // The new page starts at its top
-            scrollPageToTop();
-          }}
+          onClick={() => goTo(current + 1)}
         >
           {nextLabel}
         </button>

@@ -10,19 +10,40 @@ export function scrollPageToTop() {
   window.scrollTo({ top: 0 });
 }
 
-/** After a page change: the list's top (marked data-list-top) glides up under the floating top bar */
-export function scrollToListTop() {
-  if (typeof document === "undefined") return;
+/**
+ * Before a page change: the page glides smoothly up to the list's top (marked data-list-top,
+ * else the page top), just under the floating top bar. Resolves when the glide has finished,
+ * so the new rows appear only once the reader is at the top of the list.
+ */
+export function glideToListTop(): Promise<void> {
+  if (typeof document === "undefined") return Promise.resolve();
   const el = document.querySelector<HTMLElement>("[data-list-top]");
-  if (!el) return;
   const area = pageArea();
-  if (area) {
+  const scroller: HTMLElement | Window = area ?? window;
+  const now = area ? area.scrollTop : window.scrollY;
+  let top = 0;
+  if (el && area) {
     const bar = parseFloat(getComputedStyle(area).getPropertyValue("--bar-top")) || 76;
-    const top = el.getBoundingClientRect().top - area.getBoundingClientRect().top + area.scrollTop - bar - 12;
-    area.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-  } else {
-    window.scrollTo({ top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - 88), behavior: "smooth" });
+    top = el.getBoundingClientRect().top - area.getBoundingClientRect().top + area.scrollTop - bar - 12;
+  } else if (el) {
+    top = window.scrollY + el.getBoundingClientRect().top - 88;
   }
+  top = Math.max(0, top);
+  // Already there (or the list top is further down): change at once
+  if (Math.abs(now - top) < 6 || top > now) return Promise.resolve();
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      scroller.removeEventListener("scrollend", finish);
+      resolve();
+    };
+    scroller.addEventListener("scrollend", finish, { once: true });
+    // Browsers without "scrollend": a long glide is over well within this
+    setTimeout(finish, 700);
+    scroller.scrollTo({ top, behavior: "smooth" });
+  });
 }
 
 /** The portal's page scroll area (or the window) */
