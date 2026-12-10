@@ -368,6 +368,16 @@ export function DashboardLayout({
   const activeHref = pendingHref ?? activeItem?.href ?? null;
   const warmed = useRef(new Set<string>());
   const navRouter = useRouter();
+  // Hover intent: only a pointer that stays ~150 ms on a section loads it (scrolling past loads nothing)
+  const warmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelWarmNav = () => {
+    if (warmTimer.current) clearTimeout(warmTimer.current);
+    warmTimer.current = null;
+  };
+  const warmNavSoon = (href: string) => {
+    cancelWarmNav();
+    warmTimer.current = setTimeout(() => warmNav(href), 150);
+  };
   const warmNav = (href: string) => {
     if (warmed.current.has(href) || href === activeItem?.href) return;
     warmed.current.add(href);
@@ -475,7 +485,9 @@ export function DashboardLayout({
                   prefetch={fullPrefetch(item.href)}
                   // Sections below the fold (never seen, so never pre-loaded) start loading the moment
                   // the pointer reaches them or a finger touches them
-                  onPointerEnter={() => warmNav(item.href)}
+                  // Starts loading when the pointer rests on it (not while scrolling past), or on a tap / keyboard focus
+                  onPointerEnter={() => warmNavSoon(item.href)}
+                  onPointerLeave={cancelWarmNav}
                   onPointerDown={() => warmNav(item.href)}
                   onFocus={() => warmNav(item.href)}
                   onClick={(e) => {
