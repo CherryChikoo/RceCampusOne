@@ -310,7 +310,7 @@ export function StatCard({
       <div className="min-w-0">
         <p
           className={cn(
-            "stat-number text-3xl sm:text-4xl md:text-[42px] leading-none font-light tracking-tight tabular-nums truncate",
+            "stat-number text-3xl sm:text-4xl md:text-[42px] leading-none font-normal tracking-tight tabular-nums truncate",
             zero ? "text-zinc-500" : attention ? look.number : "text-zinc-100"
           )}
         >
