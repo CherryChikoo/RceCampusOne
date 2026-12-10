@@ -26,6 +26,8 @@ export type BulkFilters = {
   section?: string;
   q?: string;
   noMentor?: boolean;
+  /** Hostellers only (Admin: change warden) */
+  hostellers?: boolean;
 };
 
 /** Admin sees everyone; an HOD only their department (matched like the approvers' scope) */
@@ -61,6 +63,7 @@ function studentWhere(scope: Scope, f: BulkFilters): Prisma.StudentWhereInput {
       year !== null ? { year } : {},
       section ? { section } : {},
       f.noMentor === true ? { mentors: { none: {} } } : {},
+      f.hostellers === true ? { studentType: "HOSTELLER" as const } : {},
       q ? { OR: [{ studentRoll: containsText(q) }, { profile: { name: containsText(q) } }] } : {},
     ],
   };
@@ -82,6 +85,9 @@ export async function listBulkStudents(params: BulkFilters & { page?: number }) 
         department: true,
         year: true,
         section: true,
+        studentType: true,
+        hostelType: true,
+        warden: { select: { profile: { select: { name: true } } } },
         profile: { select: { name: true } },
         mentors: { orderBy: { createdAt: "asc" }, select: { faculty: { select: { id: true, profile: { select: { name: true } } } } } },
       },
@@ -100,6 +106,9 @@ export async function listBulkStudents(params: BulkFilters & { page?: number }) 
       department: s.department,
       year: s.year,
       section: s.section,
+      hosteller: s.studentType === "HOSTELLER",
+      hostel: s.hostelType,
+      warden: s.warden?.profile.name ?? null,
       mentors: s.mentors.map((m) => m.faculty.profile.name),
       mentorIds: s.mentors.map((m) => m.faculty.id),
     })),
@@ -138,6 +147,42 @@ export async function listBulkMentorChoices(params: { department?: string; q?: s
     select: { id: true, department: true, designation: true, profile: { select: { name: true } } },
   });
   return { rows: rows.map((f) => ({ id: f.id, name: f.profile.name, department: f.department, designation: f.designation })) };
+}
+
+/** Wardens a hosteller can be given (Admin only) */
+export async function listBulkWardens() {
+  await requireRole("ADMIN");
+  const rows = await prisma.warden.findMany({
+    where: { profile: { active: true } },
+    select: { id: true, hostelBlock: true, profile: { select: { name: true } }, _count: { select: { assignedHostellers: true } } },
+    orderBy: { profile: { name: "asc" } },
+  });
+  return rows.map((w) => ({ id: w.id, name: w.profile.name, hostel: w.hostelBlock, students: w._count.assignedHostellers }));
+}
+
+/**
+ * Admin: give many hostellers one warden (their outing passes then go to that warden).
+ * Day scholars in the selection are skipped (they have no warden). One update for the whole batch.
+ */
+export async function assignWardenBulk(input: { studentIds?: string[]; allMatching?: boolean; filters?: BulkFilters; wardenId: string }): Promise<{ error: string } | { updated: number; skipped: number }> {
+  await requireRole("ADMIN");
+  const scope = { admin: true as const, variants: [] as string[] };
+  const wardenId = typeof input?.wardenId === "string" ? input.wardenId : "";
+  const warden = wardenId ? await prisma.warden.findUnique({ where: { id: wardenId }, select: { profile: { select: { active: true } } } }) : null;
+  if (!warden) return { error: "Choose a warden." };
+  if (!warden.profile.active) return { error: "This warden's account is disabled." };
+  let ids: string[];
+  if (input?.allMatching === true) {
+    const rows = await prisma.student.findMany({ where: studentWhere(scope, input.filters ?? {}), select: { id: true }, take: MAX_ALL + 1 });
+    if (rows.length > MAX_ALL) return { error: `At most ${MAX_ALL} students at once. Narrow the filters.` };
+    ids = rows.map((r) => r.id);
+  } else {
+    ids = Array.from(new Set((Array.isArray(input?.studentIds) ? input.studentIds : []).filter((x): x is string => typeof x === "string" && !!x)));
+    if (ids.length > MAX_PICKED) return { error: `At most ${MAX_PICKED} students can be picked at once.` };
+  }
+  if (ids.length === 0) return { error: "No students selected." };
+  const res = await prisma.student.updateMany({ where: { id: { in: ids }, studentType: "HOSTELLER", graduatedAt: null }, data: { wardenId } });
+  return { updated: res.count, skipped: ids.length - res.count };
 }
 
 export type BulkAssignInput = {

@@ -3,7 +3,7 @@ import { decodeGateArgs } from "@/lib/gate-wire";
 import { getAuthUser } from "@/lib/auth/helpers";
 import { getMyFacultyPasses } from "@/server/actions/faculty-permissions";
 import { getPassesFeed } from "@/server/actions/passes-feed";
-import { listBulkStudents, listBulkMentorChoices, listBulkCourses } from "@/server/actions/mentor-bulk";
+import { listBulkStudents, listBulkMentorChoices, listBulkCourses, listBulkWardens } from "@/server/actions/mentor-bulk";
 
 /**
  * Paged lists for approver screens, called like the gate functions
@@ -26,6 +26,7 @@ const LIST_FUNCTIONS = {
   getPassesFeed,
   // Admin / HOD: bulk mentor assignment screens
   listBulkStudents,
+  listBulkWardens,
   listBulkMentorChoices,
   listBulkCourses,
 } as const;

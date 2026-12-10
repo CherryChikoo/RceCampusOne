@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Building2, BookOpen, Check, GraduationCap, Layers, UserCog, UserX, X } from "lucide-react";
+import { BedDouble, Building2, BookOpen, Check, GraduationCap, Layers, Loader2, UserCog, UserX, X } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { FilterSelect } from "@/components/ui/filter-select";
@@ -16,7 +16,7 @@ import { useDebounced, usePagedList } from "@/hooks/use-paged-list";
 import { actionErrorMessage } from "@/lib/deployment";
 import { DEPARTMENTS } from "@/lib/constants";
 import { yearLabel } from "@/lib/students/study";
-import { assignMentorsBulk, type BulkFilters } from "@/server/actions/mentor-bulk";
+import { assignMentorsBulk, assignWardenBulk, type BulkFilters } from "@/server/actions/mentor-bulk";
 import { cn } from "@/lib/utils";
 
 const MAX_PICKED = 1000;
@@ -47,6 +47,8 @@ export function BulkMentors({ admin }: { admin: boolean }) {
   const [section, setSection] = useState("ALL");
   const [search, setSearch] = useState("");
   const [noMentor, setNoMentor] = useState(false);
+  const [hostellers, setHostellers] = useState(false);
+  const [changingWarden, setChangingWarden] = useState(false);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [allMatching, setAllMatching] = useState(false);
@@ -69,6 +71,7 @@ export function BulkMentors({ admin }: { admin: boolean }) {
         if (typeof saved.section === "string") setSection(saved.section);
         if (typeof saved.search === "string") setSearch(saved.search);
         if (typeof saved.noMentor === "boolean") setNoMentor(saved.noMentor);
+        if (typeof saved.hostellers === "boolean") setHostellers(saved.hostellers);
         if (Number.isInteger(saved.page) && saved.page > 0) setPage(saved.page);
       }
     } catch {
@@ -79,13 +82,13 @@ export function BulkMentors({ admin }: { admin: boolean }) {
   useEffect(() => {
     if (!restored.current) return;
     try {
-      sessionStorage.setItem(storeKey, JSON.stringify({ selected: Array.from(selected), department, course, year, section, search, noMentor, page }));
+      sessionStorage.setItem(storeKey, JSON.stringify({ selected: Array.from(selected), department, course, year, section, search, noMentor, hostellers, page }));
     } catch {
       /* storage full or blocked: only the remembering is lost */
     }
-  }, [storeKey, selected, department, course, year, section, search, noMentor, page]);
+  }, [storeKey, selected, department, course, year, section, search, noMentor, hostellers, page]);
 
-  const filters: BulkFilters = { department: admin ? department : "ALL", course, year, section, q, noMentor };
+  const filters: BulkFilters = { department: admin ? department : "ALL", course, year, section, q, noMentor, hostellers: admin && hostellers };
   const params = { ...filters, page };
   const list = usePagedList("bulk-mentors", params, () => callList("listBulkStudents", [params], 20_000));
   const courses = usePagedList("bulk-courses", {}, () => callList("listBulkCourses", [], 15_000));
@@ -206,6 +209,21 @@ export function BulkMentors({ admin }: { admin: boolean }) {
           <UserX className="h-4 w-4" aria-hidden="true" />
           {t("Without mentor")}
         </button>
+        {admin && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={hostellers}
+            onClick={() => { setHostellers((v) => !v); reset(); }}
+            className={cn(
+              "inline-flex h-12 shrink-0 items-center justify-center gap-2.5 rounded-full border px-5 text-[15px] font-semibold transition-colors",
+              hostellers ? "border-orange-500/60 bg-orange-50 text-[#b4412c] shadow-[0_0_0_3px_rgba(255,99,74,0.12)]" : "border-orange-500/25 bg-white text-zinc-300 hover:border-orange-500/40"
+            )}
+          >
+            <BedDouble className="h-4 w-4" aria-hidden="true" />
+            {t("Hostellers")}
+          </button>
+        )}
       </div>
 
       {data && rows.length > 0 && (
@@ -256,6 +274,12 @@ export function BulkMentors({ admin }: { admin: boolean }) {
                       </span>
                       <span className="block truncate text-sm text-zinc-400">
                         {[r.department, r.year ? yearLabel(r.year, t) : null, r.section].filter(Boolean).join(" · ")}
+                        {admin && r.hosteller && (
+                          <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-200">
+                            <BedDouble className="h-3 w-3" aria-hidden="true" />
+                            {r.warden ?? t("No warden")}
+                          </span>
+                        )}
                       </span>
                     </span>
                     <span className="max-w-[45%] shrink-0 text-right">
@@ -283,12 +307,34 @@ export function BulkMentors({ admin }: { admin: boolean }) {
             <button type="button" onClick={clearSelection} aria-label={t("Clear")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:text-zinc-100">
               <X className="h-5 w-5" />
             </button>
+            {admin && (
+              <Button variant="outline" className="h-11 px-5" onClick={() => setChangingWarden(true)}>
+                <BedDouble className="h-4 w-4" />
+                {t("Change warden")}
+              </Button>
+            )}
             <Button className="h-11 px-6" onClick={() => setAssigning(true)}>
               <UserCog className="h-4 w-4" />
               {t("Assign mentor")}
             </Button>
           </div>
         </div>
+      )}
+
+      {changingWarden && (
+        <WardenModal
+          count={count}
+          studentIds={Array.from(selected)}
+          allMatching={allMatching}
+          filters={filters}
+          onClose={() => setChangingWarden(false)}
+          onDone={(text, skipped) => {
+            setChangingWarden(false);
+            clearSelection();
+            setNotice({ tone: skipped > 0 ? "warning" : "success", text });
+            void list.reloadAll();
+          }}
+        />
       )}
 
       {assigning && (
@@ -454,6 +500,106 @@ function AssignModal({
         <Button className="h-12 w-full" disabled={chosen.length === 0} loading={busy} onClick={() => void confirm()}>
           {t("Assign to {n} students", { n: count })}
         </Button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Admin: one warden for all the picked hostellers (day scholars in the pick are skipped) */
+function WardenModal({
+  count,
+  studentIds,
+  allMatching,
+  filters,
+  onClose,
+  onDone,
+}: {
+  count: number;
+  studentIds: string[];
+  allMatching: boolean;
+  filters: BulkFilters;
+  onClose: () => void;
+  onDone: (text: string, skipped: number) => void;
+}) {
+  const t = useT();
+  const wardens = usePagedList("bulk-wardens", {}, () => callList("listBulkWardens", [], 15_000));
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const list: { id: string; name: string; hostel: string | null; students: number }[] = (wardens.data as any) ?? [];
+
+  async function save() {
+    if (!chosen) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await assignWardenBulk({ studentIds: allMatching ? [] : studentIds, allMatching, filters, wardenId: chosen });
+      if ("error" in res) {
+        setError(res.error);
+        return;
+      }
+      const name = list.find((w) => w.id === chosen)?.name ?? "";
+      const text =
+        res.skipped > 0
+          ? t("{n} hostellers now with {w} · {s} day scholars skipped", { n: res.updated, w: name, s: res.skipped })
+          : t("{n} hostellers now with {w}", { n: res.updated, w: name });
+      onDone(text, res.skipped);
+    } catch (e) {
+      setError(actionErrorMessage(e, t("Something went wrong. Please try again.")));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal open onClose={() => !busy && onClose()} title={t("Change warden")}>
+      <div className="space-y-4">
+        <p className="text-sm text-zinc-400">{t("{n} students selected · only hostellers are changed", { n: count })}</p>
+        {!wardens.data ? (
+          <p className="flex items-center justify-center gap-2 py-6 text-sm text-zinc-500">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {t("Loading…")}
+          </p>
+        ) : (
+          <div role="radiogroup" aria-label={t("Warden")} className="space-y-2">
+            {list.map((w) => {
+              const on = chosen === w.id;
+              return (
+                <button
+                  key={w.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setChosen(w.id)}
+                  className={cn(
+                    "flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors",
+                    on ? "border-orange-500/60 bg-orange-50 shadow-[0_0_0_3px_rgba(255,99,74,0.12)]" : "border-zinc-800 bg-white hover:border-orange-500/40"
+                  )}
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-[#d23420]">
+                    <BedDouble className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-semibold text-zinc-100">{w.name}</span>
+                    <span className="block truncate text-sm text-zinc-400">
+                      {[w.hostel, t("{n} students", { n: w.students })].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <Tick on={on} />
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {error && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 ring-1 ring-inset ring-red-200">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={onClose} disabled={busy}>
+            {t("Cancel")}
+          </Button>
+          <Button onClick={() => void save()} disabled={!chosen || busy}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <BedDouble className="h-4 w-4" />}
+            {t("Change warden")}
+          </Button>
+        </div>
       </div>
     </Modal>
   );
