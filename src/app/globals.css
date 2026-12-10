@@ -896,3 +896,9 @@ html.popup-open [data-page-scroll] *::after {
   font-weight: 600;
   color: #18181b;
 }
+
+/* Sidebar "more below" button: a gentle nudge down and back */
+@keyframes navNudge {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3px); }
+}
