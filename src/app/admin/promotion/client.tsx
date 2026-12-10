@@ -26,6 +26,7 @@ import { Modal, StatCard } from "@/components/ui/primitives";
 import { ThemedSelect } from "@/components/ui/themed-select";
 import { PagerBar } from "@/components/ui/pager-bar";
 import { BackButton } from "@/components/ui/back-button";
+import { SlideTabs } from "@/components/ui/slide-tabs";
 import { actionErrorMessage } from "@/lib/deployment";
 import { cn, formatDateTime } from "@/lib/utils";
 import { yearLabel } from "@/lib/students/study";
@@ -119,6 +120,16 @@ export function PromotionClient() {
   const [confirming, setConfirming] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const [last, setLast] = useState<Last>(null);
+
+  // ─── Tabs: Promote | Graduates (kept in the address, so a reload stays on the same tab) ───
+  const [tab, setTab] = useState<"PROMOTE" | "GRADUATES">("PROMOTE");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "graduates") setTab("GRADUATES");
+  }, []);
+  const chooseTab = (next: "PROMOTE" | "GRADUATES") => {
+    setTab(next);
+    window.history.replaceState(window.history.state, "", next === "GRADUATES" ? "?tab=graduates" : window.location.pathname);
+  };
 
   // ─── Graduates ───
   const [grads, setGrads] = useState<Grad[]>([]);
@@ -307,6 +318,20 @@ export function PromotionClient() {
       {error && <Notice text={error} tone="error" onClose={() => setError(null)} />}
       {done && <Notice text={done} tone="done" onClose={() => setDone(null)} />}
 
+      {/* Two parts: promoting students, and the graduates (each its own tab) */}
+      <SlideTabs
+        label="Promotion"
+        value={tab}
+        onChange={chooseTab}
+        options={[
+          { id: "PROMOTE", label: "Promote" },
+          { id: "GRADUATES", label: "Graduates", count: graduated },
+        ]}
+        className="w-full sm:w-[420px]"
+      />
+
+      {tab === "PROMOTE" && (
+      <>
       {/* Last promotion (can be undone for 7 days) */}
       {last?.canUndo && (
         <Card className="border-orange-500/25">
@@ -592,9 +617,12 @@ export function PromotionClient() {
         </Card>
       </section>
 
-      {/* Graduates */}
+      </>
+      )}
+
+      {/* Graduates (own tab) */}
+      {tab === "GRADUATES" && (
       <section className="space-y-3">
-        <SectionLabel>Graduates</SectionLabel>
         {grads.length === 0 ? (
           <Card>
             <CardContent className="flex flex-col items-center py-12 text-center">
@@ -638,6 +666,7 @@ export function PromotionClient() {
           </div>
         )}
       </section>
+      )}
 
       {/* Course add / edit */}
       <Modal open={!!editing} onClose={() => !saving && setEditing(null)} title={editing?.id ? "Edit course" : "Add course"}>
