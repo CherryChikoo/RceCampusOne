@@ -23,6 +23,8 @@ export function usePagedList<T>(name: string, params: Record<string, unknown>, f
     data,
     /** Loading or refreshing (the previous page may still be on screen) */
     busy: res.loading || res.refreshing,
+    /** A page / filter never loaded before is on its way (what is on screen belongs to the last one) */
+    switching: res.loading && !!data,
     /** Only when there is nothing to show */
     error: data ? null : res.error,
     reload: res.reload,

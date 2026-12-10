@@ -30,19 +30,26 @@ export function TableFade({ busy, empty = false, className, children }: { busy: 
   return (
     <div className={cn("relative", className)} aria-busy={busy} data-list-top="">
       {first ? <TableRowsSkeleton /> : children}
-      <div
-        aria-hidden="true"
-        className={cn(
-          "pointer-events-none absolute inset-0 z-10 rounded-[inherit] bg-white/60 transition-opacity duration-200 ease-out motion-reduce:transition-none",
-          busy && !first ? "pointer-events-auto opacity-100" : "opacity-0"
-        )}
-      >
-        {/* The same coral "Loading…" as Security's lists, near the top of the rows */}
-        <div className="flex justify-center pt-20">
-          <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-orange-600 shadow-[0_8px_20px_-12px_rgba(207,62,37,0.55)] ring-1 ring-orange-200">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading…
-          </span>
-        </div>
+      <LoadingVeil show={busy && !first} />
+    </div>
+  );
+}
+
+/** White veil over a list with the coral "Loading…" near the top (the parent is position: relative) */
+export function LoadingVeil({ show, label = "Loading…" }: { show: boolean; label?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "pointer-events-none absolute inset-0 z-10 rounded-[inherit] bg-white/60 transition-opacity duration-200 ease-out motion-reduce:transition-none",
+        show ? "pointer-events-auto opacity-100" : "opacity-0"
+      )}
+    >
+      {/* The same coral "Loading…" as Security's lists */}
+      <div className="flex justify-center pt-20">
+        <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-orange-600 shadow-[0_8px_20px_-12px_rgba(207,62,37,0.55)] ring-1 ring-orange-200">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {label}
+        </span>
       </div>
     </div>
   );

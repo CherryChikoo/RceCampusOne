@@ -18,6 +18,7 @@ import { facultyWindowText } from "@/lib/passes/faculty-window";
 import { istDateString } from "@/lib/time/ist";
 import { useAppStore } from "@/stores/app-store";
 import { cn, formatTime } from "@/lib/utils";
+import { LoadingVeil } from "@/components/ui/table-fade";
 import { passDates } from "./parts";
 
 type Tab = "ALL" | "APPROVED" | "PENDING" | "REJECTED" | "EXPIRED" | "CANCELLED";
@@ -72,7 +73,7 @@ export function PassHistory({ pinnedId, onOpen }: { pinnedId: string | null; onO
 
   const counts = list.data?.counts ?? NO_COUNTS;
   const rows = list.data?.rows ?? NO_ROWS;
-  const loading = !list.data && !list.error;
+  const loading = (!list.data && !list.error) || (list.switching && rows.length === 0);
   const filtered = !!(date || q || kind || tab !== "ALL");
 
   const FILTERS: { id: Tab; label: string }[] = [
@@ -162,7 +163,7 @@ export function PassHistory({ pinnedId, onOpen }: { pinnedId: string | null; onO
         </Banner>
       )}
 
-      <div ref={listRef} className={cn("transition-opacity", list.busy && list.data && "opacity-60")}>
+      <div ref={listRef} className="relative" data-list-top="">
         {loading ? (
           <ul className="space-y-2.5" aria-hidden="true">
             {[0, 1, 2, 3].map((i) => (
@@ -214,6 +215,7 @@ export function PassHistory({ pinnedId, onOpen }: { pinnedId: string | null; onO
             })}
           </ul>
         )}
+        <LoadingVeil show={list.switching && !loading} label={t("Loading…")} />
       </div>
 
       <PagerBar

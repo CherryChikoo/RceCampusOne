@@ -9,6 +9,7 @@ import { SearchBox, ToolbarDate } from "@/components/ui/search-box";
 import { SlideTabs } from "@/components/ui/slide-tabs";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { PagerBar } from "@/components/ui/pager-bar";
+import { LoadingVeil } from "@/components/ui/table-fade";
 import { TopLoadingBar } from "@/components/ui/top-loading-bar";
 import { ViewingDay } from "@/components/ui/viewing-day";
 import { canDecide, RequestList, RequestPopup, RequestRow, RequestRowsPlaceholder, ScanPopup, ScanRow } from "@/components/requests/request-row";
@@ -417,8 +418,10 @@ export function PassesSection({ role, today: todayAtLoad, initialView, initialDa
         </button>
       )}
 
-      <div className={list.busy && data ? "opacity-45 transition-opacity duration-200" : "transition-opacity duration-200"} aria-busy={list.busy}>
-        {!data && !list.error ? (
+      <div className="relative" aria-busy={list.busy} data-list-top="">
+        {/* A filter / page not loaded before: skeleton rows (never "No passes" while it loads), or the
+            coral Loading veil over the rows already on screen */}
+        {(!data && !list.error) || (list.switching && rows.length === 0) ? (
           <RequestRowsPlaceholder />
         ) : data && rows.length === 0 ? (
           <div className="glass-card flex flex-col items-center gap-3 rounded-3xl px-5 py-12 text-center">
@@ -452,6 +455,7 @@ export function PassesSection({ role, today: todayAtLoad, initialView, initialDa
             )}
           </RequestList>
         ) : null}
+        <LoadingVeil show={list.switching && rows.length > 0} label={t("Loading…")} />
       </div>
 
       <PagerBar page={data?.page ?? page} pageSize={data?.pageSize ?? 20} total={total} onPageChange={(p) => { setPage(p); setSelected(new Set()); }} itemLabel={isScan ? t("scans") : t("passes")} />
