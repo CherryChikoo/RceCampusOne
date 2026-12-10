@@ -490,10 +490,22 @@ export function DashboardLayout({
             </button>
           </div>
 
+          {/* More above: the same small round button, pointing up (tap to scroll up) */}
+          <div className={cn("flex justify-center transition-[height,opacity] duration-200", navMore.up ? "h-6 opacity-100" : "pointer-events-none h-0 opacity-0")}>
+            <button
+              type="button"
+              tabIndex={navMore.up ? 0 : -1}
+              onClick={() => sideNavRef.current?.scrollBy({ top: -sideNavRef.current.clientHeight * 0.7, behavior: "smooth" })}
+              aria-label={t("More sections above")}
+              className="mb-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white text-orange-600 shadow-[0_4px_10px_-6px_rgba(207,62,37,0.6)] ring-1 ring-orange-200 transition-colors hover:bg-orange-50"
+            >
+              <ChevronDown className="h-3 w-3 rotate-180" aria-hidden="true" />
+            </button>
+          </div>
           <div className="relative flex min-h-0 flex-1 flex-col">
           {/* Soft fades where sections are hidden (they never cover a section's text: only the very edge) */}
-          <div aria-hidden="true" className={cn("pointer-events-none absolute inset-x-3 top-0 z-10 h-6 bg-gradient-to-b from-white to-transparent transition-opacity duration-200", navMore.up ? "opacity-100" : "opacity-0")} />
-          <div aria-hidden="true" className={cn("pointer-events-none absolute inset-x-3 bottom-0 z-10 h-8 bg-gradient-to-t from-white to-transparent transition-opacity duration-200", navMore.down ? "opacity-100" : "opacity-0")} />
+          <div aria-hidden="true" className={cn("pointer-events-none absolute inset-x-3 top-0 z-10 h-4 bg-gradient-to-b from-white/90 to-transparent transition-opacity duration-200", navMore.up ? "opacity-100" : "opacity-0")} />
+          <div aria-hidden="true" className={cn("pointer-events-none absolute inset-x-3 bottom-0 z-10 h-4 bg-gradient-to-t from-white/90 to-transparent transition-opacity duration-200", navMore.down ? "opacity-100" : "opacity-0")} />
           <nav ref={sideNavRef} className="scrollbar-none relative flex-1 overflow-y-auto px-3 py-2 space-y-1" aria-label="Main">
             {/* The chosen section's white card: one piece that glides to the section you pick */}
             {indicator && (
@@ -575,15 +587,15 @@ export function DashboardLayout({
           </nav>
           </div>
           {/* More below: a small round ▾ in the gap under the list (tap to scroll down) */}
-          <div className={cn("flex justify-center transition-[height,opacity] duration-200", navMore.down ? "h-9 opacity-100" : "pointer-events-none h-0 opacity-0")}>
+          <div className={cn("flex justify-center transition-[height,opacity] duration-200", navMore.down ? "h-6 opacity-100" : "pointer-events-none h-0 opacity-0")}>
             <button
               type="button"
               tabIndex={navMore.down ? 0 : -1}
               onClick={() => sideNavRef.current?.scrollBy({ top: sideNavRef.current.clientHeight * 0.7, behavior: "smooth" })}
               aria-label={t("More sections below")}
-              className="mt-1 flex h-7 w-7 items-center justify-center rounded-full bg-white text-orange-600 shadow-[0_6px_14px_-8px_rgba(207,62,37,0.6),0_1px_2px_rgba(16,24,40,0.08)] ring-1 ring-orange-200 transition-colors hover:bg-orange-50 motion-safe:animate-[navNudge_1.8s_ease-in-out_infinite]"
+              className="mt-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white text-orange-600 shadow-[0_4px_10px_-6px_rgba(207,62,37,0.6)] ring-1 ring-orange-200 transition-colors hover:bg-orange-50 motion-safe:animate-[navNudge_1.8s_ease-in-out_infinite]"
             >
-              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+              <ChevronDown className="h-3 w-3" aria-hidden="true" />
             </button>
           </div>
 
