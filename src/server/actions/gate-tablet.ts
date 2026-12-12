@@ -126,7 +126,15 @@ export async function getGuardPinBook() {
       prisma.securityStaff.findMany({
         where: { ...gateWhere, profile: { role: "SECURITY" } },
         take: 300,
-        select: { id: true, isHead: true, profile: { select: { id: true, name: true, active: true, userId: true } }, pin: { select: { updatedAt: true } } },
+        select: {
+          id: true,
+          isHead: true,
+          employeeId: true,
+          createdAt: true,
+          gate: { select: { name: true } },
+          profile: { select: { id: true, name: true, active: true, userId: true, email: true, phone: true, designation: true } },
+          pin: { select: { updatedAt: true } },
+        },
       }),
       prisma.registerEntry.findMany({
         where: { register: BOOK_KEY, kind: "ORIGINAL", ...(mgr.isAdmin ? {} : { data: { path: ["gateId"], equals: mgr.gateId ?? "none" } }) },
@@ -149,6 +157,15 @@ export async function getGuardPinBook() {
           name: s.profile.name,
           hasPin: !!s.pin,
           active: s.profile.active,
+          // Tapping the guard: their details
+          isHead: s.isHead,
+          employeeId: s.employeeId ?? "",
+          email: s.profile.email,
+          phone: s.profile.phone ?? "",
+          designation: s.profile.designation ?? "",
+          gate: s.gate?.name ?? "",
+          pinSetAt: s.pin?.updatedAt.toISOString() ?? null,
+          addedAt: s.createdAt.toISOString(),
           disabled: s.profile.active ? null : offInfo.get(s.id) ?? null,
           // Head Security cannot switch off their own account or another Head (the Main Admin can)
           canSwitch: s.profile.id !== mgr.user.profileId && (mgr.isAdmin || !s.isHead),

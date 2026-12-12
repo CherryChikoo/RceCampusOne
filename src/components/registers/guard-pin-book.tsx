@@ -6,7 +6,7 @@
  * PINs are never shown or kept here. Updates live on the reg:GUARD_PINS ping.
  */
 import { useState } from "react";
-import { ChevronDown, Loader2, UserCheck, UserX } from "lucide-react";
+import { ChevronDown, ChevronRight, KeyRound, Loader2, Phone, UserCheck, UserX } from "lucide-react";
 import { Modal } from "@/components/ui/primitives";
 import { actionErrorMessage } from "@/lib/deployment";
 import { setGuardActiveByHead } from "@/server/actions/admin";
@@ -17,12 +17,30 @@ import { useGateData } from "@/lib/gate-cache";
 import { cn } from "@/lib/utils";
 import { getGuardPinBook } from "@/server/actions/gate-tablet";
 import { formatInstant } from "./format";
+import { FactList } from "./record-layout";
 import { GateTabletPanel, SetPinButton } from "./gate-tablet-panel";
 
 const LIVE = ["reg:GUARD_PINS"];
 type Book =
   | { error: string }
-  | { success: true; canSet: boolean; guards: { id: string; name: string; hasPin: boolean; active: boolean; canSwitch: boolean; disabled: { reason: string; by: string; at: string } | null }[]; history: { id: string; guard: string; by: string; at: string; remark: string }[] };
+  | { success: true; canSet: boolean; guards: Guard[]; history: { id: string; guard: string; by: string; at: string; remark: string }[] };
+
+type Guard = {
+  id: string;
+  name: string;
+  hasPin: boolean;
+  active: boolean;
+  canSwitch: boolean;
+  disabled: { reason: string; by: string; at: string } | null;
+  isHead?: boolean;
+  employeeId?: string;
+  email?: string;
+  phone?: string;
+  designation?: string;
+  gate?: string;
+  pinSetAt?: string | null;
+  addedAt?: string;
+};
 
 export function GuardPinBook() {
   const t = useT();
@@ -32,11 +50,18 @@ export function GuardPinBook() {
   // A disabled guard tapped open: why they were switched off
   const [openOff, setOpenOff] = useState<string | null>(null);
   // Phones / tablets: one list at a time, switched by the Active / Disabled buttons (wide screens show both)
-  const [view, setView] = useState<"active" | "off">("active");
+  const [view, setView] = useState<"active" | "off" | "pins">("active");
+  // A guard tapped: all their details
+  const [shown, setShown] = useState<Guard | null>(null);
+
+  const hasOff = !!book?.guards.some((g) => !g.active);
+  // The Disabled list emptied (a guard enabled again): back to Active
+  const tab = view === "off" && !hasOff ? "active" : view;
 
   return (
     <div className="space-y-5">
       <GateTabletPanel />
+      {shown && <GuardDetails guard={shown} history={book?.history ?? []} onClose={() => setShown(null)} />}
       {loading && !book && !problem ? (
         <div className="flex justify-center py-8">
           <Loader2 className="h-7 w-7 animate-spin text-orange-500" />
@@ -52,32 +77,36 @@ export function GuardPinBook() {
         </Card>
       ) : book ? (
         <>
-          {book.guards.some((g) => !g.active) && (
-            <div role="tablist" aria-label={t("Guards")} className="grid grid-cols-2 gap-2 rounded-full border border-zinc-800 bg-white p-1.5 shadow-card lg:hidden">
-              {(["active", "off"] as const).map((v) => {
-                const on = view === v;
-                const n = book.guards.filter((g) => (v === "active" ? g.active : !g.active)).length;
-                return (
-                  <button
-                    key={v}
-                    type="button"
-                    role="tab"
-                    aria-selected={on}
-                    onClick={() => setView(v)}
-                    className={cn(
-                      "flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full text-base font-bold transition-[background-color,color,transform] active:scale-[0.98]",
-                      on ? (v === "active" ? "bg-emerald-600 text-white shadow-card" : "bg-zinc-300 text-white shadow-card") : v === "active" ? "text-emerald-700" : "text-zinc-400"
-                    )}
-                  >
-                    {v === "active" ? <UserCheck className="h-5 w-5" aria-hidden="true" /> : <UserX className="h-5 w-5" aria-hidden="true" />}
-                    {v === "active" ? t("Active") : t("Disabled")}
-                    <span className={cn("rounded-full px-2 text-sm tabular-nums", on ? "bg-white/25 text-white" : v === "active" ? "bg-emerald-600 text-white" : "bg-zinc-400 text-white")}>{n}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          <Card className={cn(view !== "active" && book.guards.some((g) => !g.active) && "max-lg:hidden")}>
+          {/* Phones / tablets: Active | Disabled | PIN changes, one at a time (wide screens show all) */}
+          <div role="tablist" aria-label={t("Guards")} className={cn("grid gap-1.5 rounded-full border border-zinc-800 bg-white p-1.5 shadow-card lg:hidden", hasOff ? "grid-cols-3" : "grid-cols-2")}>
+            {(hasOff ? (["active", "off", "pins"] as const) : (["active", "pins"] as const)).map((v) => {
+              const on = tab === v;
+              const n = v === "pins" ? null : book.guards.filter((g) => (v === "active" ? g.active : !g.active)).length;
+              const Icon = v === "active" ? UserCheck : v === "off" ? UserX : KeyRound;
+              const onCls = v === "active" ? "bg-emerald-600" : v === "off" ? "bg-zinc-300" : "bg-sky-700";
+              const offCls = v === "active" ? "text-emerald-700" : v === "off" ? "text-zinc-400" : "text-sky-700";
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => setView(v)}
+                  className={cn(
+                    "flex h-12 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-1 text-sm font-bold transition-[background-color,color,transform] active:scale-[0.98] sm:text-base",
+                    on ? cn(onCls, "text-white shadow-card") : offCls
+                  )}
+                >
+                  <Icon className="h-4 w-4 shrink-0 max-[400px]:hidden sm:h-5 sm:w-5" aria-hidden="true" />
+                  {v === "active" ? t("Active") : v === "off" ? t("Disabled") : t("PIN changes")}
+                  {n !== null && (
+                    <span className={cn("rounded-full px-1.5 text-xs tabular-nums sm:px-2 sm:text-sm", on ? "bg-white/25 text-white" : v === "active" ? "bg-emerald-600 text-white" : "bg-zinc-400 text-white")}>{n}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <Card className={cn(tab !== "active" && "max-lg:hidden")}>
             <CardContent className="space-y-2 p-4 sm:p-5">
               <p className="text-lg font-semibold text-zinc-100">{t("Active guards")}</p>
               {book.guards.length === 0 ? (
@@ -88,10 +117,16 @@ export function GuardPinBook() {
                   .map((g) => (
                     <div key={g.id} className="flex flex-col gap-2.5 rounded-2xl border border-zinc-800 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:py-2.5">
                       {/* Active: a green dot before the name. Phones: the full name on its own line, the buttons under it */}
-                      <span className="flex min-w-0 items-center gap-2.5 sm:flex-1">
+                      <button
+                        type="button"
+                        onClick={() => setShown(g)}
+                        className="-my-1 flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl text-left sm:flex-1"
+                      >
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
-                        <span className="break-words text-base font-semibold text-zinc-100 sm:truncate">{g.name}</span>
-                      </span>
+                        <span className="min-w-0 break-words text-base font-semibold text-zinc-100 underline-offset-4 hover:underline sm:truncate">{g.name}</span>
+                        {g.isHead && <span className="shrink-0 rounded-full bg-orange-500/10 px-2 py-0.5 text-xs font-bold text-[#b4321f]">{t("Head")}</span>}
+                        <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
+                      </button>
                       <div className="flex items-center gap-2 max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center sm:shrink-0">
                         <SetPinButton staffId={g.id} name={g.name} hasPin={g.hasPin} onDone={() => void reload()} />
                         {g.canSwitch && <GuardSwitchButton staffId={g.id} name={g.name} active onDone={() => void reload()} />}
@@ -103,7 +138,7 @@ export function GuardPinBook() {
           </Card>
           {/* Guards whose account is off (resigned, left): Enable brings them back */}
           {book.guards.some((g) => !g.active) && (
-            <Card className={cn(view !== "off" && "max-lg:hidden")}>
+            <Card className={cn(tab !== "off" && "max-lg:hidden")}>
               <CardContent className="space-y-2 p-4 sm:p-5">
                 <p className="text-lg font-semibold text-zinc-100">{t("Disabled guards")}</p>
                 {book.guards
@@ -137,6 +172,9 @@ export function GuardPinBook() {
                               {g.disabled.at ? ` · ${formatInstant(g.disabled.at)}` : ""}
                             </p>
                           )}
+                          <button type="button" onClick={() => setShown(g)} className="mt-1 inline-flex h-10 items-center gap-1 rounded-full text-sm font-bold text-[#b4321f] hover:underline">
+                            {t("All details")} <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                          </button>
                         </div>
                       )}
                     </div>
@@ -144,22 +182,34 @@ export function GuardPinBook() {
               </CardContent>
             </Card>
           )}
-          <Card>
+          <Card className={cn(tab !== "pins" && "max-lg:hidden")}>
             <CardContent className="space-y-2 p-4 sm:p-5">
               <p className="text-lg font-semibold text-zinc-100">{t("PIN changes")}</p>
               {book.history.length === 0 ? (
                 <p className="text-base text-zinc-400">{t("No PIN changes yet")}</p>
               ) : (
-                book.history.map((h) => (
-                  <div key={h.id} className="rounded-2xl bg-zinc-950 px-4 py-3">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                      <p className="text-base font-semibold text-zinc-100">{h.guard}</p>
-                      <p className="text-sm text-zinc-400">{formatInstant(h.at)}</p>
-                    </div>
-                    <p className="text-sm text-zinc-300">{t("Changed by")}: {h.by}</p>
-                    <p className="whitespace-pre-wrap break-words text-base text-zinc-100">{h.remark === "Changed by the guard" ? t(h.remark) : h.remark}</p>
-                  </div>
-                ))
+                book.history.map((h) => {
+                  // Tapping a change opens that guard's details
+                  const who = book.guards.find((g) => g.name.trim().toLowerCase() === h.guard.trim().toLowerCase());
+                  const Row = who ? "button" : "div";
+                  return (
+                    <Row
+                      key={h.id}
+                      {...(who ? { type: "button" as const, onClick: () => setShown(who) } : {})}
+                      className={cn("block w-full rounded-2xl bg-zinc-950 px-4 py-3 text-left", who && "transition-colors hover:bg-zinc-800/60 active:scale-[0.99]")}
+                    >
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                        <p className="flex items-center gap-1 text-base font-semibold text-zinc-100">
+                          {h.guard}
+                          {who && <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />}
+                        </p>
+                        <p className="text-sm text-zinc-400">{formatInstant(h.at)}</p>
+                      </div>
+                      <p className="text-sm text-zinc-300">{t("Changed by")}: {h.by}</p>
+                      <p className="whitespace-pre-wrap break-words text-base text-zinc-100">{h.remark === "Changed by the guard" ? t(h.remark) : h.remark}</p>
+                    </Row>
+                  );
+                })
               )}
             </CardContent>
           </Card>
@@ -249,5 +299,62 @@ function GuardSwitchButton({ staffId, name, active, onDone }: { staffId: string;
         </div>
       </Modal>
     </>
+  );
+}
+
+/** A guard tapped: everything about them (and their PIN changes) */
+function GuardDetails({ guard: g, history, onClose }: { guard: Guard; history: { id: string; guard: string; by: string; at: string; remark: string }[]; onClose: () => void }) {
+  const t = useT();
+  const pins = history.filter((h) => h.guard.trim().toLowerCase() === g.name.trim().toLowerCase());
+  return (
+    <Modal open onClose={onClose} title={g.name} className="max-w-xl">
+      <div className="space-y-4">
+        <FactList
+          facts={[
+            { label: t("Role"), value: g.isHead ? t("Head Security") : t("Security guard"), tone: "pill" },
+            { label: t("Account"), value: g.active ? t("Active") : t("Disabled"), tone: g.active ? "good" : "warn" },
+            { label: t("Employee ID"), value: g.employeeId || "" },
+            {
+              label: t("Phone"),
+              value: g.phone ? (
+                <a href={`tel:${g.phone}`} className="inline-flex items-center gap-1.5 font-bold text-sky-700 hover:underline">
+                  <Phone className="h-4 w-4" aria-hidden="true" /> {g.phone}
+                </a>
+              ) : (
+                ""
+              ),
+            },
+            { label: t("Email"), value: g.email ? <span className="break-all">{g.email}</span> : "" },
+            { label: t("Designation"), value: g.designation || "" },
+            { label: t("Gate"), value: g.gate || "" },
+            { label: t("Gate tablet PIN"), value: g.hasPin ? (g.pinSetAt ? t("Set · {time}", { time: formatInstant(g.pinSetAt) }) : t("Set")) : t("Not set"), tone: g.hasPin ? "good" : "warn" },
+            { label: t("Added"), value: g.addedAt ? formatInstant(g.addedAt) : "" },
+            ...(g.disabled
+              ? [
+                  { label: t("Disabled by"), value: `${g.disabled.by}${g.disabled.at ? ` · ${formatInstant(g.disabled.at)}` : ""}` },
+                  { label: t("Reason"), value: g.disabled.reason || t("No reason was written"), wide: true },
+                ]
+              : []),
+          ]}
+        />
+        {pins.length > 0 && (
+          <div className="space-y-2">
+            <p className="flex items-center gap-2 text-lg font-bold text-zinc-100">
+              <KeyRound className="h-5 w-5 text-sky-700" aria-hidden="true" /> {t("PIN changes")}
+            </p>
+            <ul className="space-y-2">
+              {pins.map((h) => (
+                <li key={h.id} className="rounded-2xl border border-zinc-800 bg-zinc-950 px-4 py-3">
+                  <p className="text-sm font-semibold text-zinc-400">
+                    {formatInstant(h.at)} · {t("Changed by")}: {h.by}
+                  </p>
+                  {h.remark && <p className="mt-1 break-words text-base text-zinc-100">{h.remark}</p>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </Modal>
   );
 }

@@ -132,7 +132,7 @@ function AddGuardForm({ onClose }: { onClose: () => void }) {
             <div>
               <dt className="text-sm font-semibold text-zinc-500">{t("Gate tablet")}</dt>
               <dd className="font-bold text-zinc-100">
-                {done.pinSet ? t("Tap their name, then the PIN: first 4 digits of their mobile") : t("Set their PIN in Security Passwords")}
+                {done.pinSet ? t("Tap their name, then the PIN: first 4 digits of their mobile") : t("Set their PIN in Security Details")}
               </dd>
             </div>
             <div>
