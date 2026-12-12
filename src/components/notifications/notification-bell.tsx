@@ -306,47 +306,50 @@ export function NotificationBell({ showTest = true }: { showTest?: boolean } = {
             aria-label={t("Notifications")}
             className="fixed inset-x-3 top-[4.75rem] z-[70] flex max-h-[min(55dvh,420px)] flex-col overflow-hidden rounded-3xl border border-zinc-800/80 bg-white shadow-[0_24px_60px_-20px_rgba(16,24,40,0.35)] animate-scale-in sm:inset-x-auto sm:right-6 sm:max-h-[min(62vh,500px)] sm:w-[380px]"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-zinc-800/70 px-4 py-3">
-              <h2 className="flex min-w-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold text-zinc-100">
-                {t("Notifications")}
-                {unread > 0 && (
-                  <span className="rounded-full bg-orange-500/10 px-2 py-0.5 text-[11px] font-bold tabular-nums text-orange-600">{unread}</span>
-                )}
-              </h2>
-              <span className="flex shrink-0 items-center gap-1">
-                {unread > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => void markRead({ all: true })}
-                    // One line always: a tidy coral pill (the words never wrap, even in Telugu / large text)
-                    className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-orange-50 px-3 text-xs font-semibold text-[#b4412c] ring-1 ring-inset ring-orange-200 transition-colors hover:bg-orange-100"
-                  >
-                    <CheckCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> <span className="max-sm:hidden">{t("Mark all read")}</span>
-                    <span className="sm:hidden">{t("Read all")}</span>
-                  </button>
-                )}
-                {items.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={clearAll}
-                    aria-label={confirmClear ? t("Tap again to clear all") : t("Clear all")}
-                    className={cn(
-                      "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold ring-1 ring-inset transition-colors",
-                      confirmClear ? "bg-red-600 text-white ring-red-600 hover:bg-red-700" : "bg-white text-zinc-300 ring-zinc-700 hover:bg-zinc-950"
-                    )}
-                  >
-                    <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {confirmClear ? t("Clear all?") : t("Clear all")}
-                  </button>
-                )}
+            {/* Row 1: the title (never cut, even in Telugu) and close. Row 2: the two actions, half each */}
+            <div className="space-y-2.5 border-b border-zinc-800/70 px-4 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="flex min-w-0 items-center gap-2 text-[15px] font-semibold text-zinc-100">
+                  <span className="min-w-0 break-words">{t("Notifications")}</span>
+                  {unread > 0 && (
+                    <span className="shrink-0 rounded-full bg-orange-500/10 px-2 py-0.5 text-[11px] font-bold tabular-nums text-orange-600">{unread}</span>
+                  )}
+                </h2>
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
                   aria-label={t("Close")}
-                  className="flex h-9 w-9 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-950 hover:text-zinc-100"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-950 hover:text-zinc-100"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
-              </span>
+              </div>
+              {(unread > 0 || items.length > 0) && (
+                <div className="flex gap-2">
+                  {unread > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void markRead({ all: true })}
+                      className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-orange-50 px-3 text-xs font-semibold text-[#b4412c] ring-1 ring-inset ring-orange-200 transition-colors hover:bg-orange-100"
+                    >
+                      <CheckCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> <span className="truncate">{t("Mark all read")}</span>
+                    </button>
+                  )}
+                  {items.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearAll}
+                      aria-label={confirmClear ? t("Tap again to clear all") : t("Clear all")}
+                      className={cn(
+                        "inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold ring-1 ring-inset transition-colors",
+                        confirmClear ? "bg-red-600 text-white ring-red-600 hover:bg-red-700" : "bg-white text-zinc-300 ring-zinc-700 hover:bg-zinc-950"
+                      )}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> <span className="truncate">{confirmClear ? t("Clear all?") : t("Clear all")}</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
             {push.state === "off" && (
               <div className="mx-3 mb-2 flex items-center gap-3 rounded-2xl border border-orange-500/20 bg-orange-500/[0.06] p-3">
