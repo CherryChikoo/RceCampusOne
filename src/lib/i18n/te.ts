@@ -2324,6 +2324,9 @@ export const te: Record<string, string> = {
   "the college": "కళాశాల",
   "Set my own password": "నా స్వంత పాస్‌వర్డ్ పెట్టుకోండి",
   "Your password was changed": "మీ పాస్‌వర్డ్ మార్చబడింది",
+  "Choose your own password to keep your account safe": "మీ ఖాతా సురక్షితంగా ఉండటానికి మీ సొంత పాస్‌వర్డ్ ఎంచుకోండి",
+  "Dismiss": "మూసివేయండి",
+  "Set your own password": "మీ సొంత పాస్‌వర్డ్ పెట్టుకోండి",
   "Change your starting password": "మీ ప్రారంభ పాస్‌వర్డ్ మార్చండి",
   // ─── Merged books for Security (Coolie Book, Gate Stock Register, Daily Labour & Labour Contract Book) ───
   "Coolie Book": "కూలీ బుక్",

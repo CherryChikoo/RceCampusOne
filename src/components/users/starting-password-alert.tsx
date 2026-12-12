@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { KeyRound, X } from "lucide-react";
+import { ChevronRight, KeyRound, X } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
 import { useT } from "@/components/providers/language-provider";
 import { cn } from "@/lib/utils";
@@ -74,40 +74,56 @@ export function StartingPasswordAlert() {
     }
     setLeaving(true);
   };
-  // A small calm-blue strip on one line: short words, a small Change button, ✕
+  // Premium coral card: glowing key tile, a bold line with a quiet second line,
+  // the coral Change password pill and a soft ✕. Room under it for its shadow.
   return (
     <div
       className={cn(
         "grid transition-[grid-template-rows,opacity,margin,transform] duration-300 ease-[cubic-bezier(0.22,0.61,0.36,1)] motion-reduce:transition-none",
-        leaving ? "mb-0 -translate-y-1 grid-rows-[0fr] opacity-0" : "mb-4 grid-rows-[1fr] opacity-100"
+        leaving ? "mb-0 -translate-y-1 grid-rows-[0fr] opacity-0" : "mb-1 grid-rows-[1fr] opacity-100"
       )}
     >
-    <div className="min-h-0 overflow-hidden">
-    <div
-      role="status"
-      data-keep
-      className="flex items-center gap-2.5 rounded-2xl border border-sky-500/25 bg-sky-50 py-2 pl-2.5 pr-1.5 animate-in fade-in-0 slide-in-from-top-1 duration-200"
-    >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#38bdf8] to-[#0284c7] text-white shadow-[0_4px_10px_-6px_rgba(2,132,199,0.7)]">
-        <KeyRound className="h-4 w-4" aria-hidden="true" />
-      </span>
-      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-sky-950">{t("Change your starting password")}</p>
-      <Link
-        href="/set-password"
-        className="inline-flex h-8 shrink-0 items-center rounded-full bg-sky-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-sky-700"
-      >
-        {t("Change")}
-      </Link>
-      <button
-        type="button"
-        onClick={hide}
-        aria-label={t("Dismiss")}
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sky-700/70 transition-colors hover:bg-sky-100 hover:text-sky-900"
-      >
-        <X className="h-4 w-4" aria-hidden="true" />
-      </button>
-    </div>
-    </div>
+      <div className="min-h-0 overflow-hidden">
+        <div className="pb-3">
+          <div
+            role="status"
+            data-keep
+            className="relative flex items-center gap-2.5 overflow-hidden rounded-[20px] border border-orange-500/20 bg-gradient-to-r from-[#fff3ef] via-white to-white py-2.5 pl-2.5 pr-2 shadow-[inset_0_1px_0_#ffffff,0_14px_30px_-22px_rgba(207,62,37,0.6)] animate-in fade-in-0 slide-in-from-top-1 duration-200 sm:gap-3.5 sm:py-3 sm:pl-3"
+          >
+            {/* soft coral light behind the icon */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -left-12 -top-12 h-36 w-36 rounded-full bg-[radial-gradient(closest-side,rgba(255,99,74,0.18),transparent)]"
+            />
+            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white ring-1 ring-inset ring-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_18px_-8px_rgba(207,62,37,0.75)] sm:h-11 sm:w-11 max-sm:h-9 max-sm:w-9">
+              <KeyRound className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />
+            </span>
+            <div className="relative min-w-0 flex-1">
+              <p className="line-clamp-2 text-[13px] font-semibold leading-snug tracking-tight text-zinc-100 sm:line-clamp-none sm:truncate sm:text-[15px]">
+                <span className="sm:hidden">{t("Set your own password")}</span>
+                <span className="hidden sm:inline">{t("Change your starting password")}</span>
+              </p>
+              <p className="mt-0.5 hidden truncate text-xs text-zinc-500 sm:block">{t("Choose your own password to keep your account safe")}</p>
+            </div>
+            <Link
+              href="/set-password"
+              className="relative inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] px-3.5 text-xs font-semibold text-white ring-1 ring-inset ring-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_22px_-12px_rgba(207,62,37,0.75)] transition-[filter,transform] duration-200 hover:brightness-[1.06] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 sm:h-10 sm:pl-4 sm:pr-3 sm:text-[13px]"
+            >
+              <span className="sm:hidden">{t("Change")}</span>
+              <span className="hidden sm:inline">{t("Change password")}</span>
+              <ChevronRight className="hidden h-4 w-4 sm:block" aria-hidden="true" />
+            </Link>
+            <button
+              type="button"
+              onClick={hide}
+              aria-label={t("Dismiss")}
+              className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-950 hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
