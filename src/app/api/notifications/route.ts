@@ -9,6 +9,7 @@ import { prisma } from "@/lib/db/prisma";
  *
  * GET  /api/notifications            → { items, unread }
  * POST /api/notifications {ids?|all} → marks them read
+ * POST /api/notifications {dismissAll: true} → every one removed from the bell (Clear all)
  * POST /api/notifications {dismiss: ids} → removed from the bell (swiped away). Kept as a row
  *   (kind "dismissed") so its dedupe key still stops the same alert being sent again.
  */
@@ -44,7 +45,20 @@ export async function GET() {
 export async function POST(req: Request) {
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401, headers: NO_STORE });
-  const body = (await req.json().catch(() => null)) as { ids?: unknown; all?: unknown; dismiss?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { ids?: unknown; all?: unknown; dismiss?: unknown; dismissAll?: unknown } | null;
+  // Clear all: every notification of this person leaves the bell (kept as rows, like a swipe)
+  if (body?.dismissAll === true) {
+    try {
+      await prisma.notification.updateMany({
+        where: { profileId: user.profileId, kind: { not: DISMISSED } },
+        data: { kind: DISMISSED, readAt: new Date() },
+      });
+      return NextResponse.json({ success: true }, { headers: NO_STORE });
+    } catch (err: any) {
+      console.error("[notifications] clear all failed:", err?.message);
+      return NextResponse.json({ error: "Could not update" }, { status: 500, headers: NO_STORE });
+    }
+  }
   // Swiped away: out of the bell for good (only the person's own)
   if (Array.isArray(body?.dismiss)) {
     const gone = body.dismiss.filter((x): x is string => typeof x === "string").slice(0, 100);

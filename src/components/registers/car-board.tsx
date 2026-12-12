@@ -153,7 +153,7 @@ export function CarBoard({ registerKey = "CAR_BOOK", canAct }: { registerKey?: "
                   setHideAsk(c);
                 }}
                 aria-label={t("Hide {name}", { name: c.name || c.number })}
-                className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-zinc-700 bg-zinc-900 px-3.5 text-sm font-bold text-zinc-300 hover:bg-zinc-950 active:scale-95"
+                className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-amber-500/70 bg-amber-50 px-4 text-base font-bold text-amber-800 shadow-sm hover:bg-amber-100 active:scale-95"
               >
                 <EyeOff className="h-4 w-4" aria-hidden="true" /> {t("Hide")}
               </button>

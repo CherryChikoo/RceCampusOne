@@ -31,6 +31,8 @@ export function GuardPinBook() {
   const book = data && "success" in data ? data : null;
   // A disabled guard tapped open: why they were switched off
   const [openOff, setOpenOff] = useState<string | null>(null);
+  // Phones / tablets: one list at a time, switched by the Active / Disabled buttons (wide screens show both)
+  const [view, setView] = useState<"active" | "off">("active");
 
   return (
     <div className="space-y-5">
@@ -50,7 +52,32 @@ export function GuardPinBook() {
         </Card>
       ) : book ? (
         <>
-          <Card>
+          {book.guards.some((g) => !g.active) && (
+            <div role="tablist" aria-label={t("Guards")} className="grid grid-cols-2 gap-2 rounded-full border border-zinc-800 bg-white p-1.5 shadow-card lg:hidden">
+              {(["active", "off"] as const).map((v) => {
+                const on = view === v;
+                const n = book.guards.filter((g) => (v === "active" ? g.active : !g.active)).length;
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    onClick={() => setView(v)}
+                    className={cn(
+                      "flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full text-base font-bold transition-[background-color,color,transform] active:scale-[0.98]",
+                      on ? (v === "active" ? "bg-emerald-600 text-white shadow-card" : "bg-zinc-300 text-white shadow-card") : v === "active" ? "text-emerald-700" : "text-zinc-400"
+                    )}
+                  >
+                    {v === "active" ? <UserCheck className="h-5 w-5" aria-hidden="true" /> : <UserX className="h-5 w-5" aria-hidden="true" />}
+                    {v === "active" ? t("Active") : t("Disabled")}
+                    <span className={cn("rounded-full px-2 text-sm tabular-nums", on ? "bg-white/25 text-white" : v === "active" ? "bg-emerald-600 text-white" : "bg-zinc-400 text-white")}>{n}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <Card className={cn(view !== "active" && book.guards.some((g) => !g.active) && "max-lg:hidden")}>
             <CardContent className="space-y-2 p-4 sm:p-5">
               <p className="text-lg font-semibold text-zinc-100">{t("Active guards")}</p>
               {book.guards.length === 0 ? (
@@ -76,7 +103,7 @@ export function GuardPinBook() {
           </Card>
           {/* Guards whose account is off (resigned, left): Enable brings them back */}
           {book.guards.some((g) => !g.active) && (
-            <Card>
+            <Card className={cn(view !== "off" && "max-lg:hidden")}>
               <CardContent className="space-y-2 p-4 sm:p-5">
                 <p className="text-lg font-semibold text-zinc-100">{t("Disabled guards")}</p>
                 {book.guards

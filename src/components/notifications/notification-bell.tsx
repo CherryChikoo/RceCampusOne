@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, DoorOpen, FileText, Loader2, ShieldCheck, ShieldX, Smartphone, UserRound, X, type LucideIcon, Send } from "lucide-react";
+import { Trash2, Bell, CheckCheck, DoorOpen, FileText, Loader2, ShieldCheck, ShieldX, Smartphone, UserRound, X, type LucideIcon, Send } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { useOwnLive } from "@/lib/realtime/live";
 import { autoAskOnFirstTap, syncPush, usePush } from "@/lib/push/client";
@@ -229,6 +229,31 @@ export function NotificationBell({ showTest = true }: { showTest?: boolean } = {
     }).catch(() => {});
   };
 
+  // Clear all: the first tap asks ("Clear all?"), a second tap within 3 s clears; the list fades out
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  useEffect(() => {
+    if (!confirmClear) return;
+    const id = window.setTimeout(() => setConfirmClear(false), 3000);
+    return () => window.clearTimeout(id);
+  }, [confirmClear]);
+  const clearAll = () => {
+    if (!confirmClear) return setConfirmClear(true);
+    setConfirmClear(false);
+    setClearing(true);
+    window.setTimeout(() => {
+      setItems([]);
+      setUnread(0);
+      setClearing(false);
+    }, 200);
+    void fetch("/api/notifications", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dismissAll: true }),
+    }).catch(() => {});
+  };
+
   /** Swiped away: out of the list now, and for good on the server */
   const dismiss = (n: Note) => {
     setItems((list) => list.filter((x) => x.id !== n.id));
@@ -296,7 +321,21 @@ export function NotificationBell({ showTest = true }: { showTest?: boolean } = {
                     // One line always: a tidy coral pill (the words never wrap, even in Telugu / large text)
                     className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-orange-50 px-3 text-xs font-semibold text-[#b4412c] ring-1 ring-inset ring-orange-200 transition-colors hover:bg-orange-100"
                   >
-                    <CheckCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {t("Mark all read")}
+                    <CheckCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> <span className="max-sm:hidden">{t("Mark all read")}</span>
+                    <span className="sm:hidden">{t("Read all")}</span>
+                  </button>
+                )}
+                {items.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearAll}
+                    aria-label={confirmClear ? t("Tap again to clear all") : t("Clear all")}
+                    className={cn(
+                      "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold ring-1 ring-inset transition-colors",
+                      confirmClear ? "bg-red-600 text-white ring-red-600 hover:bg-red-700" : "bg-white text-zinc-300 ring-zinc-700 hover:bg-zinc-950"
+                    )}
+                  >
+                    <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {confirmClear ? t("Clear all?") : t("Clear all")}
                   </button>
                 )}
                 <button
@@ -325,7 +364,7 @@ export function NotificationBell({ showTest = true }: { showTest?: boolean } = {
                 </button>
               </div>
             )}
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain transition-opacity duration-200", clearing && "opacity-0")}>
               {items.length === 0 ? (
                 <div className="flex flex-col items-center px-6 py-10 text-center">
                   <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500/10 text-orange-500">
