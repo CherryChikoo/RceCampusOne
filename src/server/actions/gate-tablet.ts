@@ -9,6 +9,7 @@
  * PINs are stored only as a salted scrypt hash in security_pins (see src/lib/auth/gate-pin.ts).
  */
 
+import { after } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { requireRole } from "@/lib/auth/helpers";
 import { getGateDevice, gateManager, setDeviceCookie } from "@/lib/auth/gate-device";
@@ -347,41 +348,66 @@ export async function addGuardByHead(input: { name: string; phone: string; rank:
     for (let n = 2; n < 50 && (await prisma.profile.findUnique({ where: { email }, select: { id: true } })); n++) email = `${base}${n}@rcee.ac.in`;
   }
 
+  // The PIN is scrambled while the login is made (both take a moment; done side by side)
+  const pin = phone.slice(0, 4);
+  const pinHashP = hashPin(pin).catch(() => "");
   const { createClient } = await import("@supabase/supabase-js");
   const supa = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { autoRefreshToken: false, persistSession: false } });
-  const { data: auth, error: authError } = await supa.auth.admin.createUser({
-    email,
-    password: phone,
-    email_confirm: true,
-    user_metadata: { name, full_name: name, display_name: name, phone, must_change_password: true },
-  });
+  const [{ data: auth, error: authError }, pinHash] = await Promise.all([
+    supa.auth.admin.createUser({
+      email,
+      password: phone,
+      email_confirm: true,
+      user_metadata: { name, full_name: name, display_name: name, phone, must_change_password: true },
+    }),
+    pinHashP,
+  ]);
   if (authError || !auth?.user) return { error: "Could not make the login. Please try again." };
 
-  let staffId = "";
-  let profileId = "";
+  // One trip to the database, all or nothing: the guard, their PIN, their rank and the PIN book line
+  const profileId = randomUUID();
+  const staffId = randomUUID();
+  const pinSet = !!pinHash;
+  const stamp = { recordedById: mgr.user.profileId, recordedByName: mgr.user.name, recordedByRole: mgr.user.role };
+  const today = istDateToInstant(istDateString());
+  const pinRemark = "New guard: PIN is the first 4 digits of the phone";
+  const saveAll = prisma.$transaction([
+    prisma.profile.create({
+      data: {
+        id: profileId,
+        userId: auth.user.id,
+        role: "SECURITY",
+        name,
+        email,
+        phone,
+        designation: rank,
+        securityStaff: { create: { id: staffId, gateId, isHead: false, ...(pinSet ? { pin: { create: { pinHash } } } : {}) } },
+      },
+      select: { id: true },
+    }),
+    prisma.registerEntry.create({
+      data: { register: "SECURITY_RANK", kind: "ORIGINAL", entryDate: today, data: { staffId, rank }, searchText: rank.toLowerCase(), clientToken: randomUUID(), ...stamp },
+      select: { id: true },
+    }),
+    ...(pinSet
+      ? [
+          prisma.registerEntry.create({
+            data: {
+              register: BOOK_KEY,
+              kind: "ORIGINAL",
+              entryDate: today,
+              data: { staffId, staffName: name, gateId, remark: pinRemark },
+              searchText: `${name} ${pinRemark}`.toLowerCase().slice(0, 500),
+              clientToken: `pin-${randomUUID()}`,
+              ...stamp,
+            },
+            select: { id: true },
+          }),
+        ]
+      : []),
+  ]);
   try {
-    staffId = await prisma.$transaction(async (tx) => {
-      const profile = await tx.profile.create({
-        data: { userId: auth.user.id, role: "SECURITY", name, email, phone, designation: rank },
-        select: { id: true },
-      });
-      profileId = profile.id;
-      const staff = await tx.securityStaff.create({ data: { profileId: profile.id, gateId, isHead: false }, select: { id: true } });
-      await tx.registerEntry.create({
-        data: {
-          register: "SECURITY_RANK",
-          kind: "ORIGINAL",
-          entryDate: istDateToInstant(istDateString()),
-          data: { staffId: staff.id, rank },
-          searchText: rank.toLowerCase(),
-          clientToken: randomUUID(),
-          recordedById: mgr.user.profileId,
-          recordedByName: mgr.user.name,
-          recordedByRole: mgr.user.role,
-        },
-      });
-      return staff.id;
-    });
+    await saveAll;
   } catch (err: any) {
     console.error("[addGuardByHead] failed:", err?.message);
     await supa.auth.admin.deleteUser(auth.user.id).catch(() => {});
@@ -389,7 +415,7 @@ export async function addGuardByHead(input: { name: string; phone: string; rank:
   }
 
   // Their photo (optional): the same small profile photo as everywhere in the portal
-  if (photo && profileId) {
+  if (photo) {
     try {
       const { uploadAvatarAdmin } = await import("@/lib/storage/storage-admin");
       const up = await uploadAvatarAdmin(photo, profileId);
@@ -399,33 +425,31 @@ export async function addGuardByHead(input: { name: string; phone: string; rank:
     }
   }
 
-  // Gate tablet PIN = first 4 digits of the phone (the Security Passwords book gets the line, Admins are told)
-  const pin = phone.slice(0, 4);
-  let pinSet = false;
+  // The Admins are told after the answer has gone back (the Head does not wait for it)
+  const tellAdmins = async () => {
+    try {
+      const admins = await prisma.profile.findMany({ where: { role: "ADMIN", active: true }, select: { id: true, userId: true }, take: 50 });
+      await saveNotifications(
+        admins.map((a) => ({
+          profileId: a.id,
+          userId: a.userId,
+          kind: "system" as const,
+          level: "INFO" as const,
+          title: `New guard added: ${name}`,
+          body: `By ${mgr.user.name} · ${rank} · ${email}${pinSet ? " · PIN: first 4 digits of the phone" : ""}`,
+          link: "/admin/users",
+          dedupeKey: `guardadd:${staffId}`,
+        })),
+        pingUsersNow
+      );
+    } catch {}
+  };
   try {
-    await prisma.securityPin.create({ data: { staffId, pinHash: await hashPin(pin) } });
-    pinSet = true;
-    await recordPinChange(mgr.user, { id: staffId, name, gateId }, "New guard: PIN is the first 4 digits of the phone", mgr.user.name);
-  } catch (err: any) {
-    console.warn("[addGuardByHead] PIN not set:", err?.message);
+    after(tellAdmins);
+  } catch {
+    void tellAdmins();
   }
-
-  try {
-    const admins = await prisma.profile.findMany({ where: { role: "ADMIN", active: true }, select: { id: true, userId: true }, take: 50 });
-    await saveNotifications(
-      admins.map((a) => ({
-        profileId: a.id,
-        userId: a.userId,
-        kind: "system" as const,
-        level: "INFO" as const,
-        title: `New guard added: ${name}`,
-        body: `By ${mgr.user.name} · ${rank} · ${email}`,
-        link: "/admin/users",
-        dedupeKey: `guardadd:${staffId}`,
-      })),
-      pingUsersNow
-    );
-  } catch {}
+  notifyLive(`reg:${BOOK_KEY}`);
   notifyLive("attendance");
   return { success: true as const, name, email, pinSet, rank };
 }
