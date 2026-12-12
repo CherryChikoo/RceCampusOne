@@ -1193,7 +1193,7 @@ function PermissionFormView({
               <Input
                 id="contactNumber"
                 name="contactNumber"
-                label="Emergency contact"
+                label="Contact number"
                 type="tel"
                 inputMode="tel"
                 maxLength={15}
