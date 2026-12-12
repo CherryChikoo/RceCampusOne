@@ -1558,6 +1558,8 @@ export const te: Record<string, string> = {
   "No one is waiting. New visitors appear here by themselves.": "ఎవరూ వేచి లేరు. కొత్త విజిటర్స్ ఇక్కడ వాటంతట అవే కనిపిస్తారు.",
   "No one is waiting at the gate": "గేట్ వద్ద ఎవరూ వేచి లేరు",
   "New visitors appear here by themselves.": "కొత్త విజిటర్స్ ఇక్కడ వాటంతట అవే కనిపిస్తారు.",
+  "Do not use PhonePe / Google Pay": "PhonePe / Google Pay వాడకండి",
+  "Use your phone's Camera or Google Lens": "మీ ఫోన్ కెమెరా లేదా Google Lens వాడండి",
   "Use your phone's Camera or Google Lens (not PhonePe / Google Pay)": "మీ ఫోన్ కెమెరా లేదా Google Lens వాడండి (PhonePe / Google Pay కాదు)",
   "Your QR": "మీ QR",
   "Other gate": "వేరే గేట్",

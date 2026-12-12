@@ -350,18 +350,20 @@ export function FacultyBookView({ canMarkIn }: { canMarkIn: boolean }) {
             <FactList
               title={t("Pass")}
               facts={[
-                { label: t("Request Type"), value: t(selected.requestType) },
+                { label: t("Request Type"), value: t(selected.requestType), tone: "pill" },
                 {
                   label: t("Dates"),
                   value:
                     formatDay(selected.endDate) !== formatDay(selected.startDate)
                       ? `${formatDay(selected.startDate)} – ${formatDay(selected.endDate)}`
                       : formatDay(selected.startDate),
+                  tone: "key",
                 },
-                { label: t("Number of Days"), value: selected.numberOfDays ?? null },
-                { label: t("Approved"), value: selected.approvedAt ? `${formatInstant(selected.approvedAt)} • ${selected.approvedBy}` : null },
+                // Hour permissions have no days: the row is left out instead of showing 0
+                ...(selected.numberOfDays ? [{ label: t("Number of Days"), value: selected.numberOfDays }] : []),
+                { label: t("Approved"), value: selected.approvedAt ? `${formatInstant(selected.approvedAt)} • ${selected.approvedBy}` : null, tone: "good" },
                 { label: t("Request Date"), value: formatInstant(selected.requestDate) },
-                { label: t("Reason"), value: selected.reason, wide: true },
+                { label: t("Reason"), value: selected.reason, wide: true, tone: "key" },
                 { label: t("Note"), value: selected.note, wide: true },
               ]}
             />
@@ -494,11 +496,11 @@ export function StudentBookView() {
             <FactList
               title={t("Pass")}
               facts={[
-                { label: t("Pass"), value: t(selected.passType) },
+                { label: t("Pass"), value: t(selected.passType), tone: "pill" },
                 { label: t("Date"), value: formatDay(selected.date) },
-                { label: t("Planned time"), value: selected.plannedTime ? formatInstant(selected.plannedTime) : null },
-                { label: t("Approved"), value: selected.approvedAt ? `${formatInstant(selected.approvedAt)} • ${selected.approvedBy}` : null },
-                { label: t("Purpose"), value: selected.purpose, wide: true },
+                { label: t("Planned time"), value: selected.plannedTime ? formatInstant(selected.plannedTime) : null, tone: "key" },
+                { label: t("Approved"), value: selected.approvedAt ? `${formatInstant(selected.approvedAt)} • ${selected.approvedBy}` : null, tone: "good" },
+                { label: t("Purpose"), value: selected.purpose, wide: true, tone: "key" },
                 { label: t("Destination"), value: selected.destination },
                 { label: t("Mobile"), value: selected.phone },
                 { label: t("Request Date"), value: formatInstant(selected.requestDate) },
@@ -691,9 +693,9 @@ export function VisitorDetails({
       <FactList
         title={t("Visit")}
         facts={[
-          { label: t("Person to Visit"), value: v.personToVisit },
+          { label: t("Person to Visit"), value: v.personToVisit, tone: "key" },
           { label: t("Department"), value: v.department },
-          { label: t("Purpose of Visit"), value: v.purpose, wide: true },
+          { label: t("Purpose of Visit"), value: v.purpose, wide: true, tone: "key" },
           { label: t("Vehicle Number"), value: v.vehicleNumber },
           { label: t("Remarks"), value: v.remarks, wide: true },
         ]}
@@ -1022,7 +1024,7 @@ export function HostelOutingView({ hostel }: { hostel: "BOYS" | "LADIES" }) {
             <FactList
               title={t("Outing")}
               facts={[
-                { label: t("Purpose"), value: selected.purpose, wide: true },
+                { label: t("Purpose"), value: selected.purpose, wide: true, tone: "key" },
                 { label: t("Destination"), value: selected.destination },
                 {
                   label: t("Dates"),
@@ -1030,6 +1032,7 @@ export function HostelOutingView({ hostel }: { hostel: "BOYS" | "LADIES" }) {
                     formatDay(selected.requestedTo) !== formatDay(selected.requestedFrom)
                       ? `${formatDay(selected.requestedFrom)} – ${formatDay(selected.requestedTo)}`
                       : formatDay(selected.requestedFrom),
+                  tone: "key",
                 },
                 { label: t("Mobile"), value: selected.mobile },
                 { label: t("Year"), value: studyLabel(selected.year, selected.semester, t) || null },
@@ -1038,7 +1041,7 @@ export function HostelOutingView({ hostel }: { hostel: "BOYS" | "LADIES" }) {
             <FactList
               title={t("Parent / guardian")}
               facts={[
-                { label: t("Informed to Parent / Guardian"), value: selected.parentInformed === true ? t("Yes") : selected.parentInformed === false ? t("No") : null },
+                { label: t("Informed to Parent / Guardian"), value: selected.parentInformed === true ? t("Yes") : selected.parentInformed === false ? t("No") : null, tone: selected.parentInformed === true ? "good" : "warn" },
                 { label: t("Parent / Guardian"), value: [selected.guardianName, selected.guardianRelation && `(${selected.guardianRelation})`].filter(Boolean).join(" ") || null },
                 { label: t("Video Call Made to"), value: selected.videoCallNumber },
                 { label: t("Hostel In-charge"), value: selected.hostelInchargeDetails },

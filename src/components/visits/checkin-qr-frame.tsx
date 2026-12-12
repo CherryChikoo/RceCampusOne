@@ -8,7 +8,7 @@
  * arrives.
  */
 import type { ReactNode } from "react";
-import { Loader2, ScanLine } from "lucide-react";
+import { Ban, Loader2, ScanLine } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 
 export function CheckInQrFrame({ inModal = false, children }: { inModal?: boolean; children: ReactNode }) {
@@ -32,10 +32,14 @@ export function CheckInQrFrame({ inModal = false, children }: { inModal?: boolea
       >
         {children}
       </div>
-      {/* UPI apps treat the link as a payment and fail: say which scanner to use */}
-      <p className="mt-3 text-balance text-center text-sm font-medium leading-snug text-zinc-200">
-        {t("Use your phone's Camera or Google Lens (not PhonePe / Google Pay)")}
-      </p>
+      {/* UPI apps treat the link as a payment and fail: a simple red alert for the apps not to use */}
+      <div role="note" className="mx-auto mt-3 w-fit max-w-full rounded-2xl border border-red-500/25 bg-red-50 px-4 py-2 text-center">
+        <p className="flex items-center justify-center gap-2 text-sm font-bold text-red-700">
+          <Ban className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {t("Do not use PhonePe / Google Pay")}
+        </p>
+        <p className="mt-0.5 text-balance text-xs font-medium text-red-700/75">{t("Use your phone's Camera or Google Lens")}</p>
+      </div>
     </section>
   );
 }

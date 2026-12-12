@@ -985,7 +985,7 @@ export function OutsidersClient() {
             <FactList
               title={t("Visit")}
               facts={[
-                { label: t("Person to Visit"), value: selectedOutsider.visitingStudent },
+                { label: t("Person to Visit"), value: selectedOutsider.visitingStudent, tone: "key" },
                 { label: t("Department"), value: selectedOutsider.department },
                 {
                   label: t("Meeting (faculty / staff)"),
@@ -1001,8 +1001,10 @@ export function OutsidersClient() {
                       }`
                     : null,
                   wide: true,
+                  // Completed: green tick; not marked / left without the host: amber
+                  tone: selectedOutsider.visitPass?.status === "MET" || (selectedOutsider.visitPass?.status === "EXITED" && !exitedWithoutHost(selectedOutsider.visitPass.exitMethod)) ? "good" : "warn",
                 },
-                { label: t("Purpose of Visit"), value: selectedOutsider.purpose, wide: true },
+                { label: t("Purpose of Visit"), value: selectedOutsider.purpose, wide: true, tone: "key" },
                 { label: t("Vehicle Number"), value: selectedOutsider.vehicleNumber },
                 { label: t("Remarks"), value: selectedOutsider.remarks, wide: true },
               ]}

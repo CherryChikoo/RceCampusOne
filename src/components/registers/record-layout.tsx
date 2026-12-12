@@ -9,7 +9,7 @@
  *      ones, the empty ones behind a "Not filled" button
  */
 import { useState } from "react";
-import { ChevronDown, LogIn, LogOut } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, LogIn, LogOut } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { useSecurityLook } from "@/lib/ui/security-look";
 import { cn } from "@/lib/utils";
@@ -82,7 +82,41 @@ export type Fact = {
   value: React.ReactNode;
   /** Takes the full width (long text, photos) */
   wide?: boolean;
+  /**
+   * Makes an important detail stand out when reading the record:
+   * key  = coral-tinted row with a coral bar (planned time, purpose, dates)
+   * pill = the value in a coral pill (pass / request type)
+   * good = the value in a green tick chip (approved, parent informed)
+   * warn = the value in an amber warning chip (not informed, not completed)
+   */
+  tone?: "key" | "pill" | "good" | "warn";
 };
+
+/** The value, dressed for its tone */
+function FactValue({ fact }: { fact: Fact }) {
+  if (fact.tone === "pill")
+    return (
+      <span className="inline-flex max-w-full items-center rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] px-3.5 py-1 text-base font-semibold text-white ring-1 ring-inset ring-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_6px_14px_-8px_rgba(207,62,37,0.7)]">
+        {fact.value}
+      </span>
+    );
+  if (fact.tone === "good" || fact.tone === "warn") {
+    const good = fact.tone === "good";
+    const Icon = good ? CheckCircle2 : AlertTriangle;
+    return (
+      <span
+        className={cn(
+          "inline-flex max-w-full items-start gap-2 rounded-xl px-3 py-1.5 ring-1 ring-inset",
+          good ? "bg-emerald-500/10 text-emerald-700 ring-emerald-500/25" : "bg-amber-500/10 text-amber-700 ring-amber-500/30"
+        )}
+      >
+        <Icon className="mt-[0.2em] h-[1.05em] w-[1.05em] shrink-0" aria-hidden="true" />
+        <span className="min-w-0">{fact.value}</span>
+      </span>
+    );
+  }
+  return <>{fact.value}</>;
+}
 
 const isEmptyValue = (v: React.ReactNode) =>
   v === null || v === undefined || v === false || (typeof v === "string" && (v.trim() === "" || v.trim() === "—"));
@@ -108,14 +142,23 @@ export function FactList({ facts, title }: { facts: Fact[]; title?: string }) {
           {filled.map((f) => (
             <div
               key={f.label}
-              className={
+              className={cn(
                 f.wide
                   ? "space-y-1 px-4 py-3"
-                  : "grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] items-baseline gap-3 px-4 py-3 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]"
-              }
+                  : f.tone === "good" || f.tone === "warn" || f.tone === "pill"
+                  ? // A pill / chip needs room: on phones its label sits above it (full width, never squeezed)
+                    "space-y-1.5 px-4 py-3 sm:grid sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] sm:gap-3 sm:space-y-0"
+                  : "grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] items-baseline gap-3 px-4 py-3 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]",
+                // Key detail: a soft coral row with a coral bar on the left
+                f.tone === "key" &&
+                  "relative bg-gradient-to-r from-orange-500/[0.09] to-orange-500/[0.02] before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r-full before:bg-gradient-to-b before:from-[#ff6a55] before:to-[#d23420]",
+                (f.tone === "good" || f.tone === "warn" || f.tone === "pill") && "items-center"
+              )}
             >
-              <dt className="text-base font-semibold text-zinc-300">{f.label}</dt>
-              <dd className="min-w-0 break-words text-lg font-bold text-zinc-100">{f.value}</dd>
+              <dt className={cn("text-base font-semibold", f.tone === "key" ? "text-orange-700/80" : "text-zinc-300")}>{f.label}</dt>
+              <dd className={cn("min-w-0 break-words text-lg font-bold", f.tone === "key" ? "text-[#b4321f]" : "text-zinc-100")}>
+                <FactValue fact={f} />
+              </dd>
             </div>
           ))}
         </dl>
