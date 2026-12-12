@@ -80,7 +80,7 @@ function AddGuardForm({ onClose }: { onClose: () => void }) {
   // Taken already: the first free one (name2, name3…) is given
   const shownEmail = !typedEmailName ? "" : checked && !checked.free ? checked.suggestion : typedEmailName + EMAIL_DOMAIN;
   // Another guard already has this name
-  const nameTaken = !!lookups && name.trim().length >= 2 && lookups.names.has(name.replace(/s+/g, " ").trim().toLowerCase());
+  const nameTaken = !!lookups && name.trim().length >= 2 && lookups.names.has(name.replace(/\s+/g, " ").trim().toLowerCase());
   // The email made from the name is taken: they get the next free one
   const gotAlternative = !!checked && !checked.free;
   // Their photo (optional): a small square picture

@@ -327,7 +327,7 @@ export async function addGuardByHead(input: { name: string; phone: string; rank:
 
   // The sign-in email: the one typed (checked), else made from the name
   const typedEmail = typeof input?.email === "string" ? input.email.trim().toLowerCase().slice(0, 100) : "";
-  if (typedEmail && !/^[^s@]+@[^s@]+.[^s@]+$/.test(typedEmail)) return { error: "Enter a valid email" };
+  if (typedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typedEmail)) return { error: "Enter a valid email" };
   const photo = typeof input?.photo === "string" && input.photo.startsWith("data:image/jpeg;base64,") ? input.photo : "";
 
   // Same phone or same name already a guard: not added twice (two guards with one name would be mixed up)
@@ -463,7 +463,7 @@ export async function checkGuardEmail(name: string, guardName?: string): Promise
   const base = typeof name === "string" ? name.toLowerCase().replace(/@.*$/, "").replace(/[^a-z0-9._-]/g, "").slice(0, 40) : "";
   if (!base) return { error: "Enter the name part of the email" };
   const candidates = [base, ...Array.from({ length: 20 }, (_, i) => `${base}${i + 2}`)].map((b) => `${b}@rcee.ac.in`);
-  const gName = typeof guardName === "string" ? guardName.replace(/s+/g, " ").trim().slice(0, 80) : "";
+  const gName = typeof guardName === "string" ? guardName.replace(/\s+/g, " ").trim().slice(0, 80) : "";
   const [rows, sameName] = await Promise.all([
     prisma.profile.findMany({ where: { email: { in: candidates } }, select: { email: true } }),
     gName.length >= 2 ? prisma.profile.findFirst({ where: { role: "SECURITY", name: { equals: gName, mode: "insensitive" } }, select: { id: true } }) : Promise.resolve(null),
