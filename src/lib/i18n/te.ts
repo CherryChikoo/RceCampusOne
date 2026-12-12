@@ -1694,6 +1694,7 @@ export const te: Record<string, string> = {
   "Read all": "అన్నీ చదివినట్లు",
   "Clear all": "అన్నీ తొలగించు",
   "Guards": "గార్డులు",
+  "Set my own": "నా సొంతది పెట్టు",
   "Search guards…": "గార్డులను వెతకండి…",
   "Search PIN changes…": "PIN మార్పులను వెతకండి…",
   "No guards match your search": "మీ వెతుకులాటకు గార్డులు దొరకలేదు",

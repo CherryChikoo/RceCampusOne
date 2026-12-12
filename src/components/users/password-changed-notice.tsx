@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { KeyRound, X } from "lucide-react";
+import { ChevronRight, ShieldCheck, X } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
+import { collapseAway } from "@/lib/ui/collapse-away";
 
 const COOKIE = "gp_pw_notice";
 
@@ -25,6 +26,7 @@ function authority(role: string | undefined): string {
 export function PasswordChangedNotice() {
   const t = useT();
   const [notice, setNotice] = useState<Notice | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const raw = document.cookie.split("; ").find((c) => c.startsWith(`${COOKIE}=`));
@@ -38,46 +40,57 @@ export function PasswordChangedNotice() {
 
   if (!notice) return null;
 
+  // Leaves smoothly: fades out, then the page below glides up (GPU only, no stutter)
   const dismiss = () => {
     document.cookie = `${COOKIE}=; path=/; max-age=0`;
-    setNotice(null);
+    collapseAway(boxRef.current, () => setNotice(null));
   };
   const when = notice.at
     ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(notice.at))
     : null;
 
+  // Premium coral card (same family as the starting-password reminder): glowing key tile,
+  // bold title with who / when under it, the coral pill and a soft ✕. Room under it for its shadow.
   return (
-    <div
-      role="status"
-      data-keep
-      className="mb-5 grid grid-cols-[auto_1fr_auto] items-center gap-x-3.5 gap-y-2.5 rounded-2xl border border-orange-500/20 bg-white px-3.5 py-3 shadow-[0_12px_28px_-20px_rgba(16,24,40,0.35)] animate-in fade-in-0 slide-in-from-top-1 duration-200 sm:grid-cols-[auto_1fr_auto_auto]"
-    >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[0_6px_14px_-8px_rgba(210,52,32,0.7)]">
-        <KeyRound className="h-[18px] w-[18px]" aria-hidden="true" />
-      </span>
-      <p className="min-w-0 text-[15px] leading-snug text-zinc-100">
-        <span className="font-semibold">{t("Your password was changed")}</span>
-        <span className="text-zinc-300">
-          {" · "}
-          {t("by {who}", { who: t(authority(notice.role)) })}
-          {when ? ` · ${when}` : ""}
+    <div ref={boxRef} className="mb-2 pb-3">
+      <div
+        role="status"
+        data-keep
+        className="relative flex items-center gap-2.5 overflow-hidden rounded-[20px] border border-orange-500/20 bg-gradient-to-r from-[#fff3ef] via-white to-white py-2.5 pl-2.5 pr-2 shadow-[inset_0_1px_0_#ffffff,0_14px_30px_-22px_rgba(207,62,37,0.6)] animate-in fade-in-0 slide-in-from-top-1 duration-200 sm:gap-3.5 sm:py-3 sm:pl-3"
+      >
+        {/* soft coral light behind the icon */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-12 -top-12 h-36 w-36 rounded-full bg-[radial-gradient(closest-side,rgba(255,99,74,0.18),transparent)]"
+        />
+        <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white ring-1 ring-inset ring-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_18px_-8px_rgba(207,62,37,0.75)] sm:h-11 sm:w-11">
+          <ShieldCheck className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />
         </span>
-      </p>
-      <Link
-        href="/settings"
-        onClick={dismiss}
-        className="col-start-2 row-start-2 inline-flex h-10 items-center justify-center whitespace-nowrap rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] px-5 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_6px_14px_-8px_rgba(210,52,32,0.7)] transition-[filter] hover:brightness-105 sm:col-start-3 sm:row-start-1"
-      >
-        {t("Set my own password")}
-      </Link>
-      <button
-        type="button"
-        onClick={dismiss}
-        aria-label={t("Dismiss")}
-        className="row-start-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-950 hover:text-zinc-200"
-      >
-        <X className="h-4 w-4" aria-hidden="true" />
-      </button>
+        <div className="relative min-w-0 flex-1">
+          <p className="truncate text-[13px] font-semibold leading-snug tracking-tight text-zinc-100 sm:text-[15px]">{t("Your password was changed")}</p>
+          <p className="mt-0.5 truncate text-xs text-zinc-500">
+            {t("by {who}", { who: t(authority(notice.role)) })}
+            {when ? ` · ${when}` : ""}
+          </p>
+        </div>
+        <Link
+          href="/settings"
+          onClick={dismiss}
+          className="relative inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] px-3.5 text-xs font-semibold text-white ring-1 ring-inset ring-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_22px_-12px_rgba(207,62,37,0.75)] transition-[filter,transform] duration-200 hover:brightness-[1.06] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 sm:h-10 sm:pl-4 sm:pr-3 sm:text-[13px]"
+        >
+          <span className="sm:hidden">{t("Set my own")}</span>
+          <span className="hidden sm:inline">{t("Set my own password")}</span>
+          <ChevronRight className="hidden h-4 w-4 sm:block" aria-hidden="true" />
+        </Link>
+        <button
+          type="button"
+          onClick={dismiss}
+          aria-label={t("Dismiss")}
+          className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-950 hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 }
