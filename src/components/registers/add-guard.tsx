@@ -105,7 +105,9 @@ function AddGuardForm({ onClose }: { onClose: () => void }) {
 
   const save = async () => {
     setError(null);
-    if (name.trim().length < 2) return setError(t("Enter the guard's name"));
+    if (name.trim().length < 2) return setError(t("Enter the guard's full name"));
+    // Full name: at least two parts (e.g. "K. Ramesh" or "Ramesh Kumar"), so guards are not mixed up
+    if (name.trim().split(/[\s.]+/).filter(Boolean).length < 2) return setError(t("Enter the full name: name and surname (or initial)"));
     if (!/^[6-9]\d{9}$/.test(phone)) return setError(t("Enter a 10-digit mobile number"));
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(shownEmail.trim())) return setError(t("Enter a valid email"));
     if (nameTaken) return setError(t("A guard with this name already exists. Change the name a little (for example add an initial or surname)."));
@@ -216,7 +218,8 @@ function AddGuardForm({ onClose }: { onClose: () => void }) {
             />
           </div>
           <label className="block space-y-1.5">
-            <span className="text-base font-bold text-zinc-100">{t("Name")}</span>
+            <span className="block text-base font-bold text-zinc-100">{t("Full name")}</span>
+            <span className="block text-sm text-zinc-400">{t("Name with surname or initial, as on their ID")}</span>
             <input className={cn(FIELD, nameTaken && "border-red-500 focus:border-red-500 focus:ring-red-500/15")} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoCapitalize="words" required />
             {nameTaken && (
               <span className="block rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">

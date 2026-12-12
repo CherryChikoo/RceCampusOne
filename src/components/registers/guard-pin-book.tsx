@@ -14,8 +14,8 @@ import { useT } from "@/components/providers/language-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useGateData } from "@/lib/gate-cache";
+import { callGate } from "@/lib/gate-call";
 import { cn } from "@/lib/utils";
-import { getGuardPinBook } from "@/server/actions/gate-tablet";
 import { formatInstant } from "./format";
 import { FactList } from "./record-layout";
 import { GateTabletPanel, SetPinButton } from "./gate-tablet-panel";
@@ -44,7 +44,7 @@ type Guard = {
 
 export function GuardPinBook() {
   const t = useT();
-  const { data, error, loading, reload } = useGateData<Book>("guard-pin-book", () => getGuardPinBook() as Promise<Book>, LIVE);
+  const { data, error, loading, reload } = useGateData<Book>("guard-pin-book", () => callGate("getGuardPinBook", [], 15_000) as Promise<Book>, LIVE);
   const problem = error ?? (data && "error" in data ? data.error : null);
   const book = data && "success" in data ? data : null;
   // A disabled guard tapped open: why they were switched off
@@ -78,33 +78,45 @@ export function GuardPinBook() {
       ) : book ? (
         <>
           {/* Phones / tablets: Active | Disabled | PIN changes, one at a time (wide screens show all) */}
-          <div role="tablist" aria-label={t("Guards")} className={cn("grid gap-1.5 rounded-full border border-zinc-800 bg-white p-1.5 shadow-card lg:hidden", hasOff ? "grid-cols-3" : "grid-cols-2")}>
-            {(hasOff ? (["active", "off", "pins"] as const) : (["active", "pins"] as const)).map((v) => {
-              const on = tab === v;
-              const n = v === "pins" ? null : book.guards.filter((g) => (v === "active" ? g.active : !g.active)).length;
-              const Icon = v === "active" ? UserCheck : v === "off" ? UserX : KeyRound;
-              const onCls = v === "active" ? "bg-emerald-600" : v === "off" ? "bg-zinc-300" : "bg-sky-700";
-              const offCls = v === "active" ? "text-emerald-700" : v === "off" ? "text-zinc-400" : "text-sky-700";
-              return (
-                <button
-                  key={v}
-                  type="button"
-                  role="tab"
-                  aria-selected={on}
-                  onClick={() => setView(v)}
-                  className={cn(
-                    "flex h-12 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-1 text-sm font-bold transition-[background-color,color,transform] active:scale-[0.98] sm:text-base",
-                    on ? cn(onCls, "text-white shadow-card") : offCls
-                  )}
-                >
-                  <Icon className="h-4 w-4 shrink-0 max-[400px]:hidden sm:h-5 sm:w-5" aria-hidden="true" />
-                  {v === "active" ? t("Active") : v === "off" ? t("Disabled") : t("PIN changes")}
-                  {n !== null && (
+          <div className="flex flex-wrap items-center gap-2 lg:hidden">
+            <div role="tablist" aria-label={t("Guards")} className="grid min-w-[14rem] flex-1 grid-cols-2 gap-1.5 rounded-full border border-zinc-800 bg-white p-1.5 shadow-card">
+              {(["active", "off"] as const).map((v) => {
+                const on = tab === v;
+                const n = book.guards.filter((g) => (v === "active" ? g.active : !g.active)).length;
+                const Icon = v === "active" ? UserCheck : UserX;
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    disabled={v === "off" && n === 0}
+                    onClick={() => setView(v)}
+                    className={cn(
+                      "flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-1 text-sm font-bold transition-[background-color,color,transform] active:scale-[0.98] disabled:opacity-40 sm:text-base",
+                      on ? cn(v === "active" ? "bg-emerald-600" : "bg-zinc-300", "text-white shadow-card") : v === "active" ? "text-emerald-700" : "text-zinc-400"
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" />
+                    {v === "active" ? t("Active") : t("Disabled")}
                     <span className={cn("rounded-full px-1.5 text-xs tabular-nums sm:px-2 sm:text-sm", on ? "bg-white/25 text-white" : v === "active" ? "bg-emerald-600 text-white" : "bg-zinc-400 text-white")}>{n}</span>
-                  )}
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
+            {/* PIN changes: its own button (tap again to go back to the guards) */}
+            <button
+              type="button"
+              aria-pressed={tab === "pins"}
+              onClick={() => setView((v) => (v === "pins" ? "active" : "pins"))}
+              className={cn(
+                "flex h-14 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] px-4 text-sm font-bold shadow-card transition-[background-color,color,transform] active:scale-[0.98] max-[420px]:w-full sm:text-base",
+                tab === "pins" ? "border-sky-700 bg-sky-700 text-white" : "border-sky-600/60 bg-sky-50 text-sky-800 hover:bg-sky-100"
+              )}
+            >
+              <KeyRound className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" /> {t("PIN changes")}
+              <span className={cn("rounded-full px-1.5 text-xs tabular-nums sm:px-2 sm:text-sm", tab === "pins" ? "bg-white/25 text-white" : "bg-sky-700 text-white")}>{book.history.length}</span>
+            </button>
           </div>
           <Card className={cn(tab !== "active" && "max-lg:hidden")}>
             <CardContent className="space-y-2 p-4 sm:p-5">

@@ -9,6 +9,7 @@
  * PINs are only ever sent to the server; nothing is kept here.
  */
 import { useCallback, useEffect, useState } from "react";
+import { callGate } from "@/lib/gate-call";
 import { KeyRound, Loader2, Tablet, Trash2 } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Modal, Badge } from "@/components/ui/primitives";
@@ -21,7 +22,6 @@ import { ThemedSelect } from "@/components/ui/themed-select";
 import {
   changeMyPin,
   enrollGateDevice,
-  getGateTabletInfo,
   listGateDevices,
   removeThisGateTablet,
   revokeGateDevice,
@@ -199,7 +199,8 @@ export function GateTabletPanel({
 
   const loadInfo = useCallback(async () => {
     try {
-      setInfo((await getGateTabletInfo()) as Info);
+      // Through the gate route: runs alongside the page's other loads (server actions wait in a queue)
+      setInfo((await callGate("getGateTabletInfo", [], 15_000)) as Info);
     } catch {
       setInfo({ canManage: false });
     }

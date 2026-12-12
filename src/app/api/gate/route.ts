@@ -62,7 +62,7 @@ import { getVisitHostOptions, listMyVisits } from "@/server/actions/visits";
 import { generateLiveQrToken } from "@/server/actions/permissions";
 import { getUsers, getActivityData, getAccountSyncStatus } from "@/server/actions/admin";
 import { getPassFullDetails } from "@/server/actions/pass-details";
-import { getGuardFormLookups } from "@/server/actions/gate-tablet";
+import { getGuardFormLookups, getGuardPinBook, getGateTabletInfo } from "@/server/actions/gate-tablet";
 import { listCourses, listStudentDepartments, getLastPromotion, listGraduates, listPromotionStudents, previewPromotion } from "@/server/actions/promotion";
 import { getCampusActivity, getExecutiveFaculty, getExecutiveStudents } from "@/server/actions/executive";
 import { getHodActivity } from "@/server/actions/hod-activity";
@@ -218,6 +218,8 @@ const GATE_FUNCTIONS = {
   previewPromotion,
   // Add security guard: names and emails for the instant checks
   getGuardFormLookups,
+  getGuardPinBook,
+  getGateTabletInfo,
 } as const;
 
 export type GateFunctions = typeof GATE_FUNCTIONS;
