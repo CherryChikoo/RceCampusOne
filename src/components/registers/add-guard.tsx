@@ -108,7 +108,8 @@ function AddGuardForm({ onClose }: { onClose: () => void }) {
     if (name.trim().length < 2) return setError(t("Enter the guard's full name"));
     // Full name: at least two parts (e.g. "K. Ramesh" or "Ramesh Kumar"), so guards are not mixed up
     if (name.trim().split(/[\s.]+/).filter(Boolean).length < 2) return setError(t("Enter the full name: name and surname (or initial)"));
-    if (!/^[6-9]\d{9}$/.test(phone)) return setError(t("Enter a 10-digit mobile number"));
+    if (phone.length !== 10) return setError(t("Enter all 10 digits of the mobile number ({n} entered)", { n: phone.length }));
+    if (!/^[6-9]/.test(phone)) return setError(t("A mobile number starts with 6, 7, 8 or 9"));
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(shownEmail.trim())) return setError(t("Enter a valid email"));
     if (nameTaken) return setError(t("A guard with this name already exists. Change the name a little (for example add an initial or surname)."));
     setBusy(true);
@@ -220,7 +221,7 @@ function AddGuardForm({ onClose }: { onClose: () => void }) {
           <label className="block space-y-1.5">
             <span className="block text-base font-bold text-zinc-100">{t("Full name")}</span>
             <span className="block text-sm text-zinc-400">{t("Name with surname or initial, as on their ID")}</span>
-            <input className={cn(FIELD, nameTaken && "border-red-500 focus:border-red-500 focus:ring-red-500/15")} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoCapitalize="words" required />
+            <input className={cn(FIELD, nameTaken && "border-red-500 focus:border-red-500 focus:ring-red-500/15")} value={name} onChange={(e) => { setName(e.target.value); setError(null); }} maxLength={80} autoCapitalize="words" required />
             {nameTaken && (
               <span className="block rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
                 {t("A guard with this name already exists. Change the name a little (for example add an initial or surname).")}
@@ -253,10 +254,21 @@ function AddGuardForm({ onClose }: { onClose: () => void }) {
             <input
               className={cn(FIELD, "tabular-nums tracking-wide")}
               value={phone}
-              onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+              onChange={(e) => {
+                // Digits only; a leading 0 or +91 is dropped (the last 10 digits are the number)
+                const d = e.target.value.replace(/\D/g, "");
+                setPhone(d.length > 10 ? d.slice(-10) : d);
+                setError(null);
+              }}
               inputMode="numeric"
+              autoComplete="off"
               required
             />
+            {phone.length > 0 && (
+              <span className={cn("block text-sm font-semibold tabular-nums", phone.length === 10 && /^[6-9]/.test(phone) ? "text-emerald-700" : "text-zinc-400")}>
+                {phone.length === 10 && /^[6-9]/.test(phone) ? t("10 digits ✓") : t("{n} of 10 digits", { n: phone.length })}
+              </span>
+            )}
           </label>
           <fieldset className="space-y-1.5">
             <legend className="text-base font-bold text-zinc-100">{t("Rank")}</legend>
