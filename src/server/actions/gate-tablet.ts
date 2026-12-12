@@ -321,7 +321,7 @@ export async function addGuardByHead(input: { name: string; phone: string; rank:
   const phone = typeof input?.phone === "string" ? input.phone.replace(/\D/g, "").slice(-10) : "";
   const rank = (GUARD_RANKS as readonly string[]).includes(input?.rank) ? input.rank : "S.G";
   if (name.length < 2) return { error: "Enter the guard's name" };
-  if (!/^[6-9]\d{9}$/.test(phone)) return { error: "Enter a 10-digit mobile number" };
+  if (!/^\d{10}$/.test(phone)) return { error: "Enter a 10-digit mobile number" };
   const gateId = mgr.isAdmin ? null : mgr.gateId;
   if (!mgr.isAdmin && !gateId) return { error: "Your account has no gate" };
 

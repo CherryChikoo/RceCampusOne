@@ -109,7 +109,6 @@ function AddGuardForm({ onClose }: { onClose: () => void }) {
     // Full name: at least two parts (e.g. "K. Ramesh" or "Ramesh Kumar"), so guards are not mixed up
     if (name.trim().split(/[\s.]+/).filter(Boolean).length < 2) return setError(t("Enter the full name: name and surname (or initial)"));
     if (phone.length !== 10) return setError(t("Enter all 10 digits of the mobile number ({n} entered)", { n: phone.length }));
-    if (!/^[6-9]/.test(phone)) return setError(t("A mobile number starts with 6, 7, 8 or 9"));
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(shownEmail.trim())) return setError(t("Enter a valid email"));
     if (nameTaken) return setError(t("A guard with this name already exists. Change the name a little (for example add an initial or surname)."));
     setBusy(true);
@@ -265,8 +264,8 @@ function AddGuardForm({ onClose }: { onClose: () => void }) {
               required
             />
             {phone.length > 0 && (
-              <span className={cn("block text-sm font-semibold tabular-nums", phone.length === 10 && /^[6-9]/.test(phone) ? "text-emerald-700" : "text-zinc-400")}>
-                {phone.length === 10 && /^[6-9]/.test(phone) ? t("10 digits ✓") : t("{n} of 10 digits", { n: phone.length })}
+              <span className={cn("block text-sm font-semibold tabular-nums", phone.length === 10 ? "text-emerald-700" : "text-zinc-400")}>
+                {phone.length === 10 ? t("10 digits ✓") : t("{n} of 10 digits", { n: phone.length })}
               </span>
             )}
           </label>
