@@ -2172,27 +2172,32 @@ export async function setGuardActiveByHead(staffId: string, active: boolean, rea
   if (why.length > 300) return { error: "The reason is too long (300 characters at most)." };
   if (!active && why.length < 2) return { error: "Enter the reason for disabling this account." };
 
-  const { error: authError } = await getAdminSupabase().auth.admin.updateUserById(profile.userId, { ban_duration: active ? "none" : "876000h" });
+  // Side by side (each is a separate trip): sign-in access, and the reason kept with the login
+  const [{ error: authError }] = await Promise.all([
+    getAdminSupabase().auth.admin.updateUserById(profile.userId, { ban_duration: active ? "none" : "876000h" }),
+    (active ? clearDisabledInfo(profile.userId) : writeDisabledInfo(profile.userId, { name: mgr.user.name, role: mgr.user.role }, why)).catch((err: any) =>
+      console.warn("[setGuardActiveByHead] reason not saved:", err?.message)
+    ),
+  ]);
   if (authError) return { error: "Could not change sign-in access. Please try again." };
-  await prisma.profile.update({ where: { id: profile.id }, data: { active } });
-  try {
-    if (active) await clearDisabledInfo(profile.userId);
-    else {
-      await writeDisabledInfo(profile.userId, { name: mgr.user.name, role: mgr.user.role }, why);
-      await signOutEverywhere(profile.userId, { name: mgr.user.name, role: "Account disabled" });
-      notifyTopic(personalTopic(profile.userId), SIGN_OUT_TOPIC);
-    }
-  } catch (err: any) {
-    console.warn("[setGuardActiveByHead] reason / sign-out not saved:", err?.message);
-  }
+  // The account, and (disabling) every device signed out, together
+  await Promise.all([
+    prisma.profile.update({ where: { id: profile.id }, data: { active } }),
+    active
+      ? Promise.resolve()
+      : signOutEverywhere(profile.userId, { name: mgr.user.name, role: "Account disabled" })
+          .then(() => notifyTopic(personalTopic(profile.userId), SIGN_OUT_TOPIC))
+          .catch((err: any) => console.warn("[setGuardActiveByHead] sign-out not saved:", err?.message)),
+  ]);
+  invalidateProfileCache(profile.userId);
+  clearAdminCaches();
+  // The Admins are told after the answer has gone back. (No page refresh here: the Admin's Users
+  // page loads fresh each visit, and a refresh would make this screen wait for its own re-render.)
   notifyAccountStatusChanged({
     target: { id: profile.id, name: profile.name, role: profile.role, department: null },
     disabled: !active,
     reason: why,
     by: { profileId: mgr.user.profileId, name: mgr.user.name },
   });
-  invalidateProfileCache(profile.userId);
-  clearAdminCaches();
-  revalidatePath("/admin/users");
   return { success: true };
 }

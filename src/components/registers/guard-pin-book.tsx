@@ -6,7 +6,7 @@
  * PINs are never shown or kept here. Updates live on the reg:GUARD_PINS ping.
  */
 import { useState } from "react";
-import { ChevronDown, ChevronRight, KeyRound, Loader2, Phone, UserCheck, UserX } from "lucide-react";
+import { ChevronRight, KeyRound, Loader2, Phone, UserCheck, UserX } from "lucide-react";
 import { Modal } from "@/components/ui/primitives";
 import { actionErrorMessage } from "@/lib/deployment";
 import { setGuardActiveByHead } from "@/server/actions/admin";
@@ -48,8 +48,6 @@ export function GuardPinBook() {
   const { data, error, loading, reload } = useGateData<Book>("guard-pin-book", () => callGate("getGuardPinBook", [], 15_000) as Promise<Book>, LIVE);
   const problem = error ?? (data && "error" in data ? data.error : null);
   const book = data && "success" in data ? data : null;
-  // A disabled guard tapped open: why they were switched off
-  const [openOff, setOpenOff] = useState<string | null>(null);
   // Phones / tablets: one list at a time, switched by the Active / Disabled buttons (wide screens show both)
   const [view, setView] = useState<"active" | "off" | "pins">("active");
   // A guard tapped: all their details
@@ -164,39 +162,62 @@ export function GuardPinBook() {
                 {book.guards
                   .filter((g) => !g.active && matches(g))
                   .map((g) => (
-                    <div key={g.id} className="rounded-2xl border border-dashed border-zinc-700 bg-zinc-950">
-                      <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-                        {/* Faded name; tap it to see why the guard was disabled */}
+                    <div key={g.id} className="space-y-3 rounded-2xl border border-dashed border-zinc-600 bg-zinc-950 p-3.5 sm:p-4">
+                      {/* Full name (never cut) and the Disabled tag; tap for every detail */}
+                      <button type="button" onClick={() => setShown(g)} className="flex w-full items-start gap-2.5 text-left">
+                        <span className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-zinc-500" aria-hidden="true" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block break-words text-base font-bold text-zinc-300">{g.name}</span>
+                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-zinc-800 px-2.5 py-0.5 text-xs font-bold text-zinc-300">
+                            <UserX className="h-3.5 w-3.5" aria-hidden="true" /> {t("Disabled")}
+                          </span>
+                        </span>
+                        <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-zinc-500" aria-hidden="true" />
+                      </button>
+                      {/* Why, who and when; then the guard's contact */}
+                      <dl className="divide-y divide-zinc-800 overflow-hidden rounded-xl border border-zinc-800 bg-white text-base">
+                        <div className="px-3.5 py-2.5">
+                          <dt className="text-sm font-semibold text-zinc-400">{t("Reason")}</dt>
+                          <dd className="whitespace-pre-wrap break-words font-bold text-zinc-100">{g.disabled?.reason || t("No reason was written")}</dd>
+                        </div>
+                        {g.disabled && (
+                          <div className="px-3.5 py-2.5">
+                            <dt className="text-sm font-semibold text-zinc-400">{t("Disabled by")}</dt>
+                            <dd className="break-words font-semibold text-zinc-100">
+                              {g.disabled.by}
+                              {g.disabled.at ? <span className="text-zinc-400"> · {formatInstant(g.disabled.at)}</span> : null}
+                            </dd>
+                          </div>
+                        )}
+                        {(g.employeeId || g.phone) && (
+                          <div className="flex flex-wrap gap-x-6 gap-y-1 px-3.5 py-2.5">
+                            {g.employeeId && (
+                              <div>
+                                <dt className="text-sm font-semibold text-zinc-400">{t("Employee ID")}</dt>
+                                <dd className="font-semibold text-zinc-100">{g.employeeId}</dd>
+                              </div>
+                            )}
+                            {g.phone && (
+                              <div>
+                                <dt className="text-sm font-semibold text-zinc-400">{t("Phone")}</dt>
+                                <dd>
+                                  <a href={`tel:${g.phone}`} className="font-bold tabular-nums text-sky-700 hover:underline">{g.phone}</a>
+                                </dd>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </dl>
+                      <div className="flex flex-wrap gap-2 max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center">
                         <button
                           type="button"
-                          onClick={() => setOpenOff((cur) => (cur === g.id ? null : g.id))}
-                          aria-expanded={openOff === g.id}
-                          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                          onClick={() => setShown(g)}
+                          className="inline-flex h-11 items-center gap-1.5 rounded-full border-[1.5px] border-zinc-700 bg-white px-4 text-sm font-bold text-zinc-200 hover:bg-zinc-950"
                         >
-                          <span className="flex min-w-0 items-center gap-2.5 opacity-55">
-                            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-zinc-500" aria-hidden="true" />
-                            <span className="truncate text-base font-medium text-zinc-500 line-through decoration-zinc-500">{g.name}</span>
-                            <span className="shrink-0 rounded-full bg-zinc-800 px-2 py-0.5 text-xs font-semibold text-zinc-400">{t("Disabled")}</span>
-                          </span>
-                          <ChevronDown className={cn("h-4 w-4 shrink-0 text-zinc-500 transition-transform", openOff === g.id && "rotate-180")} aria-hidden="true" />
+                          {t("All details")} <ChevronRight className="h-4 w-4" aria-hidden="true" />
                         </button>
                         {g.canSwitch && <GuardSwitchButton staffId={g.id} name={g.name} active={false} onDone={() => void reload()} />}
                       </div>
-                      {openOff === g.id && (
-                        <div className="mx-3 mb-3 space-y-1 rounded-xl border border-zinc-800 bg-white px-3.5 py-3 animate-in fade-in-0 duration-150">
-                          <p className="text-sm font-semibold text-zinc-500">{t("Reason")}</p>
-                          <p className="whitespace-pre-wrap break-words text-base font-semibold text-zinc-100">{g.disabled?.reason || t("No reason was written")}</p>
-                          {g.disabled && (
-                            <p className="text-sm text-zinc-500">
-                              {t("Disabled by")} {g.disabled.by}
-                              {g.disabled.at ? ` · ${formatInstant(g.disabled.at)}` : ""}
-                            </p>
-                          )}
-                          <button type="button" onClick={() => setShown(g)} className="mt-1 inline-flex h-10 items-center gap-1 rounded-full text-sm font-bold text-[#b4321f] hover:underline">
-                            {t("All details")} <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </div>
-                      )}
                     </div>
                   ))}
               </CardContent>
