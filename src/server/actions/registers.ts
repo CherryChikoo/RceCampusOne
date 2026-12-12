@@ -2403,7 +2403,18 @@ export type CarOnBoard = {
   fill: Record<string, string>;
   /** Tapping the card: the latest record's filled boxes (label, value) */
   details: { label: string; value: string }[];
+  /** Hidden by the Head Security / an authority: why, by whom, when (only they see hidden ones) */
+  hidden?: { remark: string; by: string; at: string } | null;
 };
+
+/** Hide / show-again marks for the Car and Auto boards (one record each time; the newest per vehicle decides) */
+const VEHICLE_HIDE = "VEHICLE_HIDE";
+
+/** Who may hide a vehicle from the board and show it again: Head Security, Security Supervisor, Admin */
+async function canManageBoard(user: Awaited<ReturnType<typeof requireRole>>) {
+  if (user.role === "ADMIN" || user.role === "SECURITY_SUPERVISOR") return true;
+  return user.role === "SECURITY" && (await getRegisterAccess(user)).isHeadSecurity;
+}
 
 /** Which boxes name a vehicle on the board: title, the smaller line, and what a new record copies */
 const BOARDS: Record<string, { title: string; sub: string[]; fill: string[] }> = {
@@ -2418,17 +2429,35 @@ const BOARDS: Record<string, { title: string; sub: string[]; fill: string[] }> =
  * out (since when) or on campus — and the record waiting for its other side.
  * One small read (the latest 400 records with their later In / Out).
  */
-export async function getCarBoard(registerKey: string = "CAR_BOOK"): Promise<{ success: true; cars: CarOnBoard[] } | { error: string }> {
-  await requireRole(...VIEW_ROLES);
+export async function getCarBoard(
+  registerKey: string = "CAR_BOOK"
+): Promise<{ success: true; cars: CarOnBoard[]; hidden: CarOnBoard[]; canManage: boolean } | { error: string }> {
+  const user = await requireRole(...VIEW_ROLES);
   const board = BOARDS[registerKey];
   const def = board ? await getEntryRegister(registerKey) : null;
   if (!board || !def || !def.movement) return { error: "Unknown register" };
-  const rows = await prisma.registerEntry.findMany({
-    where: { register: registerKey, kind: "ORIGINAL" },
-    orderBy: { createdAt: "desc" },
-    take: 400,
-    select: { id: true, data: true, createdAt: true, supplements: { select: { kind: true, data: true, createdAt: true } } },
-  });
+  const [rows, marks, canManage] = await Promise.all([
+    prisma.registerEntry.findMany({
+      where: { register: registerKey, kind: "ORIGINAL" },
+      orderBy: { createdAt: "desc" },
+      take: 400,
+      select: { id: true, data: true, createdAt: true, supplements: { select: { kind: true, data: true, createdAt: true } } },
+    }),
+    prisma.registerEntry.findMany({
+      where: { register: VEHICLE_HIDE, kind: "ORIGINAL", data: { path: ["board"], equals: registerKey } },
+      orderBy: { createdAt: "desc" },
+      take: 500,
+      select: { data: true, createdAt: true, recordedByName: true },
+    }),
+    canManageBoard(user),
+  ]);
+  // The newest mark of each vehicle: hidden (with the remark) or shown again
+  const hideOf = new Map<string, { hidden: boolean; remark: string; by: string; at: Date }>();
+  for (const m of marks) {
+    const d = (m.data ?? {}) as Record<string, unknown>;
+    const k = typeof d.key === "string" ? d.key : "";
+    if (k && !hideOf.has(k)) hideOf.set(k, { hidden: d.hidden === true, remark: typeof d.remark === "string" ? d.remark : "", by: m.recordedByName, at: m.createdAt });
+  }
   const seen = new Map<string, CarOnBoard>();
   for (const r of rows) {
     const d = effectiveData(def, r.data as RegisterData, r.supplements);
@@ -2451,6 +2480,9 @@ export async function getCarBoard(registerKey: string = "CAR_BOOK"): Promise<{ s
       if (f.type === "photo" || v === null || v === undefined || v === "" || typeof v === "object") continue;
       details.push({ label: f.label, value: typeof v === "boolean" ? (v ? "Yes" : "No") : String(v) });
     }
+    // Hidden, unless it moved again after it was hidden (used again: back on the board by itself)
+    const mark = hideOf.get(key);
+    const hidden = mark?.hidden && lastMove.getTime() <= mark.at.getTime() ? { remark: mark.remark, by: mark.by, at: mark.at.toISOString() } : null;
     seen.set(key, {
       key,
       name,
@@ -2461,11 +2493,46 @@ export async function getCarBoard(registerKey: string = "CAR_BOOK"): Promise<{ s
       openNext: next?.direction ?? null,
       fill,
       details,
+      hidden,
     });
   }
   // Cars that are out first, then by name
-  const cars = [...seen.values()].sort((x, y) => (x.state === y.state ? (x.name || x.number).localeCompare(y.name || y.number) : x.state === "out" ? -1 : 1));
-  return { success: true, cars };
+  const all = [...seen.values()].sort((x, y) => (x.state === y.state ? (x.name || x.number).localeCompare(y.name || y.number) : x.state === "out" ? -1 : 1));
+  // Other Security see only the vehicles that are not hidden
+  return { success: true, cars: all.filter((c) => !c.hidden), hidden: canManage ? all.filter((c) => c.hidden) : [], canManage };
+}
+
+/** Head Security / Security Supervisor / Admin: hides a car or auto from the board (a remark is required) or shows it again */
+export async function setBoardVehicleHidden(registerKey: string, key: string, hidden: boolean, remark: string, clientToken: string) {
+  const user = await requireRole(...VIEW_ROLES);
+  if (!BOARDS[registerKey]) return { error: "Unknown register" };
+  if (!(await canManageBoard(user))) return { error: "You are not allowed to do this" };
+  if (typeof clientToken !== "string" || !TOKEN_RE.test(clientToken)) return { error: "Invalid form. Reload the page." };
+  const vehicle = typeof key === "string" ? key.trim().toUpperCase().slice(0, 80) : "";
+  const why = typeof remark === "string" ? remark.trim().replace(/\s+/g, " ") : "";
+  if (!vehicle) return { error: "Unknown vehicle" };
+  if (hidden && !why) return { error: "Remark is required" };
+  if (why.length > 200) return { error: "At most 200 characters" };
+  if (await savedByToken(clientToken)) return { success: true, duplicate: true };
+  try {
+    await prisma.registerEntry.create({
+      data: {
+        register: VEHICLE_HIDE,
+        kind: "ORIGINAL",
+        entryDate: istDateToInstant(istDateString()),
+        data: { board: registerKey, key: vehicle, hidden: hidden === true, remark: why || null },
+        searchText: `${vehicle} ${why}`.toLowerCase(),
+        clientToken,
+        ...(await recorderSnapshot(user)),
+      },
+    });
+    revalidateRegisters(registerKey);
+    return { success: true };
+  } catch (err: any) {
+    if (err?.code === "P2002") return { success: true, duplicate: true };
+    console.error("[setBoardVehicleHidden] failed:", err?.message);
+    return { error: "Could not save. Please try again." };
+  }
 }
 
 export type KeyOnBoard = {

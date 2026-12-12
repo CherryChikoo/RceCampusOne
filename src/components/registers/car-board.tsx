@@ -8,7 +8,7 @@
  */
 import { useState } from "react";
 import { useMinuteClock } from "@/components/visits/hub-tiles";
-import { Car, CarTaxiFront, CheckCircle2, History, Loader2, LogIn, LogOut, Plus, X, Timer } from "lucide-react";
+import { Car, CarTaxiFront, CheckCircle2, ChevronDown, Eye, EyeOff, History, Loader2, LogIn, LogOut, Plus, X, Timer } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { registerMessage } from "./localize";
 import { Modal } from "@/components/ui/primitives";
@@ -27,9 +27,10 @@ const PER_PAGE = 6;
 export function CarBoard({ registerKey = "CAR_BOOK", canAct }: { registerKey?: "CAR_BOOK" | "AUTO_IN_OUT"; canAct: boolean }) {
   const t = useT();
   const auto = registerKey === "AUTO_IN_OUT";
-  const { data, reload } = useGateData<{ cars?: CarOnBoard[]; error?: string }>(
+  type Board = { cars?: CarOnBoard[]; hidden?: CarOnBoard[]; canManage?: boolean; error?: string };
+  const { data, reload } = useGateData<Board>(
     `board|${registerKey}`,
-    () => callGate("getCarBoard", [registerKey], 15_000) as Promise<{ cars?: CarOnBoard[]; error?: string }>,
+    () => callGate("getCarBoard", [registerKey], 15_000) as Promise<Board>,
     [`reg:${registerKey}`]
   );
   // A tap shows at once; the reloaded board replaces it
@@ -49,7 +50,36 @@ export function CarBoard({ registerKey = "CAR_BOOK", canAct }: { registerKey?: "
   const [reasonMissing, setReasonMissing] = useState(false);
   const needsReason = (dir: "IN" | "OUT") => auto && dir === "OUT";
 
-  const cars = (data?.cars ?? []).map((c) => {
+  // Phones: one column at a time, switched by the In / Out buttons (tablets show both)
+  const [tab, setTab] = useState<"in" | "out">("in");
+  // Head Security / authorities: hide a vehicle (with a remark) or show it again
+  const canManage = !!data?.canManage;
+  const [hideAsk, setHideAsk] = useState<CarOnBoard | null>(null);
+  const [remark, setRemark] = useState("");
+  const [remarkMissing, setRemarkMissing] = useState(false);
+  const [showHidden, setShowHidden] = useState(false);
+  // A hide / show tap applies at once; dropped when the reloaded board arrives
+  const [flip, setFlip] = useState<{ base: Board | undefined; map: Record<string, CarOnBoard["hidden"]> }>({ base: undefined, map: {} });
+  const flips = flip.base === data ? flip.map : {};
+  const everyone = [...(data?.cars ?? []), ...(data?.hidden ?? [])].map((c) => (c.key in flips ? { ...c, hidden: flips[c.key] } : c));
+  const hiddenCars = everyone.filter((c) => c.hidden).sort((x, y) => (x.name || x.number).localeCompare(y.name || y.number));
+
+  const setHidden = async (c: CarOnBoard, hide: boolean, why: string) => {
+    setBusy(c.key);
+    setError(null);
+    setFlip({ base: data, map: { ...flips, [c.key]: hide ? { remark: why, by: "", at: new Date().toISOString() } : null } });
+    const res: any = await callGate("setBoardVehicleHidden", [registerKey, c.key, hide, why, newClientToken()]).catch((e) => ({
+      error: actionErrorMessage(e, "Could not save. Please try again."),
+    }));
+    setBusy(null);
+    if (res?.error) {
+      setError(registerMessage(t, String(res.error)));
+      setFlip({ base: undefined, map: {} });
+    }
+    reload();
+  };
+
+  const cars = everyone.filter((c) => !c.hidden).map((c) => {
     const m = moved[c.key];
     // The local tap until the server's board agrees
     return m && m.state !== c.state ? { ...c, state: m.state, since: m.since, openId: null, openNext: null } : c;
@@ -108,10 +138,27 @@ export function CarBoard({ registerKey = "CAR_BOOK", canAct }: { registerKey?: "
             "cursor-pointer space-y-3 rounded-2xl bg-zinc-900 p-4 shadow-card"
           )}
         >
-          <div className="min-w-0">
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
               <span className="block break-words text-lg font-bold leading-snug text-zinc-100">{c.name || c.number}</span>
               {c.name && c.number && <span className="block break-words text-base font-semibold tracking-wide text-zinc-400">{c.number}</span>}
             </div>
+            {canManage && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setRemark("");
+                  setRemarkMissing(false);
+                  setHideAsk(c);
+                }}
+                aria-label={t("Hide {name}", { name: c.name || c.number })}
+                className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-zinc-700 bg-zinc-900 px-3.5 text-sm font-bold text-zinc-300 hover:bg-zinc-950 active:scale-95"
+              >
+                <EyeOff className="h-4 w-4" aria-hidden="true" /> {t("Hide")}
+              </button>
+            )}
+          </div>
           <p className={cn("flex items-center gap-2 text-base font-bold", out ? "text-sky-700" : "text-emerald-700")}>
             <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", out ? "bg-sky-500" : "bg-emerald-500")} aria-hidden="true" />
             {out
@@ -198,13 +245,39 @@ export function CarBoard({ registerKey = "CAR_BOOK", canAct }: { registerKey?: "
           </button>
         </p>
       )}
-      {data && cars.length === 0 && (
+      {data && cars.length === 0 && hiddenCars.length === 0 && (
         <p className="rounded-3xl border border-zinc-800 bg-zinc-900 px-4 py-8 text-center text-base text-zinc-500 shadow-card">
           {t(auto ? "No autos yet. Add one with “New auto”." : "No cars yet. Add one with “New car”.")}
         </p>
       )}
       {!data && <div className="h-40 animate-pulse rounded-3xl bg-zinc-900" aria-hidden="true" />}
       {/* In and Out side by side (one above the other on phones): each column lists only its vehicles */}
+      {cars.length > 0 && (
+        <div role="tablist" aria-label={t(auto ? "Autos" : "Cars")} className="grid grid-cols-2 gap-2 rounded-full border border-zinc-800 bg-zinc-900 p-1.5 shadow-card md:hidden">
+          {(["in", "out"] as const).map((col) => {
+            const on = tab === col;
+            const isOut = col === "out";
+            const n = cars.filter((c) => c.state === col).length;
+            return (
+              <button
+                key={col}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setTab(col)}
+                className={cn(
+                  "flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full text-lg font-bold transition-[background-color,color,transform] active:scale-[0.98]",
+                  on ? (isOut ? "bg-sky-600 text-white shadow-card" : "bg-emerald-600 text-white shadow-card") : isOut ? "text-sky-700" : "text-emerald-700"
+                )}
+              >
+                {isOut ? <LogOut className="h-5 w-5" aria-hidden="true" /> : <LogIn className="h-5 w-5" aria-hidden="true" />}
+                {isOut ? t("Out") : t("In")}
+                <span className={cn("rounded-full px-2 text-base tabular-nums", on ? "bg-white/25 text-white" : isOut ? "bg-sky-600 text-white" : "bg-emerald-600 text-white")}>{n}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       {cars.length > 0 && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {(["in", "out"] as const).map((col) => {
@@ -217,7 +290,7 @@ export function CarBoard({ registerKey = "CAR_BOOK", canAct }: { registerKey?: "
               <section
                 key={col}
                 // No fill: a dashed border in the column's colour (green In / blue Out)
-                className={cn("space-y-3 rounded-3xl border-2 border-dashed p-3 sm:p-4", isOut ? "border-sky-500" : "border-emerald-500")}
+                className={cn("space-y-3 rounded-3xl border-2 border-dashed p-3 sm:p-4", isOut ? "border-sky-500" : "border-emerald-500", tab !== col && "max-md:hidden")}
               >
                 <h3 className={cn("flex items-center gap-2 px-1 text-xl font-bold", isOut ? "text-sky-700" : "text-emerald-700")}>
                   {isOut ? <LogOut className="h-5 w-5" aria-hidden="true" /> : <LogIn className="h-5 w-5" aria-hidden="true" />}
@@ -239,6 +312,109 @@ export function CarBoard({ registerKey = "CAR_BOOK", canAct }: { registerKey?: "
           })}
         </div>
       )}
+
+      {/* Head Security / authorities: the hidden vehicles, each with its remark and Show again */}
+      {canManage && hiddenCars.length > 0 && (
+        <section className="rounded-3xl border border-zinc-800 bg-zinc-900 shadow-card">
+          <button
+            type="button"
+            onClick={() => setShowHidden((v) => !v)}
+            aria-expanded={showHidden}
+            className="flex min-h-14 w-full items-center gap-2 px-4 text-left text-lg font-bold text-zinc-100"
+          >
+            <EyeOff className="h-5 w-5 text-zinc-400" aria-hidden="true" />
+            {t("Hidden")}
+            <span className="rounded-full bg-zinc-700 px-2.5 text-base tabular-nums text-white">{hiddenCars.length}</span>
+            <ChevronDown className={cn("ml-auto h-5 w-5 text-zinc-400 transition-transform", showHidden && "rotate-180")} aria-hidden="true" />
+          </button>
+          {showHidden && (
+            <ul className="space-y-3 border-t border-zinc-800 p-3 sm:p-4">
+              {hiddenCars.map((c) => (
+                <li key={c.key} className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950 p-4">
+                  <div className="min-w-0">
+                    <span className="block break-words text-lg font-bold leading-snug text-zinc-100">{c.name || c.number}</span>
+                    {c.name && c.number && <span className="block break-words text-base font-semibold tracking-wide text-zinc-400">{c.number}</span>}
+                  </div>
+                  {c.hidden?.remark && (
+                    <p className="rounded-xl border border-amber-500/30 bg-amber-50 px-3 py-2 text-base font-semibold text-amber-900">
+                      <span className="text-amber-700">{t("Remark")}: </span>
+                      {c.hidden.remark}
+                    </p>
+                  )}
+                  {c.hidden?.by && (
+                    <p className="text-sm font-semibold text-zinc-500">{t("Hidden by {name} · {time}", { name: c.hidden.by, time: formatTime(c.hidden.at) })}</p>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy === c.key}
+                    onClick={() => void setHidden(c, false, "")}
+                    className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 text-lg font-bold text-white shadow-card hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-60"
+                  >
+                    {busy === c.key ? <Loader2 className="h-5 w-5 animate-spin" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
+                    {t("Show again")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* Hide: a remark is required (why it is not needed now) */}
+      <Modal open={!!hideAsk} onClose={() => setHideAsk(null)} title={hideAsk ? t("Hide {name}?", { name: hideAsk.name || hideAsk.number }) : ""} className="max-w-md">
+        {hideAsk && (
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const why = remark.trim();
+              if (!why) {
+                setRemarkMissing(true);
+                return;
+              }
+              const c = hideAsk;
+              setHideAsk(null);
+              void setHidden(c, true, why);
+            }}
+          >
+            <p className="text-base font-semibold text-zinc-400">{t("Security will not see it on the board until it is shown again.")}</p>
+            <label className="block space-y-1.5">
+              <span className="text-base font-bold text-zinc-100">{t("Remark")} <span className="text-red-600">*</span></span>
+              <textarea
+                value={remark}
+                onChange={(e) => {
+                  setRemark(e.target.value);
+                  if (e.target.value.trim()) setRemarkMissing(false);
+                }}
+                rows={3}
+                maxLength={200}
+                autoFocus
+                aria-invalid={remarkMissing}
+                className={cn(
+                  "w-full rounded-2xl border-[1.5px] bg-zinc-900 px-4 py-3 text-lg text-zinc-100 outline-none focus:border-orange-500",
+                  remarkMissing ? "border-red-500" : "border-zinc-700"
+                )}
+              />
+              {remarkMissing && <span role="alert" className="block text-base font-semibold text-red-600">{t("Remark is required")}</span>}
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setHideAsk(null)}
+                className="flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-zinc-700 bg-zinc-900 text-base font-bold text-zinc-300 hover:bg-zinc-950"
+              >
+                <X className="h-5 w-5 shrink-0" /> {t("Cancel")}
+              </button>
+              <button
+                type="submit"
+                className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-orange-600 text-base font-bold text-white shadow-card hover:bg-orange-700 active:scale-[0.98]"
+              >
+                <EyeOff className="h-5 w-5 shrink-0" /> {t("Hide")}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       {/* Confirm: the vehicle, and the action in its own colour (blue Out / green In) */}
       <Modal open={!!ask} onClose={() => setAsk(null)} title={ask ? (ask.dir === "OUT" ? t("Mark Out now?") : t("Mark In now?")) : ""} className="max-w-md border-2 border-orange-500/80">

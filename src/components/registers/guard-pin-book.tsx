@@ -59,13 +59,13 @@ export function GuardPinBook() {
                 book.guards
                   .filter((g) => g.active)
                   .map((g) => (
-                    <div key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-800 bg-white px-4 py-2.5 shadow-sm">
-                      {/* Active: a green dot before the name */}
-                      <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <div key={g.id} className="flex flex-col gap-2.5 rounded-2xl border border-zinc-800 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:py-2.5">
+                      {/* Active: a green dot before the name. Phones: the full name on its own line, the buttons under it */}
+                      <span className="flex min-w-0 items-center gap-2.5 sm:flex-1">
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
-                        <span className="truncate text-base font-semibold text-zinc-100">{g.name}</span>
+                        <span className="break-words text-base font-semibold text-zinc-100 sm:truncate">{g.name}</span>
                       </span>
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex items-center gap-2 max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center sm:shrink-0">
                         <SetPinButton staffId={g.id} name={g.name} hasPin={g.hasPin} onDone={() => void reload()} />
                         {g.canSwitch && <GuardSwitchButton staffId={g.id} name={g.name} active onDone={() => void reload()} />}
                       </div>
