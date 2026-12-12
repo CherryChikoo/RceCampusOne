@@ -1694,6 +1694,7 @@ export const te: Record<string, string> = {
   "Read all": "అన్నీ చదివినట్లు",
   "Clear all": "అన్నీ తొలగించు",
   "Guards": "గార్డులు",
+  "PIN changed details": "PIN మార్పుల వివరాలు",
   "Enter all 10 digits of the mobile number ({n} entered)": "మొబైల్ నంబర్ 10 అంకెలు నమోదు చేయండి ({n} నమోదు చేశారు)",
   "A mobile number starts with 6, 7, 8 or 9": "మొబైల్ నంబర్ 6, 7, 8 లేదా 9 తో మొదలవుతుంది",
   "10 digits ✓": "10 అంకెలు ✓",

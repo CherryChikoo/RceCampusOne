@@ -78,8 +78,21 @@ export function GuardPinBook() {
       ) : book ? (
         <>
           {/* Phones / tablets: Active | Disabled | PIN changes, one at a time (wide screens show all) */}
-          <div className="flex flex-wrap items-center gap-2 lg:hidden">
-            <div role="tablist" aria-label={t("Guards")} className="grid min-w-[14rem] flex-1 grid-cols-2 gap-1.5 rounded-full border border-zinc-800 bg-white p-1.5 shadow-card">
+          <div className="space-y-2.5 lg:hidden">
+            {/* PIN changed details: its own full-width button above the switch (tap again to go back to the guards) */}
+            <button
+              type="button"
+              aria-pressed={tab === "pins"}
+              onClick={() => setView((v) => (v === "pins" ? "active" : "pins"))}
+              className={cn(
+                "flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full border-[1.5px] px-4 text-base font-bold shadow-card transition-[background-color,color,transform] active:scale-[0.98]",
+                tab === "pins" ? "border-sky-700 bg-sky-700 text-white" : "border-sky-600/60 bg-sky-50 text-sky-800 hover:bg-sky-100"
+              )}
+            >
+              <KeyRound className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" /> {t("PIN changed details")}
+              <span className={cn("rounded-full px-1.5 text-xs tabular-nums sm:px-2 sm:text-sm", tab === "pins" ? "bg-white/25 text-white" : "bg-sky-700 text-white")}>{book.history.length}</span>
+            </button>
+            <div role="tablist" aria-label={t("Guards")} className="grid w-full grid-cols-2 gap-1.5 rounded-full border border-zinc-800 bg-white p-1.5 shadow-card">
               {(["active", "off"] as const).map((v) => {
                 const on = tab === v;
                 const n = book.guards.filter((g) => (v === "active" ? g.active : !g.active)).length;
@@ -104,19 +117,6 @@ export function GuardPinBook() {
                 );
               })}
             </div>
-            {/* PIN changes: its own button (tap again to go back to the guards) */}
-            <button
-              type="button"
-              aria-pressed={tab === "pins"}
-              onClick={() => setView((v) => (v === "pins" ? "active" : "pins"))}
-              className={cn(
-                "flex h-14 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] px-4 text-sm font-bold shadow-card transition-[background-color,color,transform] active:scale-[0.98] max-[420px]:w-full sm:text-base",
-                tab === "pins" ? "border-sky-700 bg-sky-700 text-white" : "border-sky-600/60 bg-sky-50 text-sky-800 hover:bg-sky-100"
-              )}
-            >
-              <KeyRound className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" /> {t("PIN changes")}
-              <span className={cn("rounded-full px-1.5 text-xs tabular-nums sm:px-2 sm:text-sm", tab === "pins" ? "bg-white/25 text-white" : "bg-sky-700 text-white")}>{book.history.length}</span>
-            </button>
           </div>
           <Card className={cn(tab !== "active" && "max-lg:hidden")}>
             <CardContent className="space-y-2 p-4 sm:p-5">
@@ -196,7 +196,7 @@ export function GuardPinBook() {
           )}
           <Card className={cn(tab !== "pins" && "max-lg:hidden")}>
             <CardContent className="space-y-2 p-4 sm:p-5">
-              <p className="text-lg font-semibold text-zinc-100">{t("PIN changes")}</p>
+              <p className="text-lg font-semibold text-zinc-100">{t("PIN changed details")}</p>
               {book.history.length === 0 ? (
                 <p className="text-base text-zinc-400">{t("No PIN changes yet")}</p>
               ) : (
