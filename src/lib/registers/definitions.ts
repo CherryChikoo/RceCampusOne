@@ -606,7 +606,7 @@ export const REGISTERS: RegisterDef[] = [
       { key: "purpose", label: "Reason / Purpose", type: "textarea" },
       {
         key: "heardFrom",
-        label: "How Heard About RCE",
+        label: "How did you hear about RCEE?",
         type: "select",
         options: ["Friends / Relatives", "Alumni", "Newspaper", "Social Media", "Website", "Hoarding / Banner", "School / College visit", "Other"],
         upFront: true,

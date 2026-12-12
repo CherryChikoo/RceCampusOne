@@ -655,7 +655,7 @@ export const te: Record<string, string> = {
   Direct: "నేరుగా",
   "Staff Referral": "సిబ్బంది సిఫారసు",
   "Referral Name": "సిఫారసు చేసినవారి పేరు",
-  "How Heard About RCE": "RCE గురించి ఎలా తెలిసింది",
+  "How did you hear about RCEE?": "RCEE గురించి మీకు ఎలా తెలిసింది?",
   "Friends / Relatives": "స్నేహితులు / బంధువులు",
   Alumni: "పూర్వ విద్యార్థులు",
   Newspaper: "వార్తాపత్రిక",
