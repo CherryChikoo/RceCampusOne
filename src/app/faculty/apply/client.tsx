@@ -9,6 +9,7 @@ import { holdPassScreen } from "@/lib/signed-out";
 import { passSig } from "@/lib/passes/pass-sig";
 import { cancelFacultyPermissionRequest } from "@/server/actions/faculty-permissions";
 import { callGate } from "@/lib/gate-call";
+import { prefetchLiveQr, takePrefetchedLiveQr } from "@/lib/passes/live-qr-prefetch";
 import { useAppStore } from "@/stores/app-store";
 import { Modal } from "@/components/ui/primitives";
 import { Banner } from "@/components/ui/banner";
@@ -82,7 +83,11 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
     firstPendingId,
     pendingPass ? passSig(pendingPass, pendingPass.movements?.length ?? 0) : null,
     hasPending,
-    () => useAppStore.getState().refresh(true),
+    () => {
+      // Probably approved: ask for the QR now, alongside the reload, so it shows with the status
+      prefetchLiveQr(firstPendingId);
+      return useAppStore.getState().refresh(true);
+    },
     4000
   );
 
@@ -130,9 +135,13 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
       return;
     }
     let cancelled = false;
+    // The first code may already be here (asked for the moment the approval arrived)
+    let first = true;
     async function refreshToken() {
       try {
-        const res: any = await callGate("generateLiveQrToken", [selectedQrPassId!], 15_000);
+        const early = first ? await takePrefetchedLiveQr(selectedQrPassId!) : null;
+        first = false;
+        const res: any = early ?? (await callGate("generateLiveQrToken", [selectedQrPassId!], 15_000));
         if (cancelled) return;
         if ("error" in res && res.error) {
           setQrError(res.error);

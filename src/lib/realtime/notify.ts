@@ -21,7 +21,7 @@
  *
  * The channel is private: only the server (service key) can send, and only
  * signed-in gate staff can listen — see prisma/migrations/realtime_live_updates.sql.
- * Sending happens after the response, so saving is never slowed down, and a
+ * Sending starts as soon as the change is saved (it never slows the save), and a
  * failed ping only means screens refresh on their next open / tab focus.
  */
 import { PRINCIPAL_APPROVES } from "@/server/approvable-scope";
@@ -53,12 +53,19 @@ async function sendMessages(messages: Message[]) {
   }
 }
 
-/** Runs after the response (or straight away outside a request, e.g. scripts). */
+/**
+ * Starts the job straight away and keeps the server running until it ends.
+ * Every caller has already saved its change, so the ping can leave now: it no
+ * longer waits for the rest of the response (the page re-render that follows a
+ * save), and the person waiting — a pass approved, a QR scanned — sees it sooner.
+ * Outside a request (scripts) the job simply runs.
+ */
 function later(job: () => Promise<void>) {
+  const running = job().catch((err: any) => console.warn("[live] ping failed:", err?.message));
   try {
-    after(job);
+    after(() => running);
   } catch {
-    void job();
+    // not in a request: nothing to keep alive
   }
 }
 
