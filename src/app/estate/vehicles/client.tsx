@@ -404,7 +404,7 @@ export function VehiclesView({ canPay }: { canPay: boolean }) {
                         <span
                           className={cn(
                             "rounded-full px-2.5 py-0.5 text-[13px] font-semibold",
-                            st.paid ? "bg-emerald-500/10 text-emerald-700" : !st.started ? "bg-zinc-500/10 text-zinc-600" : st.missing.length > 0 ? "bg-red-500/10 text-red-600" : "bg-amber-500/15 text-amber-700"
+                            st.paid ? "bg-emerald-500/10 text-emerald-700" : !st.started ? "bg-zinc-500/10 text-zinc-300" : st.missing.length > 0 ? "bg-red-500/10 text-red-600" : "bg-amber-500/15 text-amber-700"
                           )}
                         >
                           {st.paid ? t("Paid") : !st.started ? t("Never started") : st.missing.length > 0 ? t("Photo due for hour {n}", { n: st.missing[0] }) : t("Not paid")}
@@ -579,7 +579,7 @@ export function StateChip({ st }: { st: VehicleState }) {
   const t = useT();
   const overdue = st.missingInfo.some((m) => m.overdue);
   const [text, tone, Icon] = st.waiting
-    ? [t("Not started"), "bg-zinc-500/10 text-zinc-600", Clock]
+    ? [t("Not started"), "bg-zinc-500/10 text-zinc-300", Clock]
     : st.missing.length
     ? overdue
       ? [t("Photo overdue"), "bg-red-500/15 text-red-700", Camera]

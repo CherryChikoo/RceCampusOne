@@ -102,7 +102,7 @@ function WorkForTag({ book, value }: { book: string; value: string }) {
     <span
       className={cn(
         "inline-flex max-w-full items-center truncate rounded-lg px-2 py-0.5 text-sm font-bold whitespace-nowrap",
-        i === 0 ? "bg-violet-500/15 text-violet-700" : i === 1 ? "bg-teal-500/15 text-teal-700" : "bg-zinc-500/15 text-zinc-700"
+        i === 0 ? "bg-violet-500/15 text-violet-700" : i === 1 ? "bg-teal-500/15 text-teal-700" : "border border-zinc-700 bg-zinc-950 text-zinc-200"
       )}
     >
       {t(value)}
@@ -2677,7 +2677,7 @@ function VehicleSummary({ entry }: { entry: Entry }) {
       <h3 className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-zinc-500">
         <Timer className="h-3.5 w-3.5" /> {t("Work timer")}
         {st.endAt === null && (
-          <span className={cn("ml-1 rounded-full px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal", st.waiting ? "bg-zinc-500/10 text-zinc-600" : st.paused ? "bg-amber-500/15 text-amber-700" : "bg-orange-500/10 text-orange-700")}>
+          <span className={cn("ml-1 rounded-full px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal", st.waiting ? "bg-zinc-500/10 text-zinc-300" : st.paused ? "bg-amber-500/15 text-amber-700" : "bg-orange-500/10 text-orange-700")}>
             {st.waiting ? t("Not started") : st.paused ? t("Paused") : t("Working")}
           </span>
         )}

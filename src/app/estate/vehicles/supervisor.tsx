@@ -340,7 +340,7 @@ function PayChip({ st }: { st: VehicleState }) {
   const [text, tone] = st.paid
     ? [st.paid.amount ? `${t("Paid")} · ₹${st.paid.amount}` : t("Paid"), "bg-orange-500/10 text-orange-700"]
     : !st.started
-    ? [t("Never started"), "bg-zinc-500/10 text-zinc-600"]
+    ? [t("Never started"), "bg-zinc-500/10 text-zinc-300"]
     : st.missing.length > 0
     ? [t("Photo due for hour {n}", { n: st.missing[0] }), "bg-red-500/10 text-red-600"]
     : [t("Not paid"), "bg-amber-500/15 text-amber-800"];
