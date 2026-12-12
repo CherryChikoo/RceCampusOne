@@ -8,6 +8,7 @@ import { useT } from "@/components/providers/language-provider";
 import { useOwnLive } from "@/lib/realtime/live";
 import { autoAskOnFirstTap, syncPush, usePush } from "@/lib/push/client";
 import { IphoneAlertsHint } from "./iphone-alerts-hint";
+import { collapseAway } from "@/lib/ui/collapse-away";
 import { cn } from "@/lib/utils";
 
 type Note = {
@@ -47,16 +48,23 @@ const PAGE = 8;
  * back. A swipe never counts as a tap. Up/down still scrolls the list.
  */
 function SwipeAway({ children, onGone }: { children: React.ReactNode; onGone: () => void }) {
-  const [dx, setDx] = useState(0);
-  const [leaving, setLeaving] = useState<0 | 1 | -1>(0);
+  // The row follows the finger by writing its style directly (no re-render on every move)
+  const rowRef = useRef<HTMLLIElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const dx = useRef(0);
+  const leaving = useRef(false);
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
   const moved = useRef(false);
-  const goneTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (goneTimer.current) clearTimeout(goneTimer.current);
-  }, []);
+  const place = (x: number, animate: boolean) => {
+    const el = cardRef.current;
+    if (!el) return;
+    el.style.transition = animate ? "transform 200ms ease-out, opacity 200ms ease-out" : "none";
+    el.style.transform = x ? `translate3d(${x}px,0,0)` : "";
+    el.style.opacity = x ? String(1 - Math.min(0.6, Math.abs(x) / 400)) : "";
+  };
   return (
     <li
+      ref={rowRef}
       className="relative overflow-hidden"
       style={{ touchAction: "pan-y" }}
       onPointerDown={(e) => {
@@ -66,7 +74,7 @@ function SwipeAway({ children, onGone }: { children: React.ReactNode; onGone: ()
       }}
       onPointerMove={(e) => {
         const st = start.current;
-        if (!st || st.id !== e.pointerId || leaving) return;
+        if (!st || st.id !== e.pointerId || leaving.current) return;
         const x = e.clientX - st.x;
         if (!moved.current) {
           // A sideways move starts the swipe; an up/down one is a scroll
@@ -74,22 +82,36 @@ function SwipeAway({ children, onGone }: { children: React.ReactNode; onGone: ()
           moved.current = true;
           (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
         }
-        setDx(x);
+        dx.current = x;
+        place(x, false);
       }}
       onPointerUp={(e) => {
         const st = start.current;
         start.current = null;
         if (!st || !moved.current) return;
         const w = (e.currentTarget as HTMLElement).offsetWidth || 320;
-        if (Math.abs(dx) > Math.min(110, w * 0.3)) {
-          const dir = dx > 0 ? 1 : -1;
-          setLeaving(dir);
-          goneTimer.current = setTimeout(onGone, 220);
-        } else setDx(0);
+        const x = dx.current;
+        dx.current = 0;
+        if (Math.abs(x) > Math.min(110, w * 0.3)) {
+          leaving.current = true;
+          const card = cardRef.current;
+          // Slides out the way it was swiped, then the rows below glide up into its place
+          const out = card?.animate(
+            [
+              { transform: `translate3d(${x}px,0,0)`, opacity: card.style.opacity || "1" },
+              { transform: `translate3d(${x > 0 ? 110 : -110}%,0,0)`, opacity: 0 },
+            ],
+            { duration: 180, easing: "ease-in", fill: "forwards" }
+          );
+          const gone = () => collapseAway(rowRef.current, onGone, { skipOut: true });
+          if (out) out.onfinish = gone;
+          else gone();
+        } else place(0, true);
       }}
       onPointerCancel={() => {
         start.current = null;
-        setDx(0);
+        dx.current = 0;
+        place(0, true);
       }}
       onClickCapture={(e) => {
         // The end of a swipe is not a tap on the notification
@@ -100,10 +122,7 @@ function SwipeAway({ children, onGone }: { children: React.ReactNode; onGone: ()
         }
       }}
     >
-      <div
-        className={cn("bg-white", dx === 0 && !leaving && "transition-transform duration-200 ease-out", leaving && "transition-[transform,opacity] duration-200 ease-in")}
-        style={{ transform: leaving ? `translateX(${leaving * 110}%)` : `translateX(${dx}px)`, opacity: leaving ? 0 : 1 - Math.min(0.6, Math.abs(dx) / 400) }}
-      >
+      <div ref={cardRef} className="bg-white will-change-transform">
         {children}
       </div>
     </li>

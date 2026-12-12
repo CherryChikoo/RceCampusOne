@@ -17,14 +17,7 @@ export function scrollPageToTop() {
  */
 export function glideToListTop(anchor?: HTMLElement | null): Promise<void> {
   if (typeof document === "undefined") return Promise.resolve();
-  // The list this pager belongs to: a marked list top near the pager, else any on the page,
-  // else the block that holds the pager and its rows (never the top of the whole page)
-  const host = anchor?.parentElement ?? null;
-  const el =
-    host?.querySelector<HTMLElement>("[data-list-top]") ??
-    listBefore(anchor) ??
-    document.querySelector<HTMLElement>("[data-list-top]") ??
-    host;
+  const el = listFor(anchor);
   const area = pageArea();
   const scroller: HTMLElement | Window = area ?? window;
   const now = area ? area.scrollTop : window.scrollY;
@@ -51,6 +44,67 @@ export function glideToListTop(anchor?: HTMLElement | null): Promise<void> {
     setTimeout(finish, 700);
     scroller.scrollTo({ top, behavior: "smooth" });
   });
+}
+
+/**
+ * The list a pager belongs to: a marked list top near the pager, else the rows just before it,
+ * else any marked list on the page, else the block that holds the pager and its rows.
+ */
+function listFor(anchor?: HTMLElement | null): HTMLElement | null {
+  if (typeof document === "undefined") return null;
+  const host = anchor?.parentElement ?? null;
+  return (
+    host?.querySelector<HTMLElement>("[data-list-top]") ??
+    listBefore(anchor) ??
+    document.querySelector<HTMLElement>("[data-list-top]") ??
+    host
+  );
+}
+
+const EASE = "cubic-bezier(0.22, 0.61, 0.36, 1)";
+/** Lists being held right now (a second page tap while one is loading replaces the hold) */
+const holds = new WeakMap<HTMLElement, () => void>();
+
+/**
+ * Page change without a jump. Right before the new page is asked for, the list keeps its
+ * current height (so nothing below it jumps while it loads or shows a shorter placeholder).
+ * When the new rows have arrived (the list stopped changing and is no longer marked busy), the
+ * rows fade in and the list glides to its new height instead of snapping. Gives up after 8 s.
+ */
+export function holdListForSwap(anchor?: HTMLElement | null) {
+  const el = listFor(anchor);
+  if (!el || typeof MutationObserver === "undefined") return;
+  holds.get(el)?.();
+  const start = el.offsetHeight;
+  el.style.minHeight = `${start}px`;
+  let settle: ReturnType<typeof setTimeout> | null = null;
+  const busy = () => el.getAttribute("aria-busy") === "true" || !!el.querySelector('[aria-busy="true"]');
+  const stop = () => {
+    observer.disconnect();
+    if (settle) clearTimeout(settle);
+    clearTimeout(giveUp);
+    holds.delete(el);
+    el.style.minHeight = "";
+  };
+  const finish = () => {
+    // A loading placeholder came in, not the rows: keep waiting
+    if (busy()) return;
+    stop();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const end = el.offsetHeight;
+    el.animate([{ opacity: 0.35, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: EASE });
+    if (Math.abs(end - start) > 8) {
+      el.animate([{ height: `${start}px`, overflow: "hidden" }, { height: `${end}px`, overflow: "hidden" }], { duration: 280, easing: EASE });
+    }
+  };
+  const observer = new MutationObserver((records) => {
+    if (!records.some((r) => r.type === "childList" || r.type === "characterData" || r.attributeName === "aria-busy")) return;
+    if (settle) clearTimeout(settle);
+    settle = setTimeout(finish, 90);
+  });
+  observer.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["aria-busy"] });
+  const giveUp = setTimeout(stop, 8000);
+  holds.set(el, stop);
 }
 
 /** The rows shown just before a pager: its nearest visible earlier sibling (a phone-only or desktop-only copy that is hidden is skipped) */

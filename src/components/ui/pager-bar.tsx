@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/components/providers/language-provider";
 import { useSecurityLook } from "@/lib/ui/security-look";
-import { glideToListTop } from "@/lib/ui/scroll-top";
+import { glideToListTop, holdListForSwap } from "@/lib/ui/scroll-top";
 
 /** The app frames (dashboard shell, student shell) render this slot at the bottom of the screen. */
 export const PAGE_FOOTER_SLOT_ID = "page-footer-slot";
@@ -60,10 +60,20 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
   const goTo = (p: number) => {
     if (!onPageChange) return;
     if (anchorRef.current?.closest("[role=dialog], [role=alertdialog]")) {
+      holdListForSwap(anchorRef.current);
       onPageChange(p);
       return;
     }
-    void glideToListTop(anchorRef.current).then(() => onPageChange(p));
+    void glideToListTop(anchorRef.current).then(() => {
+      // The list keeps its height while the page loads, then the new rows fade in (no jump)
+      holdListForSwap(anchorRef.current);
+      onPageChange(p);
+    });
+  };
+  // Pages that are links (server pages): the same glide and hold, while the page loads
+  const linkGo = () => {
+    void glideToListTop(anchorRef.current);
+    holdListForSwap(anchorRef.current);
   };
 
   const pages = Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
@@ -91,7 +101,7 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
         );
     if (hrefForPage && !opts.disabled && !opts.active) {
       return (
-        <Link key={`${p}-${String(opts.ariaLabel)}`} href={hrefForPage(p)} scroll={false} onClick={() => void glideToListTop(anchorRef.current)} className={cls} aria-label={opts.ariaLabel}>
+        <Link key={`${p}-${String(opts.ariaLabel)}`} href={hrefForPage(p)} scroll={false} onClick={linkGo} className={cls} aria-label={opts.ariaLabel}>
           {label}
         </Link>
       );
@@ -200,7 +210,7 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
           {t("End of page {page} of {pages}", { page: current, pages })}
         </span>
         {hrefForPage ? (
-          <Link href={hrefForPage(current + 1)} scroll={false} onClick={() => void glideToListTop(anchorRef.current)} className={deskCls}>
+          <Link href={hrefForPage(current + 1)} scroll={false} onClick={linkGo} className={deskCls}>
             {deskLabel}
           </Link>
         ) : (
@@ -213,7 +223,7 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
   const endButton =
     current < pages ? (
       hrefForPage ? (
-        <Link href={hrefForPage(current + 1)} scroll={false} onClick={() => void glideToListTop(anchorRef.current)} className={nextCls}>
+        <Link href={hrefForPage(current + 1)} scroll={false} onClick={linkGo} className={nextCls}>
           {nextLabel}
         </Link>
       ) : onPageChange ? (
