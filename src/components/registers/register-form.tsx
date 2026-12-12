@@ -18,6 +18,7 @@ import type { Direction, EntryRegister, FieldDef, GroupDef } from "@/lib/registe
 import { bookKeysOf, coolieListOfBook, isCoolieBook, isFieldRequired, pendingActions, yesNoWords } from "@/lib/registers/definitions";
 import { workersInside } from "@/lib/registers/validate";
 import { cn, formatDate, upperLatin } from "@/lib/utils";
+import { QuickValueChips } from "@/components/registers/quick-values";
 import { Modal } from "@/components/ui/primitives";
 import type { KeyStudent } from "@/server/actions/registers";
 import { useGateData } from "@/lib/gate-cache";
@@ -1330,24 +1331,7 @@ function FieldInput({
         <div className="space-y-2">
           {/* Remounted on a one-tap answer, so the search box shows it */}
           <PersonInput key={f.quickValues?.includes(value ?? "") ? `q-${value}` : "typed"} id={id} value={value ?? ""} onChange={onChange} onPick={onPickPerson} required={required} />
-          {f.quickValues?.length ? (
-            <div className="flex flex-wrap gap-2">
-              {f.quickValues.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  aria-pressed={value === q}
-                  onClick={() => onChange(value === q ? "" : q)}
-                  className={cn(
-                    "inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold transition-colors",
-                    value === q ? "border-orange-500 bg-orange-500/10 text-orange-600" : "border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-950"
-                  )}
-                >
-                  {t(q)}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          {f.quickValues?.length ? <QuickValueChips values={f.quickValues} value={value} onChange={onChange} /> : null}
           {/* Who was picked (clearly), or — for someone not in the list — their designation to type */}
           {f.fills?.designation && values && setValue && (
             <PersonPicked id={id} value={value ?? ""} designationKey={f.fills.designation} values={values} setValue={setValue} />
