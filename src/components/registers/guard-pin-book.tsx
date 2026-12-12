@@ -14,6 +14,7 @@ import { useT } from "@/components/providers/language-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useGateData } from "@/lib/gate-cache";
+import { SearchBox } from "@/components/ui/search-box";
 import { callGate } from "@/lib/gate-call";
 import { cn } from "@/lib/utils";
 import { formatInstant } from "./format";
@@ -53,8 +54,14 @@ export function GuardPinBook() {
   const [view, setView] = useState<"active" | "off" | "pins">("active");
   // A guard tapped: all their details
   const [shown, setShown] = useState<Guard | null>(null);
+  // Search: name, phone, employee ID or email (PIN changes: guard, who changed it, remark)
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const matches = (g: Guard) => !needle || [g.name, g.phone, g.employeeId, g.email].some((v) => (v ?? "").toLowerCase().includes(needle));
 
   const hasOff = !!book?.guards.some((g) => !g.active);
+  const pinRows = (book?.history ?? []).filter((h) => !needle || [h.guard, h.by, h.remark].some((v) => v.toLowerCase().includes(needle)));
+  const noActiveMatch = !!book && needle !== "" && !book.guards.some((g) => g.active && matches(g));
   // The Disabled list emptied (a guard enabled again): back to Active
   const tab = view === "off" && !hasOff ? "active" : view;
 
@@ -118,14 +125,15 @@ export function GuardPinBook() {
               })}
             </div>
           </div>
+          <SearchBox value={q} onChange={setQ} placeholder={tab === "pins" ? t("Search PIN changes…") : t("Search guards…")} />
           <Card className={cn(tab !== "active" && "max-lg:hidden")}>
             <CardContent className="space-y-2 p-4 sm:p-5">
               <p className="text-lg font-semibold text-zinc-100">{t("Active guards")}</p>
-              {book.guards.length === 0 ? (
-                <p className="text-base text-zinc-400">{t("No guards found")}</p>
+              {book.guards.length === 0 || noActiveMatch ? (
+                <p className="text-base text-zinc-400">{t(noActiveMatch ? "No guards match your search" : "No guards found")}</p>
               ) : (
                 book.guards
-                  .filter((g) => g.active)
+                  .filter((g) => g.active && matches(g))
                   .map((g) => (
                     <div key={g.id} className="flex flex-col gap-2.5 rounded-2xl border border-zinc-800 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:py-2.5">
                       {/* Active: a green dot before the name. Phones: the full name on its own line, the buttons under it */}
@@ -154,7 +162,7 @@ export function GuardPinBook() {
               <CardContent className="space-y-2 p-4 sm:p-5">
                 <p className="text-lg font-semibold text-zinc-100">{t("Disabled guards")}</p>
                 {book.guards
-                  .filter((g) => !g.active)
+                  .filter((g) => !g.active && matches(g))
                   .map((g) => (
                     <div key={g.id} className="rounded-2xl border border-dashed border-zinc-700 bg-zinc-950">
                       <div className="flex items-center justify-between gap-3 px-4 py-2.5">
@@ -197,10 +205,10 @@ export function GuardPinBook() {
           <Card className={cn(tab !== "pins" && "max-lg:hidden")}>
             <CardContent className="space-y-2 p-4 sm:p-5">
               <p className="text-lg font-semibold text-zinc-100">{t("PIN changed details")}</p>
-              {book.history.length === 0 ? (
-                <p className="text-base text-zinc-400">{t("No PIN changes yet")}</p>
+              {pinRows.length === 0 ? (
+                <p className="text-base text-zinc-400">{t(needle ? "No PIN changes match your search" : "No PIN changes yet")}</p>
               ) : (
-                book.history.map((h) => {
+                pinRows.map((h) => {
                   // Tapping a change opens that guard's details
                   const who = book.guards.find((g) => g.name.trim().toLowerCase() === h.guard.trim().toLowerCase());
                   const Row = who ? "button" : "div";
