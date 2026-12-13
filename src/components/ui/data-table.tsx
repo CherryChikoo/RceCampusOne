@@ -34,12 +34,12 @@ export const dt = {
   tr: "group transition-colors",
   trClickable: "group cursor-pointer transition-colors",
   /** Cells carry the row hover (rounded ends) and the hairline between rows */
-  /** White rows, hairline between them, a faint coral wash on hover */
-  td: "px-4 py-3 align-middle border-b border-zinc-800/80 group-last:border-b-0 transition-colors group-hover:bg-[#fff8f6] first:rounded-l-2xl last:rounded-r-2xl first:pl-5 last:pr-5 text-zinc-300",
+  /** White rows, a straight hairline between them (a bottom background line, so rounded ends never bend it), a faint coral wash on hover */
+  td: "px-4 py-3 align-middle bg-[linear-gradient(to_top,rgba(16,24,40,0.07)_1px,transparent_1px)] group-last:bg-none transition-colors group-hover:bg-[#fff8f6] first:rounded-l-2xl last:rounded-r-2xl first:pl-5 last:pr-5 text-zinc-300",
   tdMuted:
-    "px-4 py-3 align-middle border-b border-zinc-800/80 group-last:border-b-0 transition-colors group-hover:bg-[#fff8f6] first:rounded-l-2xl last:rounded-r-2xl first:pl-5 last:pr-5 text-zinc-300 text-[13px]",
+    "px-4 py-3 align-middle bg-[linear-gradient(to_top,rgba(16,24,40,0.07)_1px,transparent_1px)] group-last:bg-none transition-colors group-hover:bg-[#fff8f6] first:rounded-l-2xl last:rounded-r-2xl first:pl-5 last:pr-5 text-zinc-300 text-[13px]",
   tdActions:
-    "px-4 py-3 align-middle border-b border-zinc-800/80 group-last:border-b-0 transition-colors group-hover:bg-[#fff8f6] first:rounded-l-2xl last:rounded-r-2xl first:pl-5 last:pr-5 text-right whitespace-nowrap",
+    "px-4 py-3 align-middle bg-[linear-gradient(to_top,rgba(16,24,40,0.07)_1px,transparent_1px)] group-last:bg-none transition-colors group-hover:bg-[#fff8f6] first:rounded-l-2xl last:rounded-r-2xl first:pl-5 last:pr-5 text-right whitespace-nowrap",
   /** Small neutral chip, e.g. roll number / employee ID / department code */
   /** Roll number / employee ID: coral, bold, easy to spot */
   chip: "inline-flex items-center rounded-md border border-orange-500/25 bg-orange-500/[0.07] px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide text-[#b4412c]",
