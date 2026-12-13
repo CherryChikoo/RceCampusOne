@@ -346,8 +346,8 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
                     className={cn(
                       "relative flex min-h-[6rem] flex-col items-start justify-center gap-1.5 rounded-2xl p-3.5 pr-10 text-left transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.99] sm:p-4 sm:pr-11",
                       on
-                        ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_12px_24px_-14px_rgba(210,52,32,0.85)]"
-                        : "bg-gradient-to-b from-white to-[#fff6f3] text-zinc-100 shadow-card ring-1 ring-inset ring-orange-500/25 hover:ring-orange-500/50"
+                        ? "bg-[#fff5f2] text-zinc-100 shadow-[0_10px_22px_-16px_rgba(210,52,32,0.6)] ring-2 ring-inset ring-[#ff634a]"
+                        : "bg-white text-zinc-100 shadow-card ring-1 ring-inset ring-zinc-800 hover:ring-orange-500/40"
                     )}
                   >
                     {/* Round marker: ticked when chosen, an empty circle otherwise */}
@@ -355,16 +355,16 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
                       aria-hidden="true"
                       className={cn(
                         "absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-full transition-colors",
-                        on ? "bg-white text-[#d23420]" : "border-2 border-orange-500/35 bg-white"
+                        on ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white" : "border-2 border-zinc-700 bg-white"
                       )}
                     >
                       {on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
                     </span>
                     <span className="flex items-center gap-2.5 text-[15px] font-semibold">
-                      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", on ? "bg-white/20 text-white" : "bg-orange-500/10 text-orange-500")}>{o.icon}</span>
-                      <span className={on ? "text-white" : "text-zinc-100"}>{o.title}</span>
+                      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors", on ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white" : "bg-zinc-950 text-zinc-400")}>{o.icon}</span>
+                      <span className="text-zinc-100">{o.title}</span>
                     </span>
-                    <span className={cn("text-[13px] leading-snug", on ? "text-white/85" : "text-zinc-400")}>{o.sub}</span>
+                    <span className="text-[13px] leading-snug text-zinc-400">{o.sub}</span>
                   </button>
                 );
               })}
