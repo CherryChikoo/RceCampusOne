@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Briefcase, Building2, CalendarDays, CheckCircle2, CalendarRange, ClipboardList, Check, Clock, Moon, ScanLine, SlidersHorizontal, Sun, LogIn, LogOut, MapPin, Home, Send, UserCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Briefcase, Building2, CalendarDays, CheckCircle2, CalendarRange, ClipboardList, Check, Clock, Moon, Pencil, ScanLine, SlidersHorizontal, Sun, LogIn, LogOut, MapPin, Home, Send, UserCheck } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,11 @@ import { PERMISSION_MINUTES, type HalfDayTimings } from "@/lib/passes/faculty-wi
 import { useAppStore } from "@/stores/app-store";
 import { cn } from "@/lib/utils";
 import { Cell, type FacultyApproverOptions } from "./parts";
+
+/** "HH:mm" → minutes since midnight */
+function toMinutes(hm: string): number {
+  return Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3));
+}
 
 /** "HH:mm" moved by n minutes, kept inside the day */
 function addHm(hm: string, n: number): string {
@@ -133,6 +138,12 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
   // College hours (Admin's timings): the Morning start to the Afternoon end
   const collegeOpen = halfDay.morningStart;
   const collegeClose = halfDay.afternoonEnd;
+  // Custom half day out: back after a full half day (Admin's afternoon length), or not at all if that passes college close
+  const halfDayBack = (leave: string) => {
+    const len = toMinutes(halfDay.afternoonEnd) - toMinutes(halfDay.afternoonStart);
+    const back = addHm(leave, len > 0 ? len : 240);
+    return back >= collegeClose ? collegeClose : back;
+  };
   const [odSeveral, setOdSeveral] = useState(false);
   // Two steps: 1 = the request (type, dates, times) · 2 = reason, note and approver
   const [step, setStep] = useState<1 | 2>(1);
@@ -281,16 +292,32 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPermission, type]);
 
-  // Step 2 recap: "Multiple-Day CL · 13 Dec – 15 Dec · Not in college"
+  // Step 2 recap of step 1, as small labelled cells
   const shortDate = (d: string) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "");
-  const summary = [
-    t(FACULTY_REQUEST_TYPES.find((o) => o.value === requestType)?.label ?? requestType),
-    isMultiDay && endDate ? `${shortDate(startDate)} – ${shortDate(endDate)}` : shortDate(startDate),
-    isPermission && startTime ? clock12(startTime) : "",
-    isLeave ? (whereNow === "IN_COLLEGE" ? t("In college") : whereNow === "AWAY" ? t("Not in college") : "") : type === "EXIT" ? t("Going out") : t("Coming in late"),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const recapTime = isPermission
+    ? startTime
+      ? type === "ENTRY"
+        ? clock12(startTime)
+        : noReturn || !backBy
+          ? `${clock12(startTime)} · ${t("No return")}`
+          : `${clock12(startTime)} – ${backBy}`
+      : ""
+    : isHalfDay
+      ? (() => {
+          const o = sessions.find((x) => x.value === session);
+          return o ? `${o.label} · ${o.range}` : "";
+        })()
+      : isOd && startTime && endTime
+        ? `${clock12(startTime)} – ${clock12(endTime)}`
+        : "";
+  const recap: { key: string; icon: ReactNode; label: string; value: string }[] = [
+    { key: "type", icon: <ClipboardList />, label: t("Request Type"), value: t(FACULTY_REQUEST_TYPES.find((o) => o.value === requestType)?.label ?? requestType) },
+    { key: "date", icon: <CalendarDays />, label: isMultiDay ? t("Dates") : t("Date"), value: isMultiDay && endDate ? `${shortDate(startDate)} – ${shortDate(endDate)}` : shortDate(startDate) },
+    { key: "time", icon: <Clock />, label: t("Time"), value: recapTime },
+    isLeave
+      ? { key: "where", icon: <MapPin />, label: t("Where now"), value: whereNow === "IN_COLLEGE" ? t("In college") : whereNow === "AWAY" ? t("Not in college") : "" }
+      : { key: "dir", icon: type === "EXIT" ? <LogOut /> : <LogIn />, label: t("Direction"), value: type === "EXIT" ? t("Going out") : t("Coming in late") },
+  ].filter((x) => x.value);
 
   // Step 1 filled: only then can they go to step 2 (Back is always open)
   const step1Ready =
@@ -395,7 +422,9 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
       <section className={cn("glass-card space-y-5 rounded-3xl p-4 sm:p-6 lg:col-span-3 lg:row-span-2", stepDir === "back" && "step-enter-back step-delay")}>
         <SectionTitle icon={<ClipboardList />}>{t("Request details")}</SectionTitle>
 
-        <div>
+        {/* Type and start date side by side: a shorter card */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="min-w-0">
           <label htmlFor="requestType" className={LABEL}>
             {t("Request Type")} *
           </label>
@@ -406,6 +435,13 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
               </option>
             ))}
           </ThemedSelect>
+        </div>
+          <div className="min-w-0">
+            <label htmlFor="startDate" className={LABEL}>
+              {t("Start Date")} *
+            </label>
+            <DateField id="startDate" name="startDate" value={startDate} min={today} onChange={(e) => setStartDate(e.target.value)} required className={INPUT} />
+          </div>
         </div>
 
         {/* After the type: going out or coming in late (only where both make sense) */}
@@ -476,28 +512,19 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
           </div>
         )}
 
-        {/* Date (and for a Permission its time and back-by) on one line: no empty gaps */}
+        {/* Permission: time and back-by · several days: end date and day count */}
         <div
           className={cn(
             "grid grid-cols-1 gap-4",
-            isHalfDay
-              ? ""
-              : isPermission
-                ? // The time picker (hour · minute · AM/PM) gets the widest column so nothing is cut short
-                  type === "EXIT"
-                  ? "sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)]"
-                  : "sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]"
-                : isMultiDay
-                  ? "sm:grid-cols-3"
-                  : "sm:grid-cols-2"
+            isPermission
+              ? // The time picker (hour · minute · AM/PM) gets the widest column so nothing is cut short
+                "sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
+              : isMultiDay
+                ? "sm:grid-cols-2"
+                : // Single day: the start date above is all it needs
+                  "hidden"
           )}
         >
-          <div className="min-w-0">
-            <label htmlFor="startDate" className={LABEL}>
-              {t("Start Date")} *
-            </label>
-            <DateField id="startDate" name="startDate" value={startDate} min={today} onChange={(e) => setStartDate(e.target.value)} required className={INPUT} />
-          </div>
           {isMultiDay && (
           <div className="min-w-0">
             <label htmlFor="endDate" className={LABEL}>
@@ -514,7 +541,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
             />
           </div>
           )}
-          {!isPermission && !isHalfDay && (
+          {isMultiDay && (
           <div className="min-w-0">
             <p className={LABEL}>{t("Number of Days")}</p>
             <div className="flex h-12 items-center gap-2 rounded-2xl bg-zinc-950 px-4 text-[15px] font-semibold text-zinc-100">
@@ -627,32 +654,55 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
                       max={addHm(collegeClose, -5)}
                       onChange={(v) => {
                         setCustomStart(v);
-                        // Leaving later than Back by: move Back by to an hour after (not past college close)
-                        if (v && customEnd && customEnd <= v) {
-                          const m = Math.min(Number(v.slice(0, 2)) * 60 + Number(v.slice(3)) + 60, Number(collegeClose.slice(0, 2)) * 60 + Number(collegeClose.slice(3)));
-                          setCustomEnd(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
-                        }
+                        // Back by follows: a full half day from Leave at; past college close = not coming back
+                        if (v) setCustomEnd(halfDayBack(v));
                       }}
                       required
                     />
                     <input type="hidden" name="customStart" value={customStart} />
                   </div>
                 )}
+                {type === "EXIT" && customEnd >= collegeClose ? (
+                  // Off until college closes: no Back by, no return scan
+                  <div className="min-w-0">
+                    <p className={LABEL}>{t("Back by")}</p>
+                    <div className="flex h-12 items-center gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-50 px-4 text-[15px] font-semibold text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{t("Not needed")}</span>
+                      <button
+                        type="button"
+                        onClick={() => setCustomEnd(addHm(collegeClose, -5) > addHm(customStart, 60) ? addHm(customStart, 60) : addHm(collegeClose, -5))}
+                        className="shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold text-[#d23420] transition-colors hover:bg-orange-500/10"
+                      >
+                        {t("Coming back? Set time")}
+                      </button>
+                    </div>
+                    <input type="hidden" name="customEnd" value={customEnd} />
+                  </div>
+                ) : (
                 <div className="min-w-0">
-                  <label htmlFor="customEnd" className={LABEL}>
-                    {type === "EXIT" ? t("Back by") : t("Coming in at")} *
-                  </label>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <label htmlFor="customEnd" className={LABEL}>
+                      {type === "EXIT" ? t("Back by") : t("Coming in at")} *
+                    </label>
+                    {type === "EXIT" && (
+                      <button type="button" onClick={() => setCustomEnd(collegeClose)} className="mb-1.5 text-[13px] font-semibold text-[#d23420] hover:underline">
+                        {t("Not coming back")}
+                      </button>
+                    )}
+                  </div>
                   <Time12Input
                     id="customEnd"
                     value={customEnd}
                     onChange={setCustomEnd}
                     // Going out: after Leave at, up to college close · Coming in: inside college hours
                     min={type === "EXIT" ? addHm(customStart || collegeOpen, 5) : addHm(collegeOpen, 5)}
-                    max={type === "EXIT" ? collegeClose : addHm(collegeClose, -5)}
+                    max={addHm(collegeClose, -5)}
                     required
                   />
                   <input type="hidden" name="customEnd" value={customEnd} />
                 </div>
+                )}
               </div>
               {customOrder && !customOutside && (
                 <p role="alert" className="text-sm font-semibold text-red-600">
@@ -693,15 +743,21 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
       <section className={cn("glass-card space-y-5 self-start rounded-3xl p-4 sm:p-6 lg:col-span-3 lg:col-start-3", stepDir === "next" && "step-enter-next step-delay")}>
         <SectionTitle icon={<ClipboardList />}>{t("Reason")}</SectionTitle>
         {/* What they asked for in step 1, with a way back to change it */}
-        <div className="flex items-center gap-3 rounded-2xl bg-zinc-950 px-4 py-3">
-          <CalendarDays className="h-5 w-5 shrink-0 text-orange-500" aria-hidden="true" />
-          <p className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-zinc-100">
-            {summary}
-          </p>
-          <button type="button" onClick={() => goStep(1)} className="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold text-[#d23420] transition-colors hover:bg-orange-500/10">
-            {t("Change")}
-          </button>
+        <div className="rounded-2xl border border-zinc-800 bg-white p-3 sm:p-4">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <p className="text-[13px] font-semibold uppercase tracking-wide text-zinc-500">{t("Your request")}</p>
+            <button type="button" onClick={() => goStep(1)} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-[#d23420] transition-colors hover:bg-orange-500/10">
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("Change")}
+            </button>
+          </div>
+          <dl className={cn("grid grid-cols-2 gap-2 sm:gap-3", recap.length >= 4 ? "xl:grid-cols-4" : "xl:grid-cols-3")}>
+            {recap.map((x) => (
+              <Cell key={x.key} icon={x.icon} label={x.label} value={x.value} />
+            ))}
+          </dl>
         </div>
+
         <div>
           <label htmlFor="reason" className={LABEL}>
             {t("Reason")} *
@@ -804,7 +860,7 @@ function ChoiceCard({ on, onClick, icon, title, sub }: { on: boolean; onClick: (
       aria-checked={on}
       onClick={onClick}
       className={cn(
-        "relative flex min-h-[6rem] flex-col items-start justify-center gap-1.5 rounded-2xl border-[1.5px] p-3.5 pr-10 text-left transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.99] sm:p-4 sm:pr-11",
+        "relative flex min-h-[5.25rem] flex-col items-start justify-center gap-1.5 rounded-2xl border-[1.5px] p-3.5 pr-10 text-left transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.99] sm:p-4 sm:pr-11",
         on
           ? "border-[#d23420] bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_12px_24px_-14px_rgba(210,52,32,0.85)]"
           : "border-[#cdc2b8] bg-gradient-to-b from-white to-[#fcfaf8] text-zinc-100 shadow-card hover:border-[#ffb4a6]"
