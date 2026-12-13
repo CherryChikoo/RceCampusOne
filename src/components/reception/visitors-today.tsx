@@ -2,7 +2,7 @@
 
 /** Reception: today's visitors (Visitors Book and Admission Book), read only. */
 import { useState } from "react";
-import { Users } from "lucide-react";
+import { BookOpen, ClipboardList, Clock, DoorOpen, LogOut, Phone, UserRound, Users } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { LoadingPill } from "@/components/ui/loading-pill";
 import { PagerBar } from "@/components/ui/pager-bar";
@@ -14,7 +14,8 @@ import { useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import type { ReceptionVisitorRow } from "@/server/actions/reception-directory";
 import { RECEPTION_LIVE } from "./warmup";
-import { EmptyLine, ErrorCard, StatusChip, TableSkeleton, clockOf, useHeld } from "./parts";
+import { DetailModal, Tile, Val, rowOpen } from "./detail-parts";
+import { EmptyLine, PhonePill, ErrorCard, StatusChip, TableSkeleton, clockOf, useHeld } from "./parts";
 
 const PAGE_SIZE = 20;
 
@@ -23,7 +24,7 @@ type Result = { error: string } | { success: true; rows: ReceptionVisitorRow[]; 
 function PhoneLink({ phone }: { phone: string }) {
   if (!phone) return <span className="text-zinc-500">—</span>;
   return (
-    <a href={`tel:${phone}`} className="font-medium tabular-nums text-orange-600 hover:underline">
+    <a href={`tel:${phone}`} onClick={(e) => e.stopPropagation()} className="font-medium tabular-nums text-orange-600 hover:underline">
       {phone}
     </a>
   );
@@ -48,6 +49,7 @@ export function VisitorsToday() {
   const t = useT();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  const [sel, setSel] = useState<ReceptionVisitorRow | null>(null);
   const needle = useDebounced(q);
   const { data, error, loading, reload } = useGateData<Result>(
     `reception-visitors|${needle}`,
@@ -116,7 +118,7 @@ export function VisitorsToday() {
               </thead>
               <tbody>
                 {pageRows.map((v) => (
-                  <tr key={`${v.book}-${v.id}`} className={dt.tr}>
+                  <tr key={`${v.book}-${v.id}`} className={`${dt.trClickable} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40`} {...rowOpen(() => setSel(v))}>
                     <td className={dt.td}>
                       <PersonCell name={v.name || "—"} sub={v.purpose || undefined} />
                     </td>
@@ -138,7 +140,7 @@ export function VisitorsToday() {
           </div>
           <ul className={`md:hidden ${dt.mobileList}`}>
             {pageRows.map((v) => (
-              <li key={`${v.book}-${v.id}`} className={`${dt.mobileRow} flex-col`}>
+              <li key={`${v.book}-${v.id}`} className={`${dt.mobileRow} cursor-pointer flex-col`} {...rowOpen(() => setSel(v))}>
                 <PersonCell name={v.name || "—"} sub={[v.purpose, v.personToMeet ? `${t("Came to meet")} ${v.personToMeet}` : ""].filter(Boolean).join(" · ") || undefined} className="w-full" />
                 <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 pl-12 text-sm">
                   <span className="tabular-nums">{clockOf(v.inAt) || "—"} →</span>
@@ -153,6 +155,30 @@ export function VisitorsToday() {
         <PagerBar page={page} pageSize={PAGE_SIZE} total={shown.rows.length} onPageChange={setPage} itemLabel="visitors" />
         </div>
       ) : null}
+      <DetailModal
+        open={!!sel}
+        onClose={() => setSel(null)}
+        name={sel?.name || "—"}
+        line={sel ? (sel.book === "ADMISSION" ? t("Admission Book") : t("Visitors Book")) : ""}
+        status={sel ? sel.inside ? <StatusChip compact tone="good">{t("Inside")}</StatusChip> : <StatusChip compact tone="calm">{t("Left")}</StatusChip> : null}
+      >
+        {sel && (
+          <>
+            <Tile icon={<Phone />} label={t("Phone")}>{sel.phone ? <PhonePill phone={sel.phone} /> : <Val>{""}</Val>}</Tile>
+            <Tile icon={<ClipboardList />} label={t("Purpose")}><Val>{sel.purpose}</Val></Tile>
+            <Tile icon={<UserRound />} label={t("Came to meet")}><Val>{sel.personToMeet}</Val></Tile>
+            <Tile icon={<BookOpen />} label={t("Book")}><Val>{sel.book === "ADMISSION" ? t("Admission") : t("Visitors")}</Val></Tile>
+            <Tile icon={<Clock />} label={t("In")}><Val>{clockOf(sel.inAt)}</Val></Tile>
+            <Tile icon={<LogOut />} label={t("Out")}><Val>{sel.inside ? t("Inside") : clockOf(sel.outAt)}</Val></Tile>
+            <Tile icon={<DoorOpen />} label={t("Meeting pass")}>
+              <Val>{sel.hasMeetingPass ? t("Yes") : t("No meeting pass")}</Val>
+              {sel.hasMeetingPass && sel.meeting && (
+                <p className="text-sm font-medium text-zinc-300">{sel.meeting === "MET" ? t("Meeting completed") : sel.meeting === "EXITED" ? t("Left") : t("Inside")}</p>
+              )}
+            </Tile>
+          </>
+        )}
+      </DetailModal>
     </div>
   );
 }

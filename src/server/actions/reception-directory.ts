@@ -39,6 +39,9 @@ export type ReceptionFacultyRow = {
   name: string;
   department: string;
   designation: string;
+  employeeId: string;
+  /** Profile role, e.g. FACULTY_ADMIN */
+  role: string;
   phone: string;
   email: string;
   photo: string | null;
@@ -89,7 +92,7 @@ export async function getReceptionFaculty(query: string, page: number, group?: s
         take: PAGE_SIZE,
         select: {
           id: true, name: true, email: true, phone: true, role: true, avatarUpdatedAt: true,
-          faculty: { select: { id: true, department: true, designation: true } },
+          faculty: { select: { id: true, department: true, designation: true, employeeId: true } },
         },
       }),
       prisma.profile.count({ where }),
@@ -149,6 +152,8 @@ export async function getReceptionFaculty(query: string, page: number, group?: s
       name: p.name,
       department: p.faculty?.department ?? "",
       designation: p.faculty?.designation ?? "",
+      employeeId: p.faculty?.employeeId ?? "",
+      role: p.role,
       phone: p.phone ?? "",
       email: p.email,
       photo: avatarOf(p.id, p.avatarUpdatedAt),
@@ -173,6 +178,7 @@ export type ReceptionStudentRow = {
   section: string;
   studentType: "HOSTELLER" | "DAY_SCHOLAR";
   hostel: string;
+  room: string;
   phone: string;
   photo: string | null;
   /** "INSIDE" | "OUTSIDE" */
@@ -202,7 +208,7 @@ export async function getReceptionStudents(query: string, page: number) {
         skip: (pg - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
         select: {
-          id: true, studentRoll: true, department: true, year: true, section: true, studentType: true, hostelBlock: true, status: true,
+          id: true, studentRoll: true, department: true, year: true, section: true, studentType: true, hostelBlock: true, roomNumber: true, status: true,
           fatherName: true, fatherPhone: true, motherName: true, motherPhone: true,
           guardianName: true, guardianRelation: true, guardianPhone: true,
           profile: { select: { id: true, name: true, phone: true, avatarUpdatedAt: true } },
@@ -259,6 +265,7 @@ export async function getReceptionStudents(query: string, page: number) {
         section: s.section ?? "",
         studentType: s.studentType === "HOSTELLER" ? "HOSTELLER" : "DAY_SCHOLAR",
         hostel: s.hostelBlock ?? "",
+        room: s.roomNumber ?? "",
         phone: s.profile.phone ?? "",
         photo: avatarOf(s.profile.id, s.profile.avatarUpdatedAt),
         campus: s.status === "OUTSIDE" || pass ? "OUTSIDE" : "INSIDE",

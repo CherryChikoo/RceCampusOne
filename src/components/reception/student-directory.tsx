@@ -3,6 +3,7 @@
 /** Reception: find a student by roll number or name: campus status, mentor, HOD, parents (read only). */
 import { useEffect, useState } from "react";
 import { useT } from "@/components/providers/language-provider";
+import { Building2, GraduationCap, Home, IdCard, MapPin, Phone, UserRound, Users } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { dt, PersonCell } from "@/components/ui/data-table";
 import { LoadingPill } from "@/components/ui/loading-pill";
@@ -12,7 +13,8 @@ import { useDebounced } from "@/hooks/use-paged-list";
 import { prefetchGateData, useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import type { ReceptionPerson, ReceptionStudentRow } from "@/server/actions/reception-directory";
-import { EmptyLine, ErrorCard, StatusChip, TableSkeleton, useHeld, whenOf } from "./parts";
+import { DetailModal, PersonTile, Tile, Val, rowOpen } from "./detail-parts";
+import { EmptyLine, PhonePill, ErrorCard, StatusChip, TableSkeleton, useHeld, whenOf } from "./parts";
 
 type Result =
   | { error: string }
@@ -21,7 +23,7 @@ type Result =
 function PhoneLink({ phone }: { phone: string }) {
   if (!phone) return <span className="text-zinc-500">—</span>;
   return (
-    <a href={`tel:${phone}`} className="font-medium tabular-nums text-orange-600 hover:underline">
+    <a href={`tel:${phone}`} onClick={(e) => e.stopPropagation()} className="font-medium tabular-nums text-orange-600 hover:underline">
       {phone}
     </a>
   );
@@ -61,6 +63,7 @@ export function StudentDirectory() {
   const t = useT();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  const [sel, setSel] = useState<ReceptionStudentRow | null>(null);
   const needle = useDebounced(q);
   const ready = needle.length >= 2;
   const { data, error, loading, reload } = useGateData<Result>(
@@ -122,7 +125,7 @@ export function StudentDirectory() {
                 </thead>
                 <tbody>
                   {shown.rows.map((s) => (
-                    <tr key={s.id} className={`${dt.tr} align-top`}>
+                    <tr key={s.id} className={`${dt.trClickable} align-top focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40`} {...rowOpen(() => setSel(s))}>
                       <td className={dt.td}>
                         <PersonCell name={s.name} chip={<span className={dt.chip}>{s.roll}</span>} sub={classOf(s, t)} />
                       </td>
@@ -145,7 +148,7 @@ export function StudentDirectory() {
             </div>
             <ul className={`md:hidden ${dt.mobileList}`}>
               {shown.rows.map((s) => (
-                <li key={s.id} className={`${dt.mobileRow} flex-col`}>
+                <li key={s.id} className={`${dt.mobileRow} cursor-pointer flex-col`} {...rowOpen(() => setSel(s))}>
                   <PersonCell name={s.name} chip={<span className={dt.chip}>{s.roll}</span>} sub={classOf(s, t)} className="w-full" />
                   <div className="flex w-full flex-col gap-1.5 pl-12 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
@@ -162,6 +165,45 @@ export function StudentDirectory() {
           <PagerBar page={shown.page} pageSize={shown.pageSize} total={shown.total} onPageChange={setPage} itemLabel="students" />
         </div>
       ) : null}
+      <DetailModal
+        open={!!sel}
+        onClose={() => setSel(null)}
+        name={sel?.name ?? ""}
+        photo={sel?.photo}
+        line={sel ? `${sel.roll} · ${classOf(sel, t)}` : ""}
+        status={sel ? <CampusChip s={sel} /> : null}
+      >
+        {sel && (
+          <>
+            <Tile icon={<IdCard />} label={t("Roll number")}><Val>{sel.roll}</Val></Tile>
+            <Tile icon={<Building2 />} label={t("Department")}><Val>{sel.department}</Val></Tile>
+            <Tile icon={<GraduationCap />} label={t("Year / Section")}><Val>{[sel.year, sel.section ? `${t("Section")} ${sel.section}` : ""].filter(Boolean).join(" · ")}</Val></Tile>
+            <Tile icon={<Home />} label={t("Stays")}>
+              <Val>{sel.studentType === "HOSTELLER" ? t("Hosteller") : t("Day scholar")}</Val>
+              {sel.studentType === "HOSTELLER" && (sel.hostel || sel.room) && (
+                <p className="text-sm font-medium text-zinc-300">{[sel.hostel && `${t("Block")} ${sel.hostel}`, sel.room && `${t("Room")} ${sel.room}`].filter(Boolean).join(" · ")}</p>
+              )}
+            </Tile>
+            <Tile icon={<MapPin />} label={t("On campus")}>
+              <Val>{sel.campus === "OUTSIDE" ? t("Out of campus") : t("On campus")}</Val>
+              {sel.pass && (
+                <p className="text-sm font-medium text-zinc-300">{`${sel.pass.label}${sel.pass.backBy ? ` · ${t("back by")} ${whenOf(sel.pass.backBy)}` : ""}`}</p>
+              )}
+            </Tile>
+            <Tile icon={<Phone />} label={t("Student phone")}>{sel.phone ? <PhonePill phone={sel.phone} /> : <Val>{""}</Val>}</Tile>
+            {sel.parents.map((p, i) => (
+              <PersonTile key={`p${i}`} icon={<Users />} label={t(p.relation ?? "Parent")} name={p.name} phone={p.phone} />
+            ))}
+            {sel.parents.length === 0 && (
+              <Tile icon={<Users />} label={t("Parents")}><Val>{t("No parent details recorded")}</Val></Tile>
+            )}
+            {sel.mentors.map((m, i) => (
+              <PersonTile key={`m${i}`} icon={<UserRound />} label={t("Mentor")} name={m.name} phone={m.phone} />
+            ))}
+            {sel.hod && <PersonTile icon={<UserRound />} label={t("HOD")} name={sel.hod.name} phone={sel.hod.phone} />}
+          </>
+        )}
+      </DetailModal>
     </div>
   );
 }

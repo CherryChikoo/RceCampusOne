@@ -3,6 +3,7 @@
 /** Reception: faculty & staff directory with today's status (read only). */
 import { useEffect, useState } from "react";
 import { useT } from "@/components/providers/language-provider";
+import { Briefcase, Building2, CalendarDays, IdCard, Mail, Phone } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { dt, PersonCell } from "@/components/ui/data-table";
 import { LoadingPill } from "@/components/ui/loading-pill";
@@ -12,7 +13,8 @@ import { useDebounced } from "@/hooks/use-paged-list";
 import { prefetchGateData, useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import type { ReceptionFacultyRow, ReceptionFacultyStatus } from "@/server/actions/reception-directory";
-import { EmptyLine, ErrorCard, StatusChip, TableSkeleton, useHeld, whenOf } from "./parts";
+import { DetailModal, Tile, Val, rowOpen } from "./detail-parts";
+import { EmptyLine, PhonePill, ErrorCard, StatusChip, TableSkeleton, useHeld, whenOf } from "./parts";
 
 type Result = { error: string } | { success: true; rows: ReceptionFacultyRow[]; total: number; page: number; pageSize: number };
 
@@ -41,10 +43,21 @@ function StatusLine({ s }: { s: ReceptionFacultyStatus }) {
   return <StatusChip compact tone="good">{t("No pass today")}</StatusChip>;
 }
 
+const ROLE_NAME: Record<string, string> = { FACULTY: "Faculty", FACULTY_ADMIN: "Head of Department", DEAN: "Dean", DIRECTOR: "Principal / Director" };
+
+/** Today's status in words */
+function statusWords(s: ReceptionFacultyStatus, t: (k: string) => string): string {
+  const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  if (s.kind === "OUT") return `${t("Out on")} ${s.label || t("a pass")}${s.backBy ? ` · ${t("back by")} ${whenOf(s.backBy)}` : ""}`;
+  if (s.kind === "LEAVE") return s.label === "OD" ? t("On OD today") : `${t("On leave")}${s.until ? ` ${t("until")} ${day(s.until)}` : ""}`;
+  if (s.kind === "HALF_DAY") return s.session ? `${t("Half-day CL")} (${t(s.session)})` : t("Half-day CL");
+  return t("No pass today");
+}
+
 function PhoneLink({ phone }: { phone: string }) {
   if (!phone) return <span className="text-zinc-500">—</span>;
   return (
-    <a href={`tel:${phone}`} className="font-medium tabular-nums text-orange-600 hover:underline">
+    <a href={`tel:${phone}`} onClick={(e) => e.stopPropagation()} className="font-medium tabular-nums text-orange-600 hover:underline">
       {phone}
     </a>
   );
@@ -55,6 +68,7 @@ export function FacultyDirectory() {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [group, setGroup] = useState("ALL");
+  const [sel, setSel] = useState<ReceptionFacultyRow | null>(null);
   const needle = useDebounced(q);
   const { data, error, loading, reload } = useGateData<Result>(
     `reception-faculty|${needle}|${page}|${group}`,
@@ -134,7 +148,7 @@ export function FacultyDirectory() {
                 </thead>
                 <tbody>
                   {shown.rows.map((f) => (
-                    <tr key={f.id} className={dt.tr}>
+                    <tr key={f.id} className={`${dt.trClickable} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40`} {...rowOpen(() => setSel(f))}>
                       <td className={dt.td}>
                         <PersonCell name={f.name} sub={f.designation || undefined} />
                       </td>
@@ -155,7 +169,7 @@ export function FacultyDirectory() {
             </div>
             <ul className={`md:hidden ${dt.mobileList}`}>
               {shown.rows.map((f) => (
-                <li key={f.id} className={`${dt.mobileRow} flex-col`}>
+                <li key={f.id} className={`${dt.mobileRow} cursor-pointer flex-col`} {...rowOpen(() => setSel(f))}>
                   <PersonCell name={f.name} sub={[f.designation, f.department].filter(Boolean).join(" · ") || undefined} className="w-full" />
                   <div className="flex w-full flex-wrap items-center justify-between gap-2 pl-12">
                     <StatusLine s={f.status} />
@@ -168,6 +182,28 @@ export function FacultyDirectory() {
           <PagerBar page={shown.page} pageSize={shown.pageSize} total={shown.total} onPageChange={setPage} itemLabel="faculty and staff" />
         </div>
       ) : null}
+      <DetailModal
+        open={!!sel}
+        onClose={() => setSel(null)}
+        name={sel?.name ?? ""}
+        photo={sel?.photo}
+        line={sel ? sel.designation || t(ROLE_NAME[sel.role] ?? "Faculty") : ""}
+        status={sel ? <StatusLine s={sel.status} /> : null}
+      >
+        {sel && (
+          <>
+            <Tile icon={<Building2 />} label={t("Department")}><Val>{sel.department}</Val></Tile>
+            <Tile icon={<Briefcase />} label={t("Designation")}>
+              <Val>{sel.designation || t(ROLE_NAME[sel.role] ?? "Faculty")}</Val>
+              <p className="text-sm font-medium text-zinc-300">{t(ROLE_NAME[sel.role] ?? "Faculty")}</p>
+            </Tile>
+            <Tile icon={<IdCard />} label={t("Employee ID")}><Val>{sel.employeeId}</Val></Tile>
+            <Tile icon={<CalendarDays />} label={t("Today")}><Val>{statusWords(sel.status, t)}</Val></Tile>
+            <Tile icon={<Phone />} label={t("Phone")}>{sel.phone ? <PhonePill phone={sel.phone} /> : <Val>{""}</Val>}</Tile>
+            <Tile icon={<Mail />} label={t("Email")}><p className="break-all text-base font-semibold text-zinc-100">{sel.email || "—"}</p></Tile>
+          </>
+        )}
+      </DetailModal>
     </div>
   );
 }
