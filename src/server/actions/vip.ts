@@ -185,6 +185,11 @@ function readInput(input: VipGuestInput, wasAt?: Date): { data: Omit<Prisma.VipG
   const latest = istDateString(new Date(Date.now() + 90 * 86_400_000));
   if (date < earliest) return { error: "The visit can be at most 7 days ago." };
   if (date > latest) return { error: "The visit can be at most 90 days ahead." };
+  // The chosen status must agree with the time (a few minutes of slack for the clock)
+  const stage = input?.stage === "COMING" || input?.stage === "INSIDE" || input?.stage === "MET" ? input.stage : null;
+  const slack = 5 * 60_000;
+  if (stage === "COMING" && visitAt.getTime() <= Date.now() - slack) return { error: "A guest who is coming needs a time later than now." };
+  if (stage && stage !== "COMING" && visitAt.getTime() > Date.now() + slack) return { error: "A guest who already came needs a time that has passed." };
   const vehicle = text(input?.vehicleNo, 20).toUpperCase();
   return {
     data: {
@@ -213,15 +218,17 @@ export async function saveVipGuest(input: VipGuestInput, id?: string) {
       if (found.leftAt || found.cancelledAt) return { error: "This visit is already closed." } as Fail;
       const read = readInput(input, found.visitAt);
       if ("error" in read) return read;
-      await prisma.vipGuest.update({ where: { id: String(id) }, data: read.data });
+      await prisma.vipGuest.update({ where: { id: String(id) }, data: { ...read.data, ...(input?.stage === "MET" ? { leftAt: new Date() } : {}) } });
       notifyLive(VIP_TOPIC);
       return { success: true as const, id: String(id) };
     }
     const read = readInput(input);
     if ("error" in read) return read;
-    const made = await prisma.vipGuest.create({ data: { ...read.data, hostId: user.profileId }, select: { id: true, ref: true } });
+    const met = input?.stage === "MET";
+    const made = await prisma.vipGuest.create({ data: { ...read.data, hostId: user.profileId, ...(met ? { leftAt: new Date() } : {}) }, select: { id: true, ref: true } });
     notifyLive(VIP_TOPIC);
-    notifyGuardsVipGuest({ id: made.id, guestName: read.data.guestName, hostName: user.name, visitAt: read.data.visitAt as Date });
+    // Already met and gone: kept on record, no alert for the guards
+    if (!met) notifyGuardsVipGuest({ id: made.id, guestName: read.data.guestName, hostName: user.name, visitAt: read.data.visitAt as Date });
     return { success: true as const, id: made.id };
   } catch (err) {
     console.error("[vip] save failed:", (err as Error)?.message);

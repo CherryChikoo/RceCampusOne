@@ -180,16 +180,16 @@ export function VipRegister() {
   return (
     <div className="mx-auto max-w-3xl space-y-5 pb-10">
       <GoBackButton href="/security" />
-      {/* Charcoal & gold band: the VIP register's own look */}
-      <header className="flex items-center gap-4 rounded-[26px] border border-[#3a3428] bg-gradient-to-b from-[#24221e] to-[#161513] p-4 shadow-[0_20px_44px_-28px_rgba(0,0,0,0.7)] sm:p-5">
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-[#f0d27a] to-[#b8902f] text-[#1d1606] shadow-[0_10px_24px_-12px_rgba(227,196,106,0.7)]">
-          <Crown className="h-7 w-7" strokeWidth={1.9} />
+      {/* Plain title, like the other Security pages */}
+      <div className="flex items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#f0d27a] to-[#b8902f] text-[#1d1606]">
+          <Crown className="h-6 w-6" strokeWidth={1.9} />
         </span>
         <div className="min-w-0">
-          <h1 className={cn("text-2xl font-semibold tracking-tight sm:text-3xl", CREAM)}>{t("VIP guests")}</h1>
-          <p className={cn("text-[15px] leading-snug", MUTED)}>{t("Let VIP guests in at once. Their host adds the details and marks them out.")}</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-100">{t("VIP guests")}</h1>
+          <p className="text-[15px] text-zinc-400">{t("Host adds details and marks them out.")}</p>
         </div>
-      </header>
+      </div>
 
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <Stat label={t("Inside")} value={inside.length} />

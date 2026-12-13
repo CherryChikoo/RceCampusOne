@@ -34,7 +34,11 @@ export type VipGuestInput = {
   date: string;
   time: string;
   durationMin: number;
+  /** COMING = expected later, INSIDE = came and is here now, MET = meeting over and gone out */
+  stage?: VipStage;
 };
+
+export type VipStage = "COMING" | "INSIDE" | "MET";
 
 /** Directors, Deans and Admin can always add VIP guests; Admin can allow other staff logins */
 export const VIP_ALWAYS_ROLES = ["DIRECTOR", "DEAN", "ADMIN"] as const;

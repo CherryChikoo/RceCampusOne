@@ -7,7 +7,7 @@
  * that has not started. Admin also chooses who else can add VIP guests.
  */
 import { useEffect, useState } from "react";
-import { Ban, CalendarClock, Car, Clock, Crown, LogOut, Pencil, Phone, Plus, Target, UserPlus, Users, X } from "lucide-react";
+import { BadgeCheck, Ban, Building2, CalendarClock, Car, CheckCircle2, DoorOpen, Clock, Crown, LogOut, MessageSquareText, Minus, Pencil, Phone, Plus, Target, UserPlus, UserRound, Users, X } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -24,16 +24,57 @@ import { forgetGateData, useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import { istDateString } from "@/lib/time/ist";
 import { cn } from "@/lib/utils";
-import { VIP_DURATIONS, durationLabel, vipEndsAt, vipRef, vipStatus, type VipGuest, type VipGuestInput } from "@/lib/vip/shared";
+import { VIP_DURATIONS, durationLabel, vipEndsAt, vipRef, vipStatus, type VipGuest, type VipGuestInput, type VipStage } from "@/lib/vip/shared";
 import type { VipAccessPerson } from "@/server/actions/vip";
 import { useMinuteNow, vipTime, vipWhen } from "./time";
 
 type ListResult = { error: string } | { success: true; guests: VipGuest[]; total: number; page: number; pageSize: number };
 type Done = { error: string } | { success: true };
 
-const LABEL = "field-label mb-1.5 block text-sm font-medium text-zinc-300";
+const LABEL = "field-label mb-1.5 flex items-center gap-2 text-[13px] font-semibold text-zinc-300";
+/** Premium field: soft inset well, white with a coral ring when typing (room on the left for its icon) */
 const FIELD =
-  "h-11 w-full rounded-xl border border-zinc-800 bg-white px-3.5 text-[15px] text-zinc-100 outline-none transition-colors focus:border-orange-500/50 focus:ring-4 focus:ring-orange-500/10";
+  "h-12 w-full rounded-xl border border-zinc-800 bg-[#faf8f6] pl-11 pr-3.5 text-[15px] text-zinc-100 shadow-[inset_0_1px_2px_rgba(16,24,40,0.05)] outline-none transition-[background-color,border-color,box-shadow] focus:border-orange-500/50 focus:bg-white focus:ring-4 focus:ring-orange-500/10";
+
+function OptionalTag() {
+  const t = useT();
+  return <span className="rounded-full bg-zinc-950 px-2 py-0.5 text-[11px] font-medium text-zinc-500">{t("optional")}</span>;
+}
+
+/** A labelled field with its icon inside the box (an icon, never hint text) */
+function Field({ id, label, icon, optional, wide, children }: { id: string; label: string; icon: React.ReactNode; optional?: boolean; wide?: boolean; children: React.ReactNode }) {
+  return (
+    <div className={cn(wide && "sm:col-span-2")}>
+      <label htmlFor={id} className={LABEL}>
+        {label}
+        {optional && <OptionalTag />}
+      </label>
+      <div className="group relative">
+        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 transition-colors group-focus-within:text-orange-500">{icon}</span>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** One part of the form: a white card with a small icon heading */
+function FormCard({ icon, title, gold, optional, children }: { icon: React.ReactNode; title: string; gold?: boolean; optional?: boolean; children: React.ReactNode }) {
+  return (
+    <section
+      className={cn(
+        "rounded-2xl p-4 sm:p-5",
+        gold ? "bg-gradient-to-b from-[#fffaf0] to-[#fdf3dc] ring-1 ring-inset ring-[#ecd9a4]" : "border border-zinc-800/70 bg-white shadow-card"
+      )}
+    >
+      <h3 className={cn("mb-4 flex items-center gap-2.5 text-[15px] font-semibold", gold ? "text-[#6b4c00]" : "text-zinc-100")}>
+        <span className={cn("flex h-8 w-8 items-center justify-center rounded-lg", gold ? "bg-[#f6e7bd] text-[#8a6200]" : "bg-orange-500/10 text-orange-500")}>{icon}</span>
+        {title}
+        {optional && <OptionalTag />}
+      </h3>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
+    </section>
+  );
+}
 
 /** The gold crown badge used for VIP on the portal */
 function CrownBadge({ className }: { className?: string }) {
@@ -146,8 +187,17 @@ function nowHm(): string {
   return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
 }
 
+/** Date and time (IST) a while from now, to the 5 minutes: { date, time } */
+function istIn(minutes: number): { date: string; time: string } {
+  const at = new Date(Date.now() + minutes * 60_000);
+  const ist = new Date(at.getTime() + 330 * 60_000);
+  const mins = Math.ceil((ist.getUTCHours() * 60 + ist.getUTCMinutes()) / 5) * 5;
+  if (mins >= 1440) return istIn(minutes + 5);
+  return { date: istDateString(at), time: `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}` };
+}
+
 function blank(): VipGuestInput {
-  return { guestName: "", designation: "", organisation: "", phone: "", people: 1, purpose: "", vehicleNo: "", notes: "", date: istDateString(), time: nowHm(), durationMin: 60 };
+  return { guestName: "", designation: "", organisation: "", phone: "", people: 1, purpose: "", vehicleNo: "", notes: "", date: istDateString(), time: nowHm(), durationMin: 60, stage: "INSIDE" };
 }
 
 function fromGuest(g: VipGuest): VipGuestInput {
@@ -163,6 +213,7 @@ function fromGuest(g: VipGuest): VipGuestInput {
     date: istDateString(new Date(g.visitAt)),
     time: istHm(g.visitAt),
     durationMin: g.durationMin,
+    stage: new Date(g.visitAt).getTime() > Date.now() ? "COMING" : "INSIDE",
   };
 }
 
@@ -184,6 +235,15 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
     }
   }
   const set = <K extends keyof VipGuestInput>(k: K, v: VipGuestInput[K]) => setF((cur) => ({ ...cur, [k]: v }));
+  /** Status chosen: the time follows it (coming = later today, came / met = now) */
+  const pickStage = (stage: VipStage) => {
+    const later = `${f.date} ${f.time}` > `${istDateString()} ${nowHm()}`;
+    setF((cur) => {
+      if (stage === "COMING" && !later) return { ...cur, stage, ...istIn(60) };
+      if (stage !== "COMING" && later) return { ...cur, stage, date: istDateString(), time: nowHm() };
+      return { ...cur, stage };
+    });
+  };
   const hours = Math.floor(f.durationMin / 60);
   const mins = f.durationMin % 60;
 
@@ -205,134 +265,175 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
   const maxDate = istDateString(new Date(Date.now() + 90 * 86_400_000));
 
   return (
-    <Modal open={open} onClose={() => !busy && onClose()} title={editing ? t("Edit VIP guest") : t("Add VIP guest")} className="max-w-2xl" scrollTopKey={error ?? ""}>
+    <Modal open={open} onClose={() => !busy && onClose()} title={editing ? t("Edit VIP guest") : t("Add VIP guest")} className="max-w-2xl" scrollTopKey={error ?? ""} frosted>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void save();
         }}
-        className="space-y-5"
+        className="space-y-4"
       >
+        <div className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#fbf3dc] to-[#fffaf0] px-4 py-3 ring-1 ring-inset ring-[#ecd9a4]">
+          <CrownBadge className="h-10 w-10 rounded-xl" />
+          <p className="text-sm leading-snug text-[#6b4c00]">{t("Every guard sees these details at once, so they know who your guest is.")}</p>
+        </div>
+
         {error && <Banner tone="error" onClose={() => setError(null)}>{error}</Banner>}
 
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label htmlFor="vip-name" className={LABEL}>{t("Guest name")}</label>
+        <FormCard icon={<UserRound className="h-4 w-4" />} title={t("Guest")}>
+          <Field id="vip-name" label={t("Guest name")} icon={<UserRound className="h-[18px] w-[18px]" />} wide>
             <input id="vip-name" required maxLength={80} value={f.guestName} onChange={(e) => set("guestName", e.target.value)} className={FIELD} autoComplete="off" />
-          </div>
-          <div>
-            <label htmlFor="vip-desig" className={LABEL}>{t("Designation")}</label>
+          </Field>
+          <Field id="vip-desig" label={t("Designation")} icon={<BadgeCheck className="h-[18px] w-[18px]" />}>
             <input id="vip-desig" required maxLength={80} value={f.designation} onChange={(e) => set("designation", e.target.value)} className={FIELD} autoComplete="off" />
-          </div>
-          <div>
-            <label htmlFor="vip-org" className={LABEL}>
-              {t("Organisation")} <span className="font-normal text-zinc-500">({t("optional")})</span>
-            </label>
+          </Field>
+          <Field id="vip-org" label={t("Organisation")} optional icon={<Building2 className="h-[18px] w-[18px]" />}>
             <input id="vip-org" maxLength={100} value={f.organisation} onChange={(e) => set("organisation", e.target.value)} className={FIELD} autoComplete="off" />
-          </div>
-          <div>
-            <label htmlFor="vip-phone" className={LABEL}>
-              {t("Mobile")} <span className="font-normal text-zinc-500">({t("optional")})</span>
-            </label>
+          </Field>
+          <Field id="vip-phone" label={t("Mobile")} optional icon={<Phone className="h-[18px] w-[18px]" />} wide>
             <input id="vip-phone" inputMode="tel" maxLength={14} value={f.phone} onChange={(e) => set("phone", e.target.value)} className={FIELD} autoComplete="off" />
-          </div>
+          </Field>
+        </FormCard>
+
+        <FormCard icon={<Target className="h-4 w-4" />} title={t("Visit")}>
+          <Field id="vip-purpose" label={t("Purpose of visit")} icon={<Target className="h-[18px] w-[18px]" />} wide>
+            <input id="vip-purpose" required maxLength={200} value={f.purpose} onChange={(e) => set("purpose", e.target.value)} className={FIELD} autoComplete="off" />
+          </Field>
           <div>
             <span className={LABEL}>{t("Number of people")}</span>
-            <div className="flex h-11 items-center gap-2">
-              <button type="button" aria-label={t("Fewer")} onClick={() => set("people", Math.max(1, f.people - 1))} className="h-11 w-11 rounded-xl border border-zinc-800 bg-white text-lg text-zinc-200 hover:border-orange-500/40">−</button>
-              <span className="w-12 text-center text-lg font-semibold tabular-nums text-zinc-100">{f.people}</span>
-              <button type="button" aria-label={t("More")} onClick={() => set("people", Math.min(50, f.people + 1))} className="h-11 w-11 rounded-xl border border-zinc-800 bg-white text-lg text-zinc-200 hover:border-orange-500/40">+</button>
-            </div>
-          </div>
-          <div className="sm:col-span-2">
-            <label htmlFor="vip-purpose" className={LABEL}>{t("Purpose of visit")}</label>
-            <input id="vip-purpose" required maxLength={200} value={f.purpose} onChange={(e) => set("purpose", e.target.value)} className={FIELD} autoComplete="off" />
-          </div>
-          <div>
-            <label htmlFor="vip-vehicle" className={LABEL}>
-              {t("Vehicle number")} <span className="font-normal text-zinc-500">({t("optional")})</span>
-            </label>
-            <input id="vip-vehicle" maxLength={20} value={f.vehicleNo} onChange={(e) => set("vehicleNo", e.target.value.toUpperCase())} className={cn(FIELD, "uppercase")} autoComplete="off" />
-          </div>
-        </section>
-
-        <section className="space-y-4 rounded-2xl border border-[#e6cf91]/60 bg-[#fdf8ea] p-4">
-          <p className="flex items-center gap-2 text-sm font-semibold text-[#7a5600]">
-            <Clock className="h-4 w-4" />
-            {t("When and how long")}
-          </p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <span className={LABEL}>{t("Date")}</span>
-              <DateField value={f.date} min={minDate} max={maxDate} onChange={(e) => set("date", e.target.value)} aria-label={t("Date")} />
-            </div>
-            <div>
-              <span className={LABEL}>{t("Time")}</span>
-              <Time12Input value={f.time} onChange={(v) => set("time", v)} required />
-            </div>
-          </div>
-          <div>
-            <span className={LABEL}>{t("Duration")}</span>
-            <div className="flex flex-wrap gap-2">
-              {VIP_DURATIONS.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  aria-pressed={!custom && f.durationMin === d}
-                  onClick={() => {
-                    setCustom(false);
-                    set("durationMin", d);
-                  }}
-                  className={cn(
-                    "h-11 rounded-full border px-4 text-sm font-semibold transition-colors",
-                    !custom && f.durationMin === d ? "border-transparent bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white" : "border-zinc-800 bg-white text-zinc-300 hover:border-orange-500/40"
-                  )}
-                >
-                  {t(durationLabel(d))}
-                </button>
-              ))}
+            <div className="flex h-12 items-center justify-between rounded-xl border border-zinc-800 bg-[#faf8f6] p-1 shadow-[inset_0_1px_2px_rgba(16,24,40,0.05)]">
               <button
                 type="button"
-                aria-pressed={custom}
-                onClick={() => setCustom(true)}
-                className={cn(
-                  "h-11 rounded-full border px-4 text-sm font-semibold transition-colors",
-                  custom ? "border-transparent bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white" : "border-zinc-800 bg-white text-zinc-300 hover:border-orange-500/40"
-                )}
+                aria-label={t("Fewer")}
+                disabled={f.people <= 1}
+                onClick={() => set("people", Math.max(1, f.people - 1))}
+                className="flex h-10 w-10 items-center justify-center rounded-lg bg-white text-zinc-200 shadow-card transition-colors hover:text-orange-600 disabled:opacity-40"
               >
-                {t("Custom")}
+                <Minus className="h-4 w-4" />
+              </button>
+              <span className="flex items-center gap-1.5 text-lg font-semibold tabular-nums text-zinc-100">
+                <Users className="h-4 w-4 text-zinc-500" />
+                {f.people}
+              </span>
+              <button
+                type="button"
+                aria-label={t("More")}
+                disabled={f.people >= 50}
+                onClick={() => set("people", Math.min(50, f.people + 1))}
+                className="flex h-10 w-10 items-center justify-center rounded-lg bg-white text-zinc-200 shadow-card transition-colors hover:text-orange-600 disabled:opacity-40"
+              >
+                <Plus className="h-4 w-4" />
               </button>
             </div>
+          </div>
+          <Field id="vip-vehicle" label={t("Vehicle number")} optional icon={<Car className="h-[18px] w-[18px]" />}>
+            <input id="vip-vehicle" maxLength={20} value={f.vehicleNo} onChange={(e) => set("vehicleNo", e.target.value.toUpperCase())} className={cn(FIELD, "uppercase")} autoComplete="off" />
+          </Field>
+        </FormCard>
+
+        <FormCard icon={<Clock className="h-4 w-4" />} title={t("When and how long")} gold>
+          <div className="sm:col-span-2">
+            <span className={LABEL}>{t("Status")}</span>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { id: "COMING", label: t("Coming"), sub: t("Expected later"), icon: <CalendarClock className="h-5 w-5" /> },
+                  { id: "INSIDE", label: t("Came"), sub: t("Here now"), icon: <DoorOpen className="h-5 w-5" /> },
+                  { id: "MET", label: t("Met"), sub: t("Gone out"), icon: <CheckCircle2 className="h-5 w-5" /> },
+                ] as const
+              ).map((o) => {
+                const on = f.stage === o.id;
+                return (
+                  <button
+                    key={o.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => pickStage(o.id)}
+                    className={cn(
+                      "flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-center transition-[background-color,color,box-shadow]",
+                      on
+                        ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_16px_-10px_rgba(210,52,32,0.8)]"
+                        : "bg-white text-zinc-300 ring-1 ring-inset ring-[#ecd9a4] hover:text-orange-600"
+                    )}
+                  >
+                    {o.icon}
+                    <span className="text-sm font-semibold leading-tight">{o.label}</span>
+                    <span className={cn("text-[11px] leading-tight", on ? "text-white/85" : "text-zinc-500")}>{o.sub}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div>
+            <span className={LABEL}>{t("Date")}</span>
+            <DateField value={f.date} min={minDate} max={maxDate} onChange={(e) => set("date", e.target.value)} aria-label={t("Date")} />
+          </div>
+          <div>
+            <span className={LABEL}>{t("Time")}</span>
+            <Time12Input value={f.time} onChange={(v) => set("time", v)} required />
+          </div>
+          <div className="sm:col-span-2">
+            <span className={LABEL}>{t("Duration")}</span>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {[...VIP_DURATIONS.map((d) => ({ id: String(d), label: t(durationLabel(d)), on: !custom && f.durationMin === d, pick: () => { setCustom(false); set("durationMin", d); } })),
+                { id: "custom", label: t("Custom"), on: custom, pick: () => setCustom(true) }].map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  aria-pressed={o.on}
+                  onClick={o.pick}
+                  className={cn(
+                    "h-11 rounded-xl px-2 text-sm font-semibold whitespace-nowrap transition-[background-color,color,box-shadow]",
+                    o.on
+                      ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_16px_-10px_rgba(210,52,32,0.8)]"
+                      : "bg-white text-zinc-300 ring-1 ring-inset ring-[#ecd9a4] hover:text-orange-600"
+                  )}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
             {custom && (
-              <div className="mt-3 flex items-center gap-2">
-                <select aria-label={t("Hours")} value={hours} onChange={(e) => set("durationMin", Math.min(720, Math.max(15, Number(e.target.value) * 60 + mins)))} className={cn(FIELD, "w-28")}>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <select aria-label={t("Hours")} value={hours} onChange={(e) => set("durationMin", Math.min(720, Math.max(15, Number(e.target.value) * 60 + mins)))} className={cn(FIELD, "w-28 pl-3.5")}>
                   {Array.from({ length: 13 }, (_, h) => (
                     <option key={h} value={h}>{h} {t("hr")}</option>
                   ))}
                 </select>
-                <select aria-label={t("Minutes")} value={mins} onChange={(e) => set("durationMin", Math.min(720, Math.max(15, hours * 60 + Number(e.target.value))))} className={cn(FIELD, "w-28")}>
+                <select aria-label={t("Minutes")} value={mins} onChange={(e) => set("durationMin", Math.min(720, Math.max(15, hours * 60 + Number(e.target.value))))} className={cn(FIELD, "w-28 pl-3.5")}>
                   {[0, 15, 30, 45].map((m) => (
                     <option key={m} value={m}>{m} {t("min")}</option>
                   ))}
                 </select>
+                <span className="text-sm text-zinc-400">= {t(durationLabel(f.durationMin))}</span>
               </div>
             )}
           </div>
-        </section>
+        </FormCard>
 
-        <div>
-          <label htmlFor="vip-notes" className={LABEL}>
-            {t("Notes for Security")} <span className="font-normal text-zinc-500">({t("optional")})</span>
-          </label>
-          <textarea id="vip-notes" rows={2} maxLength={300} value={f.notes} onChange={(e) => set("notes", e.target.value)} className={cn(FIELD, "h-auto min-h-[4.5rem] py-2.5")} />
-        </div>
+        <FormCard icon={<MessageSquareText className="h-4 w-4" />} title={t("Notes for Security")} optional>
+          <div className="sm:col-span-2">
+            <textarea
+              id="vip-notes"
+              aria-label={t("Notes for Security")}
+              rows={3}
+              maxLength={300}
+              value={f.notes}
+              onChange={(e) => set("notes", e.target.value)}
+              className={cn(FIELD, "h-auto min-h-[5.5rem] resize-none py-3 pl-3.5 leading-relaxed")}
+            />
+            <p className="mt-1 text-right text-xs tabular-nums text-zinc-500">{(f.notes ?? "").length}/300</p>
+          </div>
+        </FormCard>
 
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={busy} className="h-11">
+        {/* Stays at the bottom of the pop-up while scrolling */}
+        <div className="sticky -bottom-4 -mx-4 -mb-4 flex flex-col-reverse gap-2 border-t border-zinc-800 bg-[#f7f4f1] px-4 py-3 sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:flex-row sm:justify-end sm:px-6">
+          <Button type="button" variant="ghost" onClick={onClose} disabled={busy} className="h-12">
             {t("Close")}
           </Button>
-          <Button type="submit" loading={busy} className="h-11 sm:min-w-44">
-            {editing ? t("Save changes") : t("Add VIP guest")}
+          <Button type="submit" loading={busy} className="h-12 sm:min-w-48">
+            <Crown className="h-4 w-4" />
+            {editing ? t("Save changes") : f.stage === "MET" ? t("Save visit") : t("Add VIP guest")}
           </Button>
         </div>
       </form>
@@ -411,8 +512,23 @@ function AccessCard() {
           </ul>
         )}
       </div>
+      <div className="mt-5 border-t border-zinc-800 pt-4">
+        <p className="text-[13px] font-semibold text-zinc-300">{t("Always allowed")}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {[t("Directors"), t("Deans"), t("Admin")].map((r) => (
+            <span key={r} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-zinc-950 px-3.5 text-sm font-medium text-zinc-300">
+              <Crown className="h-3.5 w-3.5 text-[#b08a2e]" />
+              {r}
+            </span>
+          ))}
+        </div>
+        <p className="mt-4 text-[13px] font-semibold text-zinc-300">
+          {t("Allowed by Admin")} <span className="font-normal text-zinc-500">· {people.length}</span>
+        </p>
+        {people.length === 0 && <p className="mt-2 text-sm text-zinc-500">{list.loading ? t("Loading…") : t("No other staff allowed yet. Search above to allow someone.")}</p>}
+      </div>
       {people.length > 0 && (
-        <ul className="mt-4 flex flex-wrap gap-2">
+        <ul className="mt-2 flex flex-wrap gap-2">
           {people.map((p) => (
             <li key={p.id} className="inline-flex h-10 max-w-full items-center gap-2 rounded-full border border-[#e6cf91] bg-[#fdf8ea] pl-4 pr-1.5 text-sm">
               <span className="min-w-0 truncate font-semibold text-zinc-100">{p.name}</span>
@@ -439,11 +555,11 @@ function AccessCard() {
 export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd?: boolean }) {
   const t = useT();
   const now = useMinuteNow();
-  const [tab, setTab] = useState<"OPEN" | "HISTORY">("OPEN");
+  const [tab, setTab] = useState<"OPEN" | "HISTORY" | "ACCESS">("OPEN");
   const [page, setPage] = useState(1);
   const { data, error, loading, reload } = useGateData<ListResult>(
-    `vip-mine|${tab}|${tab === "HISTORY" ? page : 1}`,
-    () => callGate("getMyVipGuests", [tab, page], 15_000) as Promise<ListResult>,
+    tab === "ACCESS" ? null : `vip-mine|${tab}|${tab === "HISTORY" ? page : 1}`,
+    () => callGate("getMyVipGuests", [tab === "HISTORY" ? "HISTORY" : "OPEN", page], 15_000) as Promise<ListResult>,
     []
   );
   const res = data && "success" in data ? data : null;
@@ -473,14 +589,14 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5 pb-10">
+    <div className="mx-auto max-w-7xl space-y-5 pb-10">
       {/* Phones: title, then a full-width button; tablets and up: the button sits at the right */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-start gap-3 sm:flex-1 sm:items-center">
-          <CrownBadge className="h-11 w-11 sm:h-12 sm:w-12" />
-          <div className="min-w-0">
-            <h1 className="text-2xl font-light tracking-tight text-zinc-100 sm:text-3xl">{t("VIP guests")}</h1>
-            <p className="max-w-xl text-sm leading-snug text-zinc-400">{t("Security lets your guest in at once. Add the details before or after the meeting, and mark them out when they leave.")}</p>
+        <div className="flex min-w-0 items-start gap-4 sm:flex-1 sm:items-center">
+          <CrownBadge className="h-12 w-12 sm:h-14 sm:w-14" />
+          <div className="min-w-0 space-y-1.5">
+            <h1 className="text-2xl font-light leading-tight tracking-tight text-zinc-100 sm:text-3xl">{t("VIP guests")}</h1>
+            <p className="max-w-xl text-sm leading-relaxed text-zinc-400">{t("Security lets your guest in at once. Add their details, and mark them out when they leave.")}</p>
           </div>
         </div>
         {canAdd && (
@@ -503,8 +619,6 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
         </Banner>
       )}
 
-      {manage && <AccessCard />}
-
       <SlideTabs
         label={t("VIP guests")}
         value={tab}
@@ -513,14 +627,18 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
           setPage(1);
         }}
         options={[
-          { id: "OPEN", label: t("Current & upcoming") },
+          { id: "OPEN", label: t("Current") },
           { id: "HISTORY", label: t("History") },
+          // Admin only: who else can add VIP guests
+          ...(manage ? [{ id: "ACCESS" as const, label: t("Access") }] : []),
         ]}
-        className="max-w-md"
+        className="w-full max-w-lg"
       />
 
-      {loading && !res ? (
-        <div className="space-y-3">
+      {tab === "ACCESS" ? (
+        <AccessCard />
+      ) : loading && !res ? (
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
           {[0, 1].map((i) => (
             <div key={i} className="h-40 animate-pulse rounded-3xl bg-zinc-950" />
           ))}
@@ -541,7 +659,7 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
           </p>
         </Card>
       ) : res ? (
-        <div className={cn("space-y-3 transition-opacity", loading && "opacity-60")}>
+        <div className={cn("grid grid-cols-1 items-start gap-3 transition-opacity xl:grid-cols-2", loading && "opacity-60")}>
           {res.guests.map((g) => (
             <GuestCard
               key={g.id}
@@ -556,7 +674,7 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
             />
           ))}
           {tab === "HISTORY" && res.total > res.pageSize && (
-            <PagerBar page={res.page} pageSize={res.pageSize} total={res.total} onPageChange={setPage} itemLabel={t("guests")} />
+            <PagerBar className="xl:col-span-2" page={res.page} pageSize={res.pageSize} total={res.total} onPageChange={setPage} itemLabel={t("guests")} />
           )}
         </div>
       ) : null}
