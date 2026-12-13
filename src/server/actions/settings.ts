@@ -39,8 +39,8 @@ const settingsSchema = z.object({
   currentPassword: z.string().optional().or(z.literal("")),
   password: z.string().optional().or(z.literal("")),
   // Directors, Deans and HODs only
-  email: z.string().trim().email("Enter a valid email").max(200).optional().or(z.literal("")),
-  employeeId: z.string().trim().max(50).optional().or(z.literal("")),
+  email: z.string().trim().toLowerCase().email("Enter a valid email").max(200).optional().or(z.literal("")),
+  employeeId: z.string().trim().toUpperCase().max(50).optional().or(z.literal("")),
   title: z.string().trim().max(100).optional().or(z.literal("")),
   // Admins and faculty-type logins: their own designation / title
   designation: z.string().trim().max(100).optional().or(z.literal("")),

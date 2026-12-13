@@ -5,7 +5,7 @@ import { z } from "zod";
 // ──────────────────────────────────────────────────────────────
 
 export const loginSchema = z.object({
-  email: z.string().max(254).email("Please enter a valid email"),
+  email: z.string().trim().toLowerCase().max(254).email("Please enter a valid email"),
   // Existing accounts may still have 6-character passwords, so sign-in accepts them
   // Too short can never be right: the same answer as a wrong password (no hint about the rules)
   password: z.string().min(6, "Invalid email or password").max(128, "Invalid email or password"),
@@ -140,7 +140,7 @@ const mentorIdsField = z
 
 export const createUserSchema = z.object({
   name: z.string().min(2, "Name is required").max(100),
-  email: z.string().trim().max(254).email("Invalid email"),
+  email: z.string().trim().toLowerCase().max(254).email("Invalid email"),
   // Same rule as Settings and staff password changes
   password: z.string().min(8, "Password must be at least 8 characters").max(72, "Password must be at most 72 characters"),
   role: z.enum(["STUDENT", "FACULTY", "WARDEN", "SECURITY", "HEAD_SECURITY", "SECURITY_SUPERVISOR", "ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR", "RECEPTION", "FACULTY_ADMIN", "DIRECTOR", "DEAN", "ADMIN"]),
@@ -188,7 +188,7 @@ export const staffStudentUpdateSchema = z.object({
 /** Additional fields only an ADMIN may change. */
 export const adminStudentUpdateSchema = staffStudentUpdateSchema.extend({
   course: z.string().trim().toUpperCase().max(20).optional().or(z.literal("")),
-  email: z.string().trim().email("Invalid email").optional(),
+  email: z.string().trim().toLowerCase().email("Invalid email").optional(),
   studentRoll: z.string().trim().toUpperCase().min(1).max(30).optional(),
   department: optionalText(100),
   studentType: z.enum(["DAY_SCHOLAR", "HOSTELLER"]).optional(),
@@ -201,11 +201,11 @@ export const adminStudentUpdateSchema = staffStudentUpdateSchema.extend({
 
 export const adminUserUpdateSchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
-  email: z.string().trim().email("Invalid email").optional(),
+  email: z.string().trim().toLowerCase().email("Invalid email").optional(),
   phone: optionalText(20),
   designation: optionalText(100),
   department: optionalText(100),
-  employeeId: optionalText(50),
+  employeeId: z.string().trim().toUpperCase().max(50).optional().nullable(),
   hostelBlock: optionalText(50),
   gateId: z.string().uuid().optional().nullable().or(z.literal("")),
   /** Security accounts only: Head Security can take staff attendance */

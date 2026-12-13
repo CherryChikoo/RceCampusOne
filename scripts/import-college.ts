@@ -61,6 +61,8 @@ const CONCURRENCY = Number(arg("concurrency") ?? 6);
 if (!DATA) throw new Error("--data=<plan.json> is required");
 
 const plan: Plan = JSON.parse(readFileSync(DATA, "utf8"));
+// Sign-in emails are always stored in small letters (Supabase keeps logins that way too)
+plan.people.forEach((p) => (p.email = String(p.email ?? "").trim().toLowerCase()));
 const prisma = new PrismaClient();
 const FACULTY_ROLES = new Set(["FACULTY", "FACULTY_ADMIN", "DEAN", "DIRECTOR"]);
 const MAX_APPROVALS: Record<string, number> = { FACULTY: 5, FACULTY_ADMIN: 50, DEAN: 999, DIRECTOR: 999 };

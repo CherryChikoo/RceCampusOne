@@ -118,6 +118,9 @@ function getAdminSupabase() {
 /**
  * Admin creates a new user account
  */
+/** Employee ID as typed, trimmed and in capitals (like roll numbers), or "" */
+const empIdOf = (formData: FormData) => String(formData.get("employeeId") ?? "").trim().toUpperCase().slice(0, 50);
+
 export async function createUser(formData: FormData) {
   await requireRole("ADMIN");
 
@@ -267,7 +270,7 @@ export async function createUser(formData: FormData) {
         await prisma.faculty.create({
           data: {
             profileId: profile.id,
-            employeeId: formData.get("employeeId") as string || null,
+            employeeId: empIdOf(formData) || null,
             department: data.department || null,
             designation: data.designation || null,
           },
@@ -277,7 +280,7 @@ export async function createUser(formData: FormData) {
         await prisma.faculty.create({
           data: {
             profileId: profile.id,
-            employeeId: (formData.get("employeeId") as string) || `HOD-${Date.now().toString().slice(-4)}`,
+            employeeId: empIdOf(formData) || `HOD-${Date.now().toString().slice(-4)}`,
             department: data.department || null,
             designation: data.designation || "Head of Department",
             maxApprovals: 50,
@@ -288,7 +291,7 @@ export async function createUser(formData: FormData) {
         await prisma.faculty.create({
           data: {
             profileId: profile.id,
-            employeeId: (formData.get("employeeId") as string) || `DIR-${Date.now().toString().slice(-4)}`,
+            employeeId: empIdOf(formData) || `DIR-${Date.now().toString().slice(-4)}`,
             department: data.department || "All Departments",
             designation: data.designation?.trim() || "Director",
             maxApprovals: 999,
@@ -299,7 +302,7 @@ export async function createUser(formData: FormData) {
         await prisma.faculty.create({
           data: {
             profileId: profile.id,
-            employeeId: (formData.get("employeeId") as string) || `DEAN-${Date.now().toString().slice(-4)}`,
+            employeeId: empIdOf(formData) || `DEAN-${Date.now().toString().slice(-4)}`,
             department: data.department || "All Departments",
             designation: deanOf ? deanTitle(deanOf) : "Dean",
             // Exactly one Dean approves faculty passes (the Admin picks): a new Dean only when nobody does yet
@@ -311,7 +314,7 @@ export async function createUser(formData: FormData) {
         await prisma.warden.create({
           data: {
             profileId: profile.id,
-            employeeId: formData.get("employeeId") as string || null,
+            employeeId: empIdOf(formData) || null,
             hostelBlock: data.wardenHostelBlock || null,
           },
         });
@@ -320,7 +323,7 @@ export async function createUser(formData: FormData) {
         await prisma.securityStaff.create({
           data: {
             profileId: profile.id,
-            employeeId: formData.get("employeeId") as string || null,
+            employeeId: empIdOf(formData) || null,
             gateId: assignedGateId || null,
             isHead: isHeadSecurity,
           },
