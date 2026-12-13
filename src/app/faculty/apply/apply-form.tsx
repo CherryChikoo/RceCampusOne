@@ -183,6 +183,8 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
     setSessionFor(type);
     if (session !== "CUSTOM") setSession(type === "ENTRY" ? "MORNING" : "AFTERNOON");
     if (type === "ENTRY" && customEnd >= collegeClose) setCustomEnd(halfDay.morningEnd);
+    // Back to going out: an end at or before the leave time (left from Coming in late) goes back to the afternoon end
+    if (type === "EXIT" && (!customEnd || customEnd <= customStart)) setCustomEnd(halfDay.afternoonEnd);
   }
   // What happens at the gate for the request as filled in now (the same rule as the server: see facultyNeedsReturn)
   const toMin = (hm: string) => (hm ? Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3)) : NaN);
@@ -267,7 +269,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
         e.preventDefault();
         void handleSubmit(new FormData(e.currentTarget));
       }}
-      className="grid gap-4 sm:gap-5 lg:grid-cols-5"
+      className="grid gap-4 sm:gap-5 lg:grid-cols-5 lg:grid-rows-[auto_1fr]"
     >
       {error && (
         <div className="lg:col-span-5">
@@ -278,7 +280,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
       )}
 
       {/* Who is asking (from the profile) */}
-      <section className="glass-card rounded-3xl p-4 sm:p-6 lg:col-span-2">
+      <section className="glass-card self-start rounded-3xl p-4 sm:p-6 lg:col-span-2">
         <SectionTitle icon={<Briefcase />}>{t("Faculty")}</SectionTitle>
         <div className="mt-4 flex items-center gap-3.5">
           <span className="icon-tile flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-xl font-semibold">{(userName || "F").charAt(0).toUpperCase()}</span>
