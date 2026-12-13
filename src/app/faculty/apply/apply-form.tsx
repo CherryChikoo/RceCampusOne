@@ -428,7 +428,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
           <label htmlFor="requestType" className={LABEL}>
             {t("Request Type")} *
           </label>
-          <ThemedSelect id="requestType" name="requestType" value={requestType} onChange={(e) => setRequestType(e.target.value)} required className="h-12 rounded-2xl! px-4 text-[15px] font-semibold">
+          <ThemedSelect id="requestType" name="requestType" value={requestType} onChange={(e) => setRequestType(e.target.value)} required className="h-12 rounded-2xl! border-[1.5px]! border-[#ff9a88]! bg-[#fff1ed]! px-4 text-[15px] font-semibold text-[#b8321f]! shadow-[0_8px_18px_-14px_rgba(210,52,32,0.55)] hover:border-[#ff634a]!">
             {FACULTY_REQUEST_TYPES.map((o) => (
               <option key={o.value} value={o.value}>
                 {t(o.label)}
@@ -806,8 +806,8 @@ type ScanPlan = {
 function StepBar({ step, onPick, nextReady }: { step: 1 | 2; onPick: (n: 1 | 2) => void; nextReady: boolean }) {
   const t = useT();
   const items = [
-    { n: 1 as const, title: t("Request"), sub: t("Type, date and time") },
-    { n: 2 as const, title: t("Reason & approval"), sub: t("Why, and who approves") },
+    { n: 1 as const, title: t("Request"), short: t("Request"), sub: t("Type, date and time") },
+    { n: 2 as const, title: t("Reason & approval"), short: t("Reason"), sub: t("Why, and who approves") },
   ];
   return (
     <nav aria-label={t("Steps")} className="glass-card rounded-3xl p-1.5 sm:p-2">
@@ -839,7 +839,11 @@ function StepBar({ step, onPick, nextReady }: { step: 1 | 2; onPick: (n: 1 | 2) 
                   {done ? <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /> : it.n}
                 </span>
                 <span className="min-w-0">
-                  <span className={cn("block truncate text-[15px] font-semibold transition-colors duration-300", on ? "text-white" : "text-zinc-100")}>{it.title}</span>
+                  <span className={cn("block truncate text-[15px] font-semibold transition-colors duration-300", on ? "text-white" : "text-zinc-100")}>
+                    {/* Phones: the short name, so it never gets cut */}
+                    <span className="sm:hidden">{it.short}</span>
+                    <span className="hidden sm:inline">{it.title}</span>
+                  </span>
                   <span className={cn("hidden truncate text-xs transition-colors duration-300 sm:block", on ? "text-white/80" : "text-zinc-400")}>{it.sub}</span>
                 </span>
               </button>
