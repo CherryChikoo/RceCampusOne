@@ -60,6 +60,13 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
   if (input.requestType === "MULTI_DAY_CL" && endDateStr === input.startDate) {
     return { error: "A multiple-day CL must end after the start date" };
   }
+  // Full / Multiple-Day CL starting today: in college now (one exit scan expected) or not coming in
+  const isCl = input.requestType === "FULL_DAY_CL" || input.requestType === "MULTI_DAY_CL";
+  const whereNow = String(formData.get("whereNow") || "");
+  if (isCl && input.startDate === istDateString() && whereNow !== "IN_COLLEGE" && whereNow !== "AWAY") {
+    return { error: "Choose where you are now: in college or not in college today." };
+  }
+  const leaveWhere = isCl && input.startDate === istDateString() ? whereNow : null;
   const numberOfDays = facultyRequestDays(input.requestType, input.startDate, endDateStr);
   if (numberOfDays === null) return { error: "Invalid dates" };
   if (numberOfDays > MAX_FACULTY_DAYS) return { error: `A request can cover at most ${MAX_FACULTY_DAYS} days` };
@@ -235,6 +242,7 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
           expectedReturn,
           endDate: istDateToInstant(endDateStr),
           numberOfDays,
+          passKind: leaveWhere,
           status: "PENDING",
         },
         select: { id: true },

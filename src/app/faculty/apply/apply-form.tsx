@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Briefcase, Building2, CalendarDays, CheckCircle2, CalendarRange, ClipboardList, Check, Clock, Moon, ScanLine, SlidersHorizontal, Sun, LogIn, LogOut, Send, UserCheck } from "lucide-react";
+import { Briefcase, Building2, CalendarDays, CheckCircle2, CalendarRange, ClipboardList, Check, Clock, Moon, ScanLine, SlidersHorizontal, Sun, LogIn, LogOut, MapPin, Home, Send, UserCheck } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -128,6 +128,8 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
   const collegeOpen = halfDay.morningStart;
   const collegeClose = halfDay.afternoonEnd;
   const [odSeveral, setOdSeveral] = useState(false);
+  // Full / Multiple-Day CL starting today: in college now (leaving with the pass) or not coming in
+  const [whereNow, setWhereNow] = useState<"" | "IN_COLLEGE" | "AWAY">("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Campus date (IST): the same on server and client
@@ -143,6 +145,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
   // Full-Day / Multiple-Day CL: leave, not a trip (always an Exit pass, no Exit / Entry switch)
   const isLeave = requestType === "FULL_DAY_CL" || requestType === "MULTI_DAY_CL";
   const direction: "EXIT" | "ENTRY" = isLeave ? "EXIT" : type;
+  const askWhere = isLeave && startDate === today;
   // Half-Day CL custom: Entry = arrival time only; Exit = leave time and back time, inside college hours
   const customOutside =
     isHalfDay &&
@@ -207,7 +210,11 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
     steps: [],
   });
   let scanPlan: ScanPlan | null = null;
-  if (isLeave) {
+  if (isLeave && askWhere && whereNow === "IN_COLLEGE") {
+    scanPlan = { kind: "LEAVE", title: t("One exit scan only"), detail: t("Show your QR at the gate as you leave. No return scan."), steps: [] };
+  } else if (isLeave && askWhere && whereNow === "AWAY") {
+    scanPlan = { kind: "LEAVE", title: t("No scan needed"), detail: t("You are not in college today, so there is nothing to scan at the gate."), steps: [] };
+  } else if (isLeave) {
     scanPlan = {
       kind: "LEAVE",
       title: t("No return scan"),
@@ -243,6 +250,10 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
   }, []);
 
   async function handleSubmit(formData: FormData) {
+    if (askWhere && !whereNow) {
+      setError(t("Choose where you are now: in college or not in college today."));
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -310,7 +321,16 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
         </div>
 
         {/* After the type: going out or coming in late (only where both make sense) */}
-        {isLeave ? (
+        {isLeave && askWhere ? (
+          <div role="radiogroup" aria-label={t("Where are you now?")}>
+            <p className={LABEL}>{t("Where are you now?")} *</p>
+            <input type="hidden" name="whereNow" value={whereNow} />
+            <div className="grid grid-cols-2 gap-2 sm:gap-3">
+              <ChoiceCard on={whereNow === "IN_COLLEGE"} onClick={() => setWhereNow("IN_COLLEGE")} icon={<MapPin className="h-5 w-5" />} title={t("In college")} sub={t("Leaving with this pass")} />
+              <ChoiceCard on={whereNow === "AWAY"} onClick={() => setWhereNow("AWAY")} icon={<Home className="h-5 w-5" />} title={t("Not in college")} sub={t("Not coming in today")} />
+            </div>
+          </div>
+        ) : isLeave ? (
           <div className="flex items-start gap-3 rounded-2xl bg-sky-50 p-4 ring-1 ring-inset ring-sky-200">
             <CalendarDays className="mt-0.5 h-5 w-5 shrink-0 text-sky-600" />
             <p className="text-sm leading-relaxed text-sky-800">
@@ -336,40 +356,9 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
                     icon: <LogIn className="h-5 w-5" />,
                   },
                 ] as const
-              ).map((o) => {
-                const on = type === o.key;
-                return (
-                  <button
-                    key={o.key}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => setType(o.key)}
-                    className={cn(
-                      "relative flex min-h-[6rem] flex-col items-start justify-center gap-1.5 rounded-2xl border-[1.5px] p-3.5 pr-10 text-left transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.99] sm:p-4 sm:pr-11",
-                      on
-                        ? "border-[#ff634a] bg-[#fff5f2] text-zinc-100 shadow-[0_0_0_1px_#ff634a,0_10px_22px_-16px_rgba(210,52,32,0.6)]"
-                        : "border-[#ddd5ce] bg-gradient-to-b from-white to-[#fcfaf8] text-zinc-100 shadow-card hover:border-[#ffb4a6]"
-                    )}
-                  >
-                    {/* Round marker: ticked when chosen, an empty circle otherwise */}
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-full transition-colors",
-                        on ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white" : "border-2 border-zinc-700 bg-white"
-                      )}
-                    >
-                      {on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
-                    </span>
-                    <span className="flex items-center gap-2.5 text-[15px] font-semibold">
-                      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors", on ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white" : "bg-zinc-950 text-zinc-400")}>{o.icon}</span>
-                      <span className="text-zinc-100">{o.title}</span>
-                    </span>
-                    <span className="text-[13px] leading-snug text-zinc-400">{o.sub}</span>
-                  </button>
-                );
-              })}
+              ).map((o) => (
+                <ChoiceCard key={o.key} on={type === o.key} onClick={() => setType(o.key)} icon={o.icon} title={o.title} sub={o.sub} />
+              ))}
             </div>
           </div>
         )}
@@ -410,7 +399,9 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
                   type === "EXIT"
                   ? "sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)]"
                   : "sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]"
-                : "sm:grid-cols-3"
+                : isMultiDay
+                  ? "sm:grid-cols-3"
+                  : "sm:grid-cols-2"
           )}
         >
           <div className="min-w-0">
@@ -419,20 +410,19 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
             </label>
             <DateField id="startDate" name="startDate" value={startDate} min={today} onChange={(e) => setStartDate(e.target.value)} required className={INPUT} />
           </div>
-          {!isPermission && !isHalfDay && (
+          {isMultiDay && (
           <div className="min-w-0">
             <label htmlFor="endDate" className={LABEL}>
-              {t("End Date")} {isMultiDay ? "*" : ""}
+              {t("End Date")} *
             </label>
             <DateField
               id="endDate"
               name="endDate"
-              value={isMultiDay ? endDate : startDate}
+              value={endDate}
               min={startDate || today}
               onChange={(e) => setEndDate(e.target.value)}
-              readOnly={!isMultiDay}
-              required={isMultiDay}
-              className={cn(INPUT, !isMultiDay && "text-zinc-500")}
+              required
+              className={INPUT}
             />
           </div>
           )}
@@ -612,6 +602,40 @@ type ScanPlan = {
 };
 
 /** What happens at the gate for this request: one scan or two, in plain words */
+/** A big two-way choice card: coral border, tint and tick when chosen; warm-grey border otherwise */
+function ChoiceCard({ on, onClick, icon, title, sub }: { on: boolean; onClick: () => void; icon: ReactNode; title: string; sub: string }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      onClick={onClick}
+      className={cn(
+        "relative flex min-h-[6rem] flex-col items-start justify-center gap-1.5 rounded-2xl border-[1.5px] p-3.5 pr-10 text-left transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.99] sm:p-4 sm:pr-11",
+        on
+          ? "border-[#ff634a] bg-[#fff5f2] text-zinc-100 shadow-[0_0_0_1px_#ff634a,0_10px_22px_-16px_rgba(210,52,32,0.6)]"
+          : "border-[#cdc2b8] bg-gradient-to-b from-white to-[#fcfaf8] text-zinc-100 shadow-card hover:border-[#ffb4a6]"
+      )}
+    >
+      {/* Round marker: ticked when chosen, an empty circle otherwise */}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-full transition-colors",
+          on ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white" : "border-2 border-[#cdc2b8] bg-white"
+        )}
+      >
+        {on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+      </span>
+      <span className="flex items-center gap-2.5 text-[15px] font-semibold">
+        <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors", on ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white" : "bg-zinc-950 text-zinc-400")}>{icon}</span>
+        <span className="text-zinc-100">{title}</span>
+      </span>
+      <span className="text-[13px] leading-snug text-zinc-400">{sub}</span>
+    </button>
+  );
+}
+
 function ScanPlanCard({ plan }: { plan: ScanPlan | null }) {
   const t = useT();
   if (!plan) return null;

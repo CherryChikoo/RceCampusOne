@@ -50,6 +50,8 @@ export function PassExtraDetails({ pass, className = "" }: { pass: PassLike; cla
         {typeof pass.numberOfDays === "number" && pass.numberOfDays > 0 && (
           <> • {pass.numberOfDays} day{pass.numberOfDays === 1 ? "" : "s"}</>
         )}
+        {pass.passKind === "IN_COLLEGE" && <> • <span className="font-semibold text-emerald-300">In college, leaving with this pass</span></>}
+        {pass.passKind === "AWAY" && <> • <span className="font-semibold text-zinc-200">Not in college today</span></>}
       </p>
     );
   }
