@@ -1,11 +1,12 @@
 "use client";
 
 /** Small shared pieces of the Reception screens: page header, status chip, tappable phone, avatar. */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Loader2, Phone } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 
 /** "3:10 PM" (IST) */
@@ -31,8 +32,10 @@ const TONES = {
   calm: "bg-zinc-800 text-zinc-300",
 } as const;
 
-export function StatusChip({ tone, children }: { tone: keyof typeof TONES; children: ReactNode }) {
-  return <span className={cn("inline-flex min-h-8 max-w-full items-center rounded-full px-3 py-1 text-sm font-bold leading-snug", TONES[tone])}>{children}</span>;
+export function StatusChip({ tone, children, compact }: { tone: keyof typeof TONES; children: ReactNode; compact?: boolean }) {
+  return (
+    <span className={cn("inline-flex max-w-full items-center rounded-full font-bold leading-snug", compact ? "px-2.5 py-0.5 text-xs" : "min-h-8 px-3 py-1 text-sm", TONES[tone])}>{children}</span>
+  );
 }
 
 /** A phone number as a tappable call pill (44px high) */
@@ -101,6 +104,26 @@ export function EmptyLine({ children }: { children: ReactNode }) {
   return (
     <Card>
       <CardContent className="p-5 text-center text-base text-zinc-400">{children}</CardContent>
+    </Card>
+  );
+}
+
+/** The last loaded result: stays on screen while the next page / filter / search loads */
+export function useHeld<T>(value: T | null): T | null {
+  const [held, setHeld] = useState<T | null>(value);
+  if (value && value !== held) setHeld(value);
+  return value ?? held;
+}
+
+/** Table-shaped placeholder for the very first load */
+export function TableSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <Card className="overflow-hidden" aria-busy="true">
+      <div className="space-y-2 p-3">
+        {Array.from({ length: rows }, (_, i) => (
+          <Skeleton key={i} className="h-14 w-full" />
+        ))}
+      </div>
     </Card>
   );
 }

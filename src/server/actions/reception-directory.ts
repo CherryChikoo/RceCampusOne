@@ -45,15 +45,29 @@ export type ReceptionFacultyRow = {
   status: ReceptionFacultyStatus;
 };
 
+const FACULTY_GROUPS = ["ALL", "LEADERSHIP", "HOD", "PROFESSOR", "ASSOCIATE", "ASSISTANT", "OTHER"];
+
 /** Faculty & staff directory, 20 per page, with today's pass status. */
-export async function getReceptionFaculty(query: string, page: number) {
+export async function getReceptionFaculty(query: string, page: number, group?: string) {
   await requireRole("RECEPTION", "ADMIN");
   try {
     const q = textOf(query);
     const pg = pageOf(page);
+    const g = typeof group === "string" && FACULTY_GROUPS.includes(group) ? group : "ALL";
+    const has = (w: string) => ({ faculty: { designation: { contains: w, mode: "insensitive" as const } } });
+    const lacks = (w: string): Prisma.ProfileWhereInput => ({ NOT: has(w) });
+    const groupWhere: Prisma.ProfileWhereInput =
+      g === "LEADERSHIP" ? { role: { in: ["DIRECTOR", "DEAN"] } }
+      : g === "HOD" ? { role: "FACULTY_ADMIN" }
+      : g === "PROFESSOR" ? { role: "FACULTY", AND: [has("professor"), lacks("assistant"), lacks("associate")] }
+      : g === "ASSOCIATE" ? has("associate professor")
+      : g === "ASSISTANT" ? has("assistant professor")
+      : g === "OTHER" ? { role: "FACULTY", AND: [{ OR: [{ faculty: { is: null } }, { faculty: { designation: null } }, lacks("professor")] }] }
+      : {};
     const where: Prisma.ProfileWhereInput = {
       role: { in: ["FACULTY", "FACULTY_ADMIN", "DEAN", "DIRECTOR"] },
       active: true,
+      ...groupWhere,
       ...(q
         ? {
             OR: [

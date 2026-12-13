@@ -1,47 +1,77 @@
 "use client";
 
 /** Reception: faculty & staff directory with today's status (read only). */
-import { useState } from "react";
-import { Mail } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useT } from "@/components/providers/language-provider";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { dt, PersonCell } from "@/components/ui/data-table";
+import { LoadingPill } from "@/components/ui/loading-pill";
 import { PagerBar } from "@/components/ui/pager-bar";
 import { SearchBox } from "@/components/ui/search-box";
 import { useDebounced } from "@/hooks/use-paged-list";
-import { useGateData } from "@/lib/gate-cache";
+import { prefetchGateData, useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import type { ReceptionFacultyRow, ReceptionFacultyStatus } from "@/server/actions/reception-directory";
-import { Avatar, EmptyLine, ErrorCard, Loading, PhonePill, StatusChip, whenOf } from "./parts";
+import { EmptyLine, ErrorCard, StatusChip, TableSkeleton, useHeld, whenOf } from "./parts";
 
 type Result = { error: string } | { success: true; rows: ReceptionFacultyRow[]; total: number; page: number; pageSize: number };
+
+const GROUPS = [
+  { id: "ALL", label: "All" },
+  { id: "LEADERSHIP", label: "Principal & Deans" },
+  { id: "HOD", label: "HODs" },
+  { id: "PROFESSOR", label: "Professors" },
+  { id: "ASSOCIATE", label: "Associate Professors" },
+  { id: "ASSISTANT", label: "Assistant Professors" },
+  { id: "OTHER", label: "Other staff" },
+];
 
 function StatusLine({ s }: { s: ReceptionFacultyStatus }) {
   const t = useT();
   if (s.kind === "OUT") {
     const back = s.backBy ? ` · ${t("back by")} ${whenOf(s.backBy)}` : "";
-    return <StatusChip tone="warn">{`${t("Out on a pass")}${s.label ? ` (${s.label})` : ""}${back}`}</StatusChip>;
+    return <StatusChip compact tone="warn">{`${t("Out on a pass")}${s.label ? ` (${s.label})` : ""}${back}`}</StatusChip>;
   }
   if (s.kind === "LEAVE") {
-    return <StatusChip tone="bad">{s.label === "OD" ? t("On OD today") : t("On leave today")}{s.until && s.label !== "OD" ? ` · ${t("until")} ${new Date(s.until).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}` : ""}</StatusChip>;
+    return <StatusChip compact tone="bad">{s.label === "OD" ? t("On OD today") : t("On leave today")}{s.until && s.label !== "OD" ? ` · ${t("until")} ${new Date(s.until).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}` : ""}</StatusChip>;
   }
   if (s.kind === "HALF_DAY") {
-    return <StatusChip tone="info">{s.session ? `${t("Half-day CL")} (${t(s.session)})` : t("Half-day CL")}</StatusChip>;
+    return <StatusChip compact tone="info">{s.session ? `${t("Half-day CL")} (${t(s.session)})` : t("Half-day CL")}</StatusChip>;
   }
-  return <StatusChip tone="good">{t("No pass today")}</StatusChip>;
+  return <StatusChip compact tone="good">{t("No pass today")}</StatusChip>;
+}
+
+function PhoneLink({ phone }: { phone: string }) {
+  if (!phone) return <span className="text-zinc-500">—</span>;
+  return (
+    <a href={`tel:${phone}`} className="font-medium tabular-nums text-orange-600 hover:underline">
+      {phone}
+    </a>
+  );
 }
 
 export function FacultyDirectory() {
   const t = useT();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  const [group, setGroup] = useState("ALL");
   const needle = useDebounced(q);
   const { data, error, loading, reload } = useGateData<Result>(
-    `reception-faculty|${needle}|${page}`,
-    () => callGate("getReceptionFaculty", [needle, page], 15_000) as Promise<Result>,
+    `reception-faculty|${needle}|${page}|${group}`,
+    () => callGate("getReceptionFaculty", [needle, page, group], 15_000) as Promise<Result>,
     []
   );
   const problem = error ?? (data && "error" in data ? data.error : null);
   const res = data && "success" in data ? data : null;
+  const shown = useHeld(res);
+  const pending = !res && !problem && !!shown;
+
+  // The next page is fetched ahead, so Next opens at once
+  useEffect(() => {
+    if (!res || res.page * res.pageSize >= res.total) return;
+    const next = res.page + 1;
+    prefetchGateData(`reception-faculty|${needle}|${next}|${group}`, () => callGate("getReceptionFaculty", [needle, next, group], 15_000), []);
+  }, [res, needle, group]);
 
   return (
     <div className="space-y-4">
@@ -53,43 +83,90 @@ export function FacultyDirectory() {
         }}
         placeholder={t("Search name, department, phone…")}
       />
-      {loading && !res && !problem ? (
-        <Loading />
+      <div className="flex min-w-0 gap-2 overflow-x-auto pb-1 pt-0.5 scrollbar-none sm:flex-wrap sm:overflow-visible" role="tablist" aria-label={t("Filter by designation")}>
+        {GROUPS.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            role="tab"
+            aria-selected={group === g.id}
+            onClick={() => {
+              setGroup(g.id);
+              setPage(1);
+            }}
+            className={`inline-flex h-11 shrink-0 items-center rounded-full border px-5 text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
+              group === g.id
+                ? "border-transparent bg-gradient-to-b bg-origin-border from-[#ff6a55] to-[#d23420] text-white"
+                : "border-zinc-800 bg-white text-zinc-300 hover:border-orange-500/40 hover:text-orange-600"
+            }`}
+          >
+            {t(g.label)}
+          </button>
+        ))}
+      </div>
+      <LoadingPill active={pending} />
+      {loading && !shown && !problem ? (
+        <TableSkeleton />
       ) : problem && !res ? (
         <ErrorCard message={problem} onRetry={() => void reload()} />
-      ) : res && res.rows.length === 0 ? (
+      ) : shown && shown.rows.length === 0 && !pending ? (
         <EmptyLine>{t("No faculty or staff match your search")}</EmptyLine>
-      ) : res ? (
-        <>
-          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {res.rows.map((f) => (
-              <li key={f.id} className="min-w-0">
-                <Card className="h-full">
-                  <CardContent className="space-y-3 p-4 sm:p-5">
-                    <div className="flex items-start gap-3">
-                      <Avatar name={f.name} src={f.photo} />
-                      <div className="min-w-0 flex-1">
-                        <p className="break-words text-lg font-semibold leading-snug text-zinc-100">{f.name}</p>
-                        <p className="break-words text-base text-zinc-400">{[f.department, f.designation].filter(Boolean).join(" · ") || "—"}</p>
-                      </div>
-                    </div>
+      ) : shown ? (
+        <div className={`space-y-4 transition-opacity ${pending ? "pointer-events-none opacity-60" : ""}`}>
+          <Card className="mt-1 overflow-hidden">
+            <div className={`hidden md:block ${dt.wrap}`}>
+              <table className={`${dt.table} table-fixed`}>
+                <colgroup>
+                  <col className="w-[30%]" />
+                  <col className="w-[15%]" />
+                  <col className="w-[20%]" />
+                  <col className="w-[15%]" />
+                  <col />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th className={dt.th}>{t("Faculty")}</th>
+                    <th className={dt.th}>{t("Department")}</th>
+                    <th className={dt.th}>{t("Today")}</th>
+                    <th className={dt.th}>{t("Phone")}</th>
+                    <th className={dt.th}>{t("Email")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.rows.map((f) => (
+                    <tr key={f.id} className={dt.tr}>
+                      <td className={dt.td}>
+                        <PersonCell name={f.name} sub={f.designation || undefined} />
+                      </td>
+                      <td className={dt.tdMuted}>{f.department || "—"}</td>
+                      <td className={dt.td}>
+                        <StatusLine s={f.status} />
+                      </td>
+                      <td className={`${dt.td} whitespace-nowrap`}>
+                        <PhoneLink phone={f.phone} />
+                      </td>
+                      <td className={`${dt.tdMuted} truncate`} title={f.email}>
+                        {f.email || "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className={`md:hidden ${dt.mobileList}`}>
+              {shown.rows.map((f) => (
+                <li key={f.id} className={`${dt.mobileRow} flex-col`}>
+                  <PersonCell name={f.name} sub={[f.designation, f.department].filter(Boolean).join(" · ") || undefined} className="w-full" />
+                  <div className="flex w-full flex-wrap items-center justify-between gap-2 pl-12">
                     <StatusLine s={f.status} />
-                    <div className="flex flex-wrap items-center gap-2">
-                      <PhonePill phone={f.phone} />
-                    </div>
-                    {f.email && (
-                      <p className="flex min-w-0 items-start gap-2 text-sm text-zinc-300">
-                        <Mail className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
-                        <span className="min-w-0 break-all">{f.email}</span>
-                      </p>
-                    )}
-                  </CardContent>
-                </Card>
-              </li>
-            ))}
-          </ul>
-          <PagerBar page={res.page} pageSize={res.pageSize} total={res.total} onPageChange={setPage} itemLabel="faculty and staff" />
-        </>
+                    <PhoneLink phone={f.phone} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <PagerBar page={shown.page} pageSize={shown.pageSize} total={shown.total} onPageChange={setPage} itemLabel="faculty and staff" />
+        </div>
       ) : null}
     </div>
   );
