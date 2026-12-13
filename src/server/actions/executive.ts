@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db/prisma";
 import { requireRole, type AuthUser } from "@/lib/auth/helpers";
 import { getDepartmentVariants } from "@/lib/constants";
 import { istStartOfDay } from "@/lib/time/ist";
+import { everyWord, phoneWords } from "@/lib/search/words";
 import { SUPERVISOR_REQUEST_SELECT, SUPERVISOR_STATUS_WHERE, supervisorRequestsScope } from "@/lib/passes/supervisor-requests";
 
 const MAX_PAGE_SIZE = 50;
@@ -93,18 +94,14 @@ export async function getExecutiveStudents(params: {
       graduated ? { graduatedAt: { not: null } } : { graduatedAt: null },
       section ? { section: section === "NONE" ? null : section } : {},
       status ? { profile: { active: status === "ACTIVE" } } : {},
-      q
-        ? {
-            OR: [
-              { studentRoll: { contains: q, mode: "insensitive" } },
-              { department: { contains: q, mode: "insensitive" } },
-              { hostelBlock: { contains: q, mode: "insensitive" } },
-              { profile: { name: { contains: q, mode: "insensitive" } } },
-              { profile: { email: { contains: q, mode: "insensitive" } } },
-              { profile: { phone: { contains: q } } },
-            ],
-          }
-        : {},
+      everyWord(q, (w) => [
+        { studentRoll: { contains: w, mode: "insensitive" } },
+        { department: { contains: w, mode: "insensitive" } },
+        { hostelBlock: { contains: w, mode: "insensitive" } },
+        { profile: { name: { contains: w, mode: "insensitive" } } },
+        { profile: { email: { contains: w, mode: "insensitive" } } },
+        ...phoneWords(w).map((v) => ({ profile: { phone: { contains: v } } })),
+      ]),
     ],
   };
 
@@ -169,18 +166,14 @@ export async function getExecutiveFaculty(params: {
       department ? { faculty: { department } } : {},
       params?.role === "HOD" ? { role: "FACULTY_ADMIN" } : params?.role === "FACULTY" ? { role: "FACULTY" } : {},
       params?.status === "ACTIVE" ? { active: true } : params?.status === "DISABLED" ? { active: false } : {},
-      q
-        ? {
-            OR: [
-              { name: { contains: q, mode: "insensitive" } },
-              { email: { contains: q, mode: "insensitive" } },
-              { phone: { contains: q } },
-              { faculty: { department: { contains: q, mode: "insensitive" } } },
-              { faculty: { designation: { contains: q, mode: "insensitive" } } },
-              { faculty: { employeeId: { contains: q, mode: "insensitive" } } },
-            ],
-          }
-        : {},
+      everyWord(q, (w) => [
+        { name: { contains: w, mode: "insensitive" } },
+        { email: { contains: w, mode: "insensitive" } },
+        ...phoneWords(w).map((v) => ({ phone: { contains: v } })),
+        { faculty: { department: { contains: w, mode: "insensitive" } } },
+        { faculty: { designation: { contains: w, mode: "insensitive" } } },
+        { faculty: { employeeId: { contains: w, mode: "insensitive" } } },
+      ]),
     ],
   };
 
@@ -245,25 +238,23 @@ export async function getSupervisorRequests(params: {
       params?.who === "FACULTY" ? { facultyId: { not: null } } : params?.who === "STUDENTS" ? { studentId: { not: null } } : {},
     ],
   };
-  const contains = { contains: q, mode: "insensitive" as const };
   const where: Prisma.PermissionWhereInput = {
     AND: [
       base,
       status ? SUPERVISOR_STATUS_WHERE[status] : {},
-      q
-        ? {
-            OR: [
-              { purpose: contains },
-              { destination: contains },
-              { student: { studentRoll: contains } },
-              { student: { department: contains } },
-              { student: { profile: { name: contains } } },
-              { faculty: { employeeId: contains } },
-              { faculty: { department: contains } },
-              { faculty: { profile: { name: contains } } },
-            ],
-          }
-        : {},
+      everyWord(q, (w) => {
+        const contains = { contains: w, mode: "insensitive" as const };
+        return [
+          { purpose: contains },
+          { destination: contains },
+          { student: { studentRoll: contains } },
+          { student: { department: contains } },
+          { student: { profile: { name: contains } } },
+          { faculty: { employeeId: contains } },
+          { faculty: { department: contains } },
+          { faculty: { profile: { name: contains } } },
+        ];
+      }),
     ],
   };
 

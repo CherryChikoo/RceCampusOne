@@ -41,6 +41,7 @@ import { notifyApprovers } from "@/lib/realtime/notify";
 import { DEAN_APPROVES_WHERE, PRINCIPAL_APPROVES, PRINCIPAL_APPROVES_WHERE, deanCanApprove, principalCanApprove } from "@/server/approvable-scope";
 import { studyProblem } from "@/server/actions/promotion";
 import { fillMovementPeople } from "@/lib/people";
+import { everyWord, phoneWords } from "@/lib/search/words";
 import { PARENT_FIELDS, PARENT_SELECT, cleanParentDetails, parentDetailsProblem } from "@/lib/students/parents";
 import { notifyStudentEditedByHod, notifyStudentPasswordChanged, notifyRoleChanged, notifyDepartmentHods, notifyAccountStatusChanged } from "@/lib/notifications/account-events";
 
@@ -1619,7 +1620,6 @@ export async function getActivityData(
   const pageSize = activityPageSizeOf(params?.pageSize);
   const q = activityTextOf(params?.q);
   const category = activityTextOf(params?.category).toUpperCase();
-  const has = containsText(q);
   const day = { gte: today, lt: endOfDay };
 
   // The day's counts (cards and tab chips)
@@ -1646,9 +1646,10 @@ export async function getActivityData(
       AND: [
         { entryTime: day },
         category && category !== "ALL" ? { category } : {},
-        q
-          ? { OR: [{ name: has }, { visitingStudent: has }, { purpose: has }, { phone: has }] }
-          : {},
+        everyWord(q, (w) => {
+          const has = containsText(w);
+          return [{ name: has }, { visitingStudent: has }, { purpose: has }, ...phoneWords(w).map((v) => ({ phone: { contains: v } }))];
+        }),
       ],
     };
     const total = q || (category && category !== "ALL") ? await prisma.outsider.count({ where }) : outsidersTotal;
@@ -1705,27 +1706,24 @@ export async function getActivityData(
   } as const;
 
   const type = tab === "exits" ? ("EXIT" as const) : ("ENTRY" as const);
-  const personSearch = q
-    ? [
-        { student: { profile: { name: has } } },
-        { student: { studentRoll: has } },
-        { faculty: { profile: { name: has } } },
-        { faculty: { employeeId: has } },
-      ]
-    : [];
+  const personFields = (has: ReturnType<typeof containsText>) => [
+    { student: { profile: { name: has } } },
+    { student: { studentRoll: has } },
+    { faculty: { profile: { name: has } } },
+    { faculty: { employeeId: has } },
+  ];
   const movementWhere: Prisma.MovementWhereInput = {
     type,
     createdAt: day,
-    ...(q
-      ? {
-          OR: [
-            ...personSearch,
-            { gate: { name: has } },
-            { permission: { purpose: has } },
-            ...(type === "EXIT" ? [{ permission: { destination: has } }] : []),
-          ],
-        }
-      : {}),
+    ...everyWord(q, (w) => {
+      const has = containsText(w);
+      return [
+        ...personFields(has),
+        { gate: { name: has } },
+        { permission: { purpose: has } },
+        ...(type === "EXIT" ? [{ permission: { destination: has } }] : []),
+      ];
+    }),
   };
   // Approved passes not scanned yet are listed after the gate scans, flagged (never counted as movements)
   const requestWhere: Prisma.PermissionWhereInput = {
@@ -1733,7 +1731,10 @@ export async function getActivityData(
     createdAt: day,
     status: "APPROVED",
     movements: { none: { type } },
-    ...(q ? { OR: [...personSearch, { purpose: has }, ...(type === "EXIT" ? [{ destination: has }] : [])] } : {}),
+    ...everyWord(q, (w) => {
+      const has = containsText(w);
+      return [...personFields(has), { purpose: has }, ...(type === "EXIT" ? [{ destination: has }] : [])];
+    }),
   };
   const [movementTotal, requestTotal] = q
     ? await Promise.all([prisma.movement.count({ where: movementWhere }), prisma.permission.count({ where: requestWhere })])
@@ -2120,20 +2121,19 @@ function usersWhere(roleFilter: string | undefined, filters: UserListFilters | u
   const and: Prisma.ProfileWhereInput[] = [];
   if (roleFilter) and.push({ role: roleFilter as Role });
   const q = str(f.q, 80);
-  if (q) {
-    const ci = { contains: q, mode: "insensitive" as const };
-    and.push({
-      OR: [
-        { name: ci },
-        { email: ci },
-        { phone: { contains: q } },
-        { student: { studentRoll: ci } },
-        { faculty: { employeeId: ci } },
-        { warden: { employeeId: ci } },
-        { securityStaff: { employeeId: ci } },
-      ],
-    });
-  }
+  const byWords = everyWord(q, (w) => {
+    const ci = { contains: w, mode: "insensitive" as const };
+    return [
+      { name: ci },
+      { email: ci },
+      ...phoneWords(w).map((v) => ({ phone: { contains: v } })),
+      { student: { studentRoll: ci } },
+      { faculty: { employeeId: ci } },
+      { warden: { employeeId: ci } },
+      { securityStaff: { employeeId: ci } },
+    ];
+  });
+  if (q) and.push(byWords);
   const dept = str(f.department);
   if (dept) {
     const v = getDepartmentVariants(dept);

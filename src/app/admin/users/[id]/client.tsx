@@ -70,6 +70,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { studyLabel } from "@/lib/students/study";
+import { matchesEveryWord } from "@/lib/search/words";
 
 interface Props {
   currentUser: { name: string; email: string; role: string };
@@ -252,12 +253,7 @@ export function UserDetailClient({
           ? ["APPROVED", "EXITED", "COMPLETED"].includes(p.status)
           : p.status === permissionFilter;
 
-    const q = permSearch.toLowerCase();
-    const matchesSearch =
-      !q ||
-      p.purpose?.toLowerCase().includes(q) ||
-      p.destination?.toLowerCase().includes(q) ||
-      p.status?.toLowerCase().includes(q);
+    const matchesSearch = matchesEveryWord(permSearch, p.purpose, p.destination, p.status);
 
     return matchesFilter && matchesSearch;
   });
@@ -272,12 +268,7 @@ export function UserDetailClient({
     if (!isWithinDate(m.createdAt)) return false;
     const matchesFilter =
       movementFilter === "ALL" ? true : m.type === movementFilter;
-    const q = movSearch.toLowerCase();
-    const matchesSearch =
-      !q ||
-      m.gate?.name?.toLowerCase().includes(q) ||
-      m.securityUser?.profile?.name?.toLowerCase().includes(q) ||
-      m.permission?.purpose?.toLowerCase().includes(q);
+    const matchesSearch = matchesEveryWord(movSearch, m.gate?.name, m.securityUser?.profile?.name, m.permission?.purpose);
 
     return matchesFilter && matchesSearch;
   });

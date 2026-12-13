@@ -78,6 +78,7 @@ import { coolieKey } from "@/lib/registers/inside-key";
 import { getEntryRegister } from "@/lib/registers/catalog";
 import { checkRateLimit } from "@/lib/auth/rate-limiter";
 import { notifyLive, notifyPassHolder, notifyVisitorForHost } from "@/lib/realtime/notify";
+import { everyWord, matchesEveryWord, phoneWords } from "@/lib/search/words";
 import { MAX_CODE_TRIES, PASS_EXIT_SELECT, canOverrideVisitExit, checkVisitExit, closeVisitPass, newVisitCode, notifyHost, resolveHost } from "@/lib/visits/passes";
 import {
   REGISTER_PAGE_SIZE,
@@ -243,7 +244,7 @@ export async function searchKeyStudents(query: string): Promise<KeyStudent[]> {
   const rows = await prisma.student.findMany({
     where: byRoll
       ? { studentRoll: { startsWith: q.replace(/\s+/g, "").toUpperCase() }, profile: { active: true } }
-      : { profile: { active: true, name: { contains: q, mode: "insensitive" } } },
+      : { profile: { active: true, ...everyWord(q, (w) => [{ name: { contains: w, mode: "insensitive" as const } }]) } },
     select: { studentRoll: true, department: true, year: true, section: true, profile: { select: { name: true } } },
     orderBy: { studentRoll: "asc" },
     take: 8,
@@ -558,13 +559,11 @@ export async function getFacultyBook(params: { date?: string; q?: string; page?:
       ...(range ? [passOnDay(range)] : []),
       ...(q
         ? [{
-            faculty: {
-              OR: [
-                { profile: { name: { contains: q, mode: "insensitive" as const } } },
-                { department: { contains: q, mode: "insensitive" as const } },
-                { employeeId: { contains: q, mode: "insensitive" as const } },
-              ],
-            },
+            faculty: everyWord(q, (w) => [
+              { profile: { name: { contains: w, mode: "insensitive" as const } } },
+              { department: { contains: w, mode: "insensitive" as const } },
+              { employeeId: { contains: w, mode: "insensitive" as const } },
+            ]),
           }]
         : []),
     ],
@@ -645,13 +644,11 @@ export async function getStudentBook(params: { date?: string; q?: string; page?:
       ...(range ? [passOnDay(range)] : []),
       ...(q
         ? [{
-            student: {
-              OR: [
-                { studentRoll: { contains: q, mode: "insensitive" as const } },
-                { department: { contains: q, mode: "insensitive" as const } },
-                { profile: { name: { contains: q, mode: "insensitive" as const } } },
-              ],
-            },
+            student: everyWord(q, (w) => [
+              { studentRoll: { contains: w, mode: "insensitive" as const } },
+              { department: { contains: w, mode: "insensitive" as const } },
+              { profile: { name: { contains: w, mode: "insensitive" as const } } },
+            ]),
           }]
         : []),
     ],
@@ -780,16 +777,12 @@ export async function getVisitorsBook(params: { date?: string; q?: string; page?
 
   const where: Prisma.OutsiderWhereInput = {
     ...(range ? { entryTime: { gte: range.start, lt: range.end } } : {}),
-    ...(q
-      ? {
-          OR: [
-            { name: { contains: q, mode: "insensitive" } },
-            { phone: { contains: q } },
-            { visitingStudent: { contains: q, mode: "insensitive" } },
-            { purpose: { contains: q, mode: "insensitive" } },
-          ],
-        }
-      : {}),
+    ...everyWord(q, (w) => [
+      { name: { contains: w, mode: "insensitive" } },
+      ...phoneWords(w).map((v) => ({ phone: { contains: v } })),
+      { visitingStudent: { contains: w, mode: "insensitive" } },
+      { purpose: { contains: w, mode: "insensitive" } },
+    ]),
   };
 
   const [rows, total] = await Promise.all([
@@ -869,13 +862,11 @@ export async function getHostelOutingBook(params: { hostel: "BOYS" | "LADIES"; d
       ...(range ? [passOnDay(range)] : []),
       ...(q
         ? [{
-            student: {
-              OR: [
-                { studentRoll: { contains: q, mode: "insensitive" as const } },
-                { roomNumber: { contains: q, mode: "insensitive" as const } },
-                { profile: { name: { contains: q, mode: "insensitive" as const } } },
-              ],
-            },
+            student: everyWord(q, (w) => [
+              { studentRoll: { contains: w, mode: "insensitive" as const } },
+              { roomNumber: { contains: w, mode: "insensitive" as const } },
+              { profile: { name: { contains: w, mode: "insensitive" as const } } },
+            ]),
           }]
         : []),
     ],
@@ -1985,7 +1976,7 @@ export async function getVehicleBoard(pageParam?: number, q?: string, dateParam?
     if (!state) continue;
     const photo = Array.isArray(current.vehiclePhoto) ? str(current.vehiclePhoto[0]) : str(current.vehiclePhoto);
     const row: VehicleRow = { id: r.id, number: str(current.vehicleNumber), details: str(current.vehicleDetails), workArea: str(current.workArea), photo, src, events };
-    const hit = !needle || [row.number, row.details, row.workArea].some((v) => v && v.toLowerCase().includes(needle));
+    const hit = matchesEveryWord(needle, row.number, row.details, row.workArea);
     if (state.endAt === null) {
       if (hit) working.push(row);
       counts.working++;
@@ -2064,7 +2055,8 @@ export async function listEstateBills(state: string, pageParam?: number, q?: str
     // Searching: the counts show the matches too (the cards add up to what is found)
     if (needle) {
       const book = REGISTER_BY_KEY[r.register as RegisterKey]?.title ?? "";
-      if (![cur.itemName, cur.supplierName, cur.billNumber, book].some((v) => typeof v === "string" && v.toLowerCase().includes(needle))) continue;
+      const txt = (v: unknown) => (typeof v === "string" ? v : "");
+      if (!matchesEveryWord(needle, txt(cur.itemName), txt(cur.supplierName), txt(cur.billNumber), book)) continue;
     }
     counts[s]++;
     if (s !== want) continue;

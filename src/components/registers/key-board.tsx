@@ -21,6 +21,7 @@ import { cn, formatTime } from "@/lib/utils";
 import type { KeyOnBoard } from "@/server/actions/registers";
 import { newClientToken } from "./format";
 import { KeyHolderInput, inputCls } from "./register-form";
+import { matchesEveryWord } from "@/lib/search/words";
 
 /** Search box shows from this many keys */
 const SEARCH_FROM = 8;
@@ -56,7 +57,7 @@ export function KeyBoard({ canAct }: { canAct: boolean }) {
     return m && m.state !== k.state ? { ...k, state: m.state, since: m.since, holder: m.holder, holderDetails: "", openId: null } : k;
   });
   const q = query.trim().toLowerCase();
-  const shown = q ? keys.filter((k) => `${k.name} ${k.place}`.toLowerCase().includes(q)) : keys;
+  const shown = q ? keys.filter((k) => matchesEveryWord(q, k.name, k.place)) : keys;
   const outCount = keys.filter((k) => k.state === "out").length;
 
   const fail = (k: KeyOnBoard, message: string) => {

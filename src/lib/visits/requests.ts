@@ -42,6 +42,7 @@ import {
   missingComingForDetail,
   missingVisitorDetail,
 } from "@/lib/visits/visitor-categories";
+import { everyWord } from "@/lib/search/words";
 
 export type { CheckInRegister } from "@/lib/qr/token";
 
@@ -290,7 +291,7 @@ export async function lookupVisitStudent(token: unknown, query: unknown): Promis
   } else {
     if (q.replace(/[^\p{L}\p{M}]/gu, "").length < NAME_MIN) return { ok: false, error: SHORT_NAME };
     find = prisma.student.findMany({
-      where: { profile: { active: true, name: { contains: q, mode: "insensitive" } } },
+      where: { profile: { active: true, ...everyWord(q, (w) => [{ name: { contains: w, mode: "insensitive" as const } }]) } },
       select: STUDENT_FOR_VISIT_SELECT,
       orderBy: { studentRoll: "asc" },
       take: NAME_MAX_ROWS,

@@ -17,6 +17,7 @@ import { hasInsideChoice } from "./inside-choice";
 import { MERGED_VIEWS, WORK_FOR_MAX, bookKeysOf, isMergedKey, pendingActions, type EntryRegister, type MergedKey } from "./definitions";
 import { effectiveData, type RegisterData } from "./validate";
 import { istDateString, istDayRangeFromParam, parseDateParam, parsePageParam } from "@/lib/time/ist";
+import { everyWord } from "@/lib/search/words";
 
 export const REGISTER_PAGE_SIZE = 10;
 const PAGE_SIZE = REGISTER_PAGE_SIZE;
@@ -148,13 +149,11 @@ export async function queryRegisterEntries(user: AuthUser, params: RegisterListP
 
   const dateWhere: Prisma.RegisterEntryWhereInput | null = range ? { entryDate: { gte: range.start, lt: range.end } } : null;
   const qWhere: Prisma.RegisterEntryWhereInput | null = q
-    ? {
-        OR: [
-          { searchText: { contains: q } },
-          { recordedByName: { contains: q, mode: "insensitive" } },
-          { supplements: { some: { kind: "CORRECTION", searchText: { contains: q } } } },
-        ],
-      }
+    ? everyWord(q, (w) => [
+        { searchText: { contains: w } },
+        { recordedByName: { contains: w, mode: "insensitive" as const } },
+        { supplements: { some: { kind: "CORRECTION" as const, searchText: { contains: w } } } },
+      ])
     : null;
   // One record by its id (opened from the Bills / Coolie payments lists): no day / search filters
   const oneId = typeof params.id === "string" && /^[0-9a-f-]{36}$/i.test(params.id) ? params.id : null;

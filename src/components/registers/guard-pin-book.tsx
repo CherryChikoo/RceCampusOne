@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { formatInstant } from "./format";
 import { FactList } from "./record-layout";
 import { GateTabletPanel, SetPinButton } from "./gate-tablet-panel";
+import { matchesEveryWord } from "@/lib/search/words";
 
 const LIVE = ["reg:GUARD_PINS"];
 type Book =
@@ -55,10 +56,10 @@ export function GuardPinBook() {
   // Search: name, phone, employee ID or email (PIN changes: guard, who changed it, remark)
   const [q, setQ] = useState("");
   const needle = q.trim().toLowerCase();
-  const matches = (g: Guard) => !needle || [g.name, g.phone, g.employeeId, g.email].some((v) => (v ?? "").toLowerCase().includes(needle));
+  const matches = (g: Guard) => !needle || matchesEveryWord(needle, g.name, g.phone, g.employeeId, g.email);
 
   const hasOff = !!book?.guards.some((g) => !g.active);
-  const pinRows = (book?.history ?? []).filter((h) => !needle || [h.guard, h.by, h.remark].some((v) => v.toLowerCase().includes(needle)));
+  const pinRows = (book?.history ?? []).filter((h) => matchesEveryWord(needle, h.guard, h.by, h.remark));
   const noActiveMatch = !!book && needle !== "" && !book.guards.some((g) => g.active && matches(g));
   // The Disabled list emptied (a guard enabled again): back to Active
   const tab = view === "off" && !hasOff ? "active" : view;

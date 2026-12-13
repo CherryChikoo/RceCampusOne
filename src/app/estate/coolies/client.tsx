@@ -22,6 +22,7 @@ import { useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import { useLiveTopics } from "@/lib/realtime/live";
 import { cn } from "@/lib/utils";
+import { matchesEveryWord } from "@/lib/search/words";
 
 // A save in either coolie book (Security's entry or Out, or a payment) refreshes the day
 const LIVE = COOLIE_BOOKS.map((k) => `reg:${k}`);
@@ -116,7 +117,7 @@ export function CooliePaymentsView({ canPay, role, startUnverified }: { canPay: 
   };
 
   const found = ok && q
-    ? ok.rows.filter((r) => [r.no, r.name, r.contractor, REGISTER_BY_KEY[r.book as RegisterKey]?.title].some((v) => v && v.toLowerCase().includes(q)))
+    ? ok.rows.filter((r) => matchesEveryWord(q, r.no, r.name, r.contractor, REGISTER_BY_KEY[r.book as RegisterKey]?.title))
     : ok?.rows ?? [];
   const inBook = found.filter((r) => (book === "ALL" || r.book === book) && (!unverifiedOnly || (!r.verified && act(r))));
   const paidCount = inBook.filter((r) => r.paid).length;

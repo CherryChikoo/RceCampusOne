@@ -13,6 +13,7 @@ import { istDayRangeFromParam } from "@/lib/time/ist";
 import { RECEPTION_OUTCOMES, notifyHost, type ReceptionOutcome } from "@/lib/visits/passes";
 import { saveNotifications } from "@/lib/notifications/send";
 import { notifyLive, pingUsersNow } from "@/lib/realtime/notify";
+import { everyWord, phoneWords } from "@/lib/search/words";
 
 const FAIL = { error: "Could not load. Please try again." };
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
@@ -111,16 +112,12 @@ export async function getReceptionInside(query?: string) {
         status: { not: "EXITED" },
         // Older than 3 days: forgotten records, not people waiting at Reception
         createdAt: { gte: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) },
-        ...(q
-          ? {
-              OR: [
-                { visitorName: { contains: q, mode: "insensitive" as const } },
-                { visitorPhone: { contains: q } },
-                { hostName: { contains: q, mode: "insensitive" as const } },
-                { purpose: { contains: q, mode: "insensitive" as const } },
-              ],
-            }
-          : {}),
+        ...everyWord(q, (w) => [
+          { visitorName: { contains: w, mode: "insensitive" as const } },
+          ...phoneWords(w).map((v) => ({ visitorPhone: { contains: v } })),
+          { hostName: { contains: w, mode: "insensitive" as const } },
+          { purpose: { contains: w, mode: "insensitive" as const } },
+        ]),
       },
       orderBy: { createdAt: "desc" },
       take: 200,

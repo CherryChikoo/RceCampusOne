@@ -13,6 +13,7 @@ import { parsePageParam } from "@/lib/time/ist";
 import { MAX_CODE_TRIES, PASS_EXIT_SELECT, canOverrideVisitExit, checkVisitExit, closeVisitPass, newVisitCode, notifyHost, resolveHost } from "@/lib/visits/passes";
 import { isVisitorCategory, missingVisitorDetail } from "@/lib/visits/visitor-categories";
 import { notifyVisitorForHost } from "@/lib/realtime/notify";
+import { everyWord, phoneWords } from "@/lib/search/words";
 
 /** What Security sees about a visitor's meeting */
 const MEETING_SELECT = {
@@ -227,16 +228,12 @@ export async function getOutsiders(params?: { q?: string; page?: number }) {
   try {
     const where: Prisma.OutsiderWhereInput = {
       status: "INSIDE",
-      ...(q
-        ? {
-            OR: [
-              { name: { contains: q, mode: "insensitive" } },
-              { phone: { contains: q } },
-              { vehicleNumber: { contains: q, mode: "insensitive" } },
-              { purpose: { contains: q, mode: "insensitive" } },
-            ],
-          }
-        : {}),
+      ...everyWord(q, (w) => [
+        { name: { contains: w, mode: "insensitive" } },
+        ...phoneWords(w).map((v) => ({ phone: { contains: v } })),
+        { vehicleNumber: { contains: w, mode: "insensitive" } },
+        { purpose: { contains: w, mode: "insensitive" } },
+      ]),
     };
     const findPage = (page: number) =>
       prisma.outsider.findMany({ where, orderBy: { entryTime: "desc" }, skip: (page - 1) * INSIDE_PAGE_SIZE, take: INSIDE_PAGE_SIZE, select: INSIDE_SELECT });

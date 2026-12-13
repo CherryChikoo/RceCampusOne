@@ -32,6 +32,7 @@ import {
   Ban,
   CircleCheck,
 } from "lucide-react";
+import { matchesEveryWord } from "@/lib/search/words";
 
 interface Props {
   faculty: {
@@ -142,11 +143,7 @@ export function FacultyPassHistoryClient({ faculty, permissions: firstPage, stat
 
     // Filter by search query
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      const matchPurpose = p.purpose?.toLowerCase().includes(q);
-      const matchDest = p.destination?.toLowerCase().includes(q);
-      const matchType = p.type?.toLowerCase().includes(q);
-      return matchPurpose || matchDest || matchType;
+      return matchesEveryWord(searchQuery, p.purpose, p.destination, p.type);
     }
 
     return true;

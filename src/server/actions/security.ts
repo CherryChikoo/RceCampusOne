@@ -13,6 +13,7 @@ import { canScanReturn, delayMinutes, formatDelay, returnDueAt } from "@/lib/pas
 import { closeSupersededTrips } from "@/lib/passes/close-trips";
 import { PERMISSION_MINUTES, addMinutes, collegeHoursOf, earliestScanAt, facultyNeedsReturn, plannedScanAt, scanDelayMinutes } from "@/lib/passes/faculty-window";
 import { getHalfDayTimings } from "@/lib/passes/half-day-config";
+import { everyWord, phoneWords } from "@/lib/search/words";
 
 const istClock = (d: Date) => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
 
@@ -808,24 +809,29 @@ export async function getSecurityLogData(dateStr?: string, opts?: { tab?: string
   const page = tab ? Math.max(1, Math.floor(Number(opts?.page) || 1)) : 1;
   const skip = (page - 1) * LOG_PAGE_SIZE;
 
-  const contains = { contains: q, mode: "insensitive" as const };
   const movementWhere = (type: "ENTRY" | "EXIT", search: boolean): Prisma.MovementWhereInput => ({
     type,
     createdAt: { gte: targetDate, lt: endOfDay },
-    ...(search && q
-      ? {
-          OR: [
+    ...(search
+      ? everyWord(q, (w) => {
+          const contains = { contains: w, mode: "insensitive" as const };
+          return [
             { student: { profile: { name: contains } } },
             { student: { studentRoll: contains } },
             { faculty: { profile: { name: contains } } },
             { faculty: { employeeId: contains } },
-          ],
-        }
+          ];
+        })
       : {}),
   });
   const outsiderWhere = (search: boolean): Prisma.OutsiderWhereInput => ({
     entryTime: { gte: targetDate, lt: endOfDay },
-    ...(search && q ? { OR: [{ name: contains }, { phone: { contains: q } }, { vehicleNumber: contains }] } : {}),
+    ...(search
+      ? everyWord(q, (w) => {
+          const contains = { contains: w, mode: "insensitive" as const };
+          return [{ name: contains }, ...phoneWords(w).map((v) => ({ phone: { contains: v } })), { vehicleNumber: contains }];
+        })
+      : {}),
   });
   const movementSelect = {
     id: true, type: true, createdAt: true, notes: true,

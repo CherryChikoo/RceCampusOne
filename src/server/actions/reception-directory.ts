@@ -12,6 +12,7 @@ import { istDateString, istDateTime, istDayRange } from "@/lib/time/ist";
 import { OPEN_TRIP_WHERE, returnDueAt } from "@/lib/passes/return-scan";
 import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
 import { studyLabel } from "@/lib/students/study";
+import { everyWord, matchesEveryWord, phoneWords } from "@/lib/search/words";
 
 const PAGE_SIZE = 20;
 const FAIL = { error: "Could not load. Please try again." };
@@ -70,19 +71,18 @@ export async function getReceptionFaculty(query: string, page: number, group?: s
     const where: Prisma.ProfileWhereInput = {
       role: { in: ["FACULTY", "FACULTY_ADMIN", "DEAN", "DIRECTOR"] },
       active: true,
-      ...groupWhere,
-      ...(q
-        ? {
-            OR: [
-              { name: { contains: q, mode: "insensitive" } },
-              { phone: { contains: q } },
-              { email: { contains: q, mode: "insensitive" } },
-              { faculty: { department: { contains: q, mode: "insensitive" } } },
-              { faculty: { designation: { contains: q, mode: "insensitive" } } },
-              { faculty: { employeeId: { contains: q, mode: "insensitive" } } },
-            ],
-          }
-        : {}),
+      // groupWhere has its own AND, so both go in one list (a spread would overwrite it)
+      AND: [
+        groupWhere,
+        everyWord(q, (w) => [
+          { name: { contains: w, mode: "insensitive" } },
+          ...phoneWords(w).map((v) => ({ phone: { contains: v } })),
+          { email: { contains: w, mode: "insensitive" } },
+          { faculty: { department: { contains: w, mode: "insensitive" } } },
+          { faculty: { designation: { contains: w, mode: "insensitive" } } },
+          { faculty: { employeeId: { contains: w, mode: "insensitive" } } },
+        ]),
+      ],
     };
     const [profiles, total] = await Promise.all([
       prisma.profile.findMany({
@@ -199,7 +199,7 @@ export async function getReceptionStudents(query: string, page: number) {
     const pg = pageOf(page);
     const where: Prisma.StudentWhereInput = {
       graduatedAt: null,
-      OR: [{ studentRoll: { contains: q, mode: "insensitive" } }, { profile: { name: { contains: q, mode: "insensitive" } } }],
+      ...everyWord(q, (w) => [{ studentRoll: { contains: w, mode: "insensitive" } }, { profile: { name: { contains: w, mode: "insensitive" } } }]),
     };
     const [students, total] = await Promise.all([
       prisma.student.findMany({
@@ -214,6 +214,8 @@ export async function getReceptionStudents(query: string, page: number) {
           profile: { select: { id: true, name: true, phone: true, avatarUpdatedAt: true } },
           faculty: { select: { profile: { select: { name: true, phone: true } } } },
           mentors: { select: { faculty: { select: { profile: { select: { name: true, phone: true } } } } } },
+          // Day scholars go home one-way and come in next morning without a scan: "out" only on the day they left
+          movements: { where: { type: "EXIT", createdAt: { gte: istDayRange().start } }, select: { id: true }, take: 1 },
         },
       }),
       prisma.student.count({ where }),
@@ -268,7 +270,8 @@ export async function getReceptionStudents(query: string, page: number) {
         room: s.roomNumber ?? "",
         phone: s.profile.phone ?? "",
         photo: avatarOf(s.profile.id, s.profile.avatarUpdatedAt),
-        campus: s.status === "OUTSIDE" || pass ? "OUTSIDE" : "INSIDE",
+        // Same rule as the Admin dashboard (studentsOutWhere): hostellers until they scan back in, day scholars only today
+        campus: pass || (s.status === "OUTSIDE" && (s.studentType !== "DAY_SCHOLAR" || s.movements.length > 0)) ? "OUTSIDE" : "INSIDE",
         pass,
         mentors: mentorList,
         hod: hodOf.get(deptKey(s.department)) ?? null,
@@ -365,7 +368,7 @@ export async function getReceptionVisitorsToday(query?: string) {
       });
     }
     rows.sort((x, y) => (y.inAt ?? "").localeCompare(x.inAt ?? ""));
-    const filtered = q ? rows.filter((r) => [r.name, r.phone, r.purpose, r.personToMeet].some((v) => v.toLowerCase().includes(q))) : rows;
+    const filtered = q ? rows.filter((r) => matchesEveryWord(q, r.name, r.phone, r.purpose, r.personToMeet)) : rows;
     const list = filtered.slice(0, 200);
     return {
       success: true as const,

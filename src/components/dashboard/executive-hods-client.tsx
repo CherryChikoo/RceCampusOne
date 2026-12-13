@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { dt, PersonCell, RowActions, IconAction } from "@/components/ui/data-table";
 import { PagerBar } from "@/components/ui/pager-bar";
+import { matchesEveryWord } from "@/lib/search/words";
 
 interface ExecutiveHodsClientProps {
   role: OversightRole;
@@ -72,20 +73,7 @@ export function ExecutiveHodsClient({ role }: ExecutiveHodsClientProps) {
 
       // Search query
       if (search.trim()) {
-        const q = search.toLowerCase().trim();
-        const name = h.name?.toLowerCase() || "";
-        const email = h.email?.toLowerCase() || "";
-        const phone = h.phone?.toLowerCase() || "";
-        const dept = h.faculty?.department?.toLowerCase() || "";
-        const empId = h.faculty?.employeeId?.toLowerCase() || "";
-
-        return (
-          name.includes(q) ||
-          email.includes(q) ||
-          phone.includes(q) ||
-          dept.includes(q) ||
-          empId.includes(q)
-        );
+        return matchesEveryWord(search, h.name, h.email, h.phone, h.faculty?.department, h.faculty?.employeeId);
       }
 
       return true;

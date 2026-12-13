@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/components/providers/language-provider";
+import { matchesEveryWord } from "@/lib/search/words";
 
 type Item = { value: string; label: string; disabled: boolean; group?: string };
 
@@ -92,7 +93,7 @@ export function ThemedSelect({
   const listId = React.useId();
 
   const q = query.trim().toLowerCase();
-  const shown = q ? items.filter((i) => i.label.toLowerCase().includes(q) || (i.group ?? "").toLowerCase().includes(q)) : items;
+  const shown = q ? items.filter((i) => matchesEveryWord(q, i.label, i.group)) : items;
 
   const place = React.useCallback(() => {
     const el = triggerRef.current;

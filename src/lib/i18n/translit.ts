@@ -73,9 +73,16 @@ export function soundKey(text: string): string {
 
 /** Does `query` (English or Telugu) find `text` (English or Telugu)? */
 export function nameMatches(text: string, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  if (text.toLowerCase().includes(q)) return true;
-  const k = soundKey(q);
-  return k.length >= 2 && soundKey(text).includes(k);
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
+  if (!words.length) return true;
+  const lower = text.toLowerCase();
+  let key: string | null = null;
+  // Every word must match, in any order
+  return words.every((w) => {
+    if (lower.includes(w)) return true;
+    const k = soundKey(w);
+    if (k.length < 2) return false;
+    key ??= soundKey(text);
+    return key.includes(k);
+  });
 }

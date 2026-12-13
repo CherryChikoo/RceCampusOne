@@ -29,6 +29,7 @@ import { displayValue } from "./localize";
 import { useSecurityLook } from "@/lib/ui/security-look";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { yearLabel } from "@/lib/students/study";
+import { matchesEveryWord } from "@/lib/search/words";
 
 export type StaffOption = { id: string; name: string; employeeId: string | null };
 type Values = Record<string, any>;
@@ -181,10 +182,7 @@ function PersonInput({
   const matches = (people ?? [])
     .filter(
       (p) =>
-        !q ||
-        personLabel(p).toLowerCase().includes(q) ||
-        (p.department ?? "").toLowerCase().includes(q) ||
-        (p.designation ?? "").toLowerCase().includes(q)
+        matchesEveryWord(q, personLabel(p), p.department, p.designation)
     )
     // Nothing typed: everyone (scroll); typing: the best matches
     .slice(0, q ? 30 : 60);

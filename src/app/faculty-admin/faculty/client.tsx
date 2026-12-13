@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { AccountSwitchDialog, DisabledNote, forgetDisabledNote, type DisabledInfo, type SwitchTarget } from "@/components/users/account-switch";
 import { showToast } from "@/lib/toast";
+import { matchesEveryWord } from "@/lib/search/words";
 
 interface Props {
   user?: { name: string; email: string; role: string; profileId: string };
@@ -84,16 +85,7 @@ export function FacultyAdminFacultyClient({ user }: Props) {
   const filteredFaculty = nonHodFaculty.filter((f: any) => {
     if (designationFilter !== "ALL" && (f.faculty?.designation || "").trim() !== designationFilter) return false;
     if (statusFilter !== "ALL" && (statusFilter === "ACTIVE") !== isActive(f)) return false;
-    if (!searchTerm.trim()) return true;
-    const q = searchTerm.toLowerCase().trim();
-    return (
-      (f.name && f.name.toLowerCase().includes(q)) ||
-      (f.email && f.email.toLowerCase().includes(q)) ||
-      (f.phone && f.phone.toLowerCase().includes(q)) ||
-      (f.faculty?.department && f.faculty.department.toLowerCase().includes(q)) ||
-      (f.faculty?.designation && f.faculty.designation.toLowerCase().includes(q)) ||
-      (f.faculty?.employeeId && f.faculty.employeeId.toLowerCase().includes(q))
-    );
+    return matchesEveryWord(searchTerm, f.name, f.email, f.phone, f.faculty?.department, f.faculty?.designation, f.faculty?.employeeId);
   });
 
   const total = filteredFaculty.length;

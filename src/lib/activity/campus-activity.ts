@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { istDateString, istDayRangeFromParam } from "@/lib/time/ist";
+import { everyWord } from "@/lib/search/words";
 import { ACTIVITY_PAGE_SIZE, NEWEST_FIRST, containsText, pageMerged, pageOf, pageSizeOf, textOf, type MergeSource } from "./paged";
 
 /** What the activity screen asks for (all optional; bad values fall back to the defaults) */
@@ -121,7 +122,6 @@ export async function loadActivityPage(
     ],
   };
   const inDepts = scope.departments ? { department: { in: scope.departments } } : null;
-  const has = containsText(q);
 
   // Base filters (the day + scope) and the search, per kind
   const studentPermWhere: Prisma.PermissionWhereInput = {
@@ -129,17 +129,16 @@ export async function loadActivityPage(
       { studentId: { not: null } },
       inDepts ? { student: inDepts } : {},
       dateFilter,
-      q
-        ? {
-            OR: [
-              { student: { profile: { name: has } } },
-              { student: { studentRoll: has } },
-              { student: { department: has } },
-              { purpose: has },
-              { destination: has },
-            ],
-          }
-        : {},
+      everyWord(q, (w) => {
+        const has = containsText(w);
+        return [
+          { student: { profile: { name: has } } },
+          { student: { studentRoll: has } },
+          { student: { department: has } },
+          { purpose: has },
+          { destination: has },
+        ];
+      }),
     ],
   };
   const facultyPermWhere: Prisma.PermissionWhereInput = {
@@ -147,18 +146,17 @@ export async function loadActivityPage(
       { facultyId: { not: null } },
       inDepts ? { faculty: inDepts } : {},
       dateFilter,
-      q
-        ? {
-            OR: [
-              { faculty: { profile: { name: has } } },
-              { faculty: { employeeId: has } },
-              { faculty: { department: has } },
-              { faculty: { designation: has } },
-              { purpose: has },
-              { destination: has },
-            ],
-          }
-        : {},
+      everyWord(q, (w) => {
+        const has = containsText(w);
+        return [
+          { faculty: { profile: { name: has } } },
+          { faculty: { employeeId: has } },
+          { faculty: { department: has } },
+          { faculty: { designation: has } },
+          { purpose: has },
+          { destination: has },
+        ];
+      }),
     ],
   };
   // Gate scans whose pass is already listed (it shows its scans) are left out
@@ -168,17 +166,16 @@ export async function loadActivityPage(
       { createdAt: { gte: startDate, lte: endDate } },
       inDepts ? { faculty: inDepts } : {},
       { permission: { isNot: dateFilter } },
-      q
-        ? {
-            OR: [
-              { faculty: { profile: { name: has } } },
-              { faculty: { employeeId: has } },
-              { faculty: { department: has } },
-              { faculty: { designation: has } },
-              { gate: { name: has } },
-            ],
-          }
-        : {},
+      everyWord(q, (w) => {
+        const has = containsText(w);
+        return [
+          { faculty: { profile: { name: has } } },
+          { faculty: { employeeId: has } },
+          { faculty: { department: has } },
+          { faculty: { designation: has } },
+          { gate: { name: has } },
+        ];
+      }),
     ],
   };
   const studentMovWhere: Prisma.MovementWhereInput = {
@@ -187,16 +184,15 @@ export async function loadActivityPage(
       { createdAt: { gte: startDate, lte: endDate } },
       inDepts ? { student: inDepts } : {},
       { permission: { isNot: dateFilter } },
-      q
-        ? {
-            OR: [
-              { student: { profile: { name: has } } },
-              { student: { studentRoll: has } },
-              { student: { department: has } },
-              { gate: { name: has } },
-            ],
-          }
-        : {},
+      everyWord(q, (w) => {
+        const has = containsText(w);
+        return [
+          { student: { profile: { name: has } } },
+          { student: { studentRoll: has } },
+          { student: { department: has } },
+          { gate: { name: has } },
+        ];
+      }),
     ],
   };
 

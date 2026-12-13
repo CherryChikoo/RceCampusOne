@@ -65,6 +65,7 @@ import { localizeRegister } from "./localize";
 import { FacultyBookView, prefetchBookView,
   StudentBookView, HomeOutingSummaryView, HostelOutingView, VisitorsBookView } from "./derived-views";
 import { rememberSecurityTab } from "@/lib/security-tab";
+import { matchesEveryWord } from "@/lib/search/words";
 
 export type RegisterViewer = "SECURITY" | "ADMIN" | "SECURITY_SUPERVISOR" | "ESTATE_MANAGER";
 
@@ -345,7 +346,7 @@ export function RegistersHub({
   // Security access switches: exactly the tiles Security sees (merged books as one; retired books left out)
   const securityTiles = mergeTiles(visible.filter((r) => !SECURITY_RETIRED.includes(r.key)));
   const list = q
-    ? tiles.filter((r) => `${r.title} ${t(r.title)} ${r.description} ${t(r.description)}`.toLowerCase().includes(q))
+    ? tiles.filter((r) => matchesEveryWord(q, r.title, t(r.title), r.description, t(r.description)))
     : tiles;
 
   return (

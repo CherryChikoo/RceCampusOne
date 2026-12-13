@@ -16,6 +16,7 @@ import { prisma } from "@/lib/db/prisma";
 import { requireRole, invalidateProfileCache } from "@/lib/auth/helpers";
 import { nextStep, studyLabel } from "@/lib/students/study";
 import { deleteAvatarsAdmin } from "@/lib/storage/storage-admin";
+import { everyWord } from "@/lib/search/words";
 
 const UNDO_DAYS = 7;
 const PAGE_SIZE = 50;
@@ -112,9 +113,7 @@ export async function listPromotionStudents(f: PromotionFilter, page = 1, q = ""
   const search = String(q ?? "").trim().slice(0, 60);
   const where: Prisma.StudentWhereInput = {
     ...whereOf({ course: f.course, department: f.department, year: f.year }),
-    ...(search
-      ? { OR: [{ studentRoll: { contains: search, mode: "insensitive" } }, { profile: { name: { contains: search, mode: "insensitive" } } }] }
-      : {}),
+    ...everyWord(search, (w) => [{ studentRoll: { contains: w, mode: "insensitive" } }, { profile: { name: { contains: w, mode: "insensitive" } } }]),
   };
   const p = Math.max(1, Math.floor(Number(page) || 1));
   const [rows, total] = await Promise.all([

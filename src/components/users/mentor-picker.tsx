@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Check, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { matchesEveryWord } from "@/lib/search/words";
 
 export const MAX_MENTORS = 5;
 
@@ -38,8 +39,7 @@ export function MentorPicker({
   const nameOf = (id: string) => faculty.find((f) => f.id === id)?.profile?.name || known?.[id] || "Faculty";
   // Assigned mentors first (ticked), then the rest; one tap on a ticked row removes it
   const matches = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    const fit = (f: FacultyOption) => !t || (f.profile?.name || "").toLowerCase().includes(t) || (f.department || "").toLowerCase().includes(t);
+    const fit = (f: FacultyOption) => matchesEveryWord(q, f.profile?.name, f.department);
     const chosen = value.map((id) => faculty.find((f) => f.id === id) ?? ({ id, profile: { name: known?.[id] || "Faculty" } } as FacultyOption)).filter(fit);
     return [...chosen, ...faculty.filter((f) => !value.includes(f.id) && fit(f)).slice(0, 30)];
   }, [faculty, value, q, known]);

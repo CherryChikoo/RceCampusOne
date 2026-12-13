@@ -16,6 +16,7 @@ import { useT } from "@/components/providers/language-provider";
 import { callGate } from "@/lib/gate-call";
 import { cn } from "@/lib/utils";
 import type { VehicleOptions } from "@/server/actions/registers";
+import { matchesEveryWord } from "@/lib/search/words";
 
 export type ComboItem = {
   /** Text put in the box when picked */
@@ -28,7 +29,6 @@ export type ComboItem = {
   extra?: string;
 };
 
-const norm = (s: string) => s.toLowerCase().replace(/\s+/g, "");
 
 // ── Choices (module-level, for this browser tab) ────────────────
 const optionsCache = new Map<string, Promise<VehicleOptions | null>>();
@@ -107,9 +107,9 @@ export function ComboInput({
   const listId = `${id}-list`;
 
   const exact = items.some((i) => i.fill === value);
-  const q = norm(exact ? "" : open === "sheet" ? sheetQuery : value);
+  const q = (exact ? "" : open === "sheet" ? sheetQuery : value).trim().toLowerCase();
   const shown = useMemo(
-    () => (q ? items.filter((i) => norm(`${i.label ?? i.fill} ${i.sub ?? ""}`).includes(q)) : items),
+    () => (q ? items.filter((i) => matchesEveryWord(q, `${i.label ?? i.fill} ${i.sub ?? ""}`)) : items),
     [items, q]
   );
 

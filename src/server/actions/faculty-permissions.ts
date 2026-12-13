@@ -15,6 +15,7 @@ import { PERMISSION_MINUTES, addMinutes } from "@/lib/passes/faculty-window";
 import { getHalfDayTimings } from "@/lib/passes/half-day-config";
 import { getFacultyApproverOptions, type FacultyApproverChoice } from "@/lib/permissions/approver";
 import { facultyRequestDays } from "@/lib/registers/definitions";
+import { everyWord } from "@/lib/search/words";
 
 /** "16:50" -> "4:50 PM" */
 const hm12 = (hm: string) => {
@@ -450,7 +451,7 @@ export async function getMyFacultyPasses(params?: { tab?: string; kind?: string;
   if (kind) and.push({ type: kind });
   // The pass shown pinned above the list is left out here (counts and paging stay right)
   if (typeof params?.excludeId === "string" && /^[0-9a-f-]{36}$/i.test(params.excludeId)) and.push({ id: { not: params.excludeId } });
-  if (q) and.push({ OR: [{ purpose: { contains: q, mode: "insensitive" } }, { destination: { contains: q, mode: "insensitive" } }] });
+  if (q) and.push(everyWord(q, (w) => [{ purpose: { contains: w, mode: "insensitive" } }, { destination: { contains: w, mode: "insensitive" } }]));
   if (day) {
     const start = istDateToInstant(day);
     const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);

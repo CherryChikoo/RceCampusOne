@@ -26,6 +26,7 @@ import { istDateString } from "@/lib/time/ist";
 import { cn, formatTime } from "@/lib/utils";
 import { addSecurityDuty, recordDutyAction, removeSecurityDuty, saveSecurityDutyRemark } from "@/server/actions/security-duty";
 import { formatInstant } from "./format";
+import { matchesEveryWord } from "@/lib/search/words";
 
 type Shift = "A" | "B" | "C";
 const SHIFTS: Shift[] = ["A", "B", "C"];
@@ -152,7 +153,7 @@ export function SecurityDutyView() {
   };
 
   const q = query.trim().toLowerCase();
-  const choices = (day?.staff ?? []).filter((s) => !q || s.name.toLowerCase().includes(q));
+  const choices = (day?.staff ?? []).filter((s) => matchesEveryWord(q, s.name));
 
   const tomorrow = shiftDate(today, 1);
   // Today / Tomorrow: small two-part switch inside the date card

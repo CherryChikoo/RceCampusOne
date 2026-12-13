@@ -5,6 +5,7 @@ import { getStaffScope, studentWhereForScope } from "@/lib/auth/scope";
 import { getDepartmentVariants } from "@/lib/constants";
 import { getApprovableScope } from "@/server/approvable-scope";
 import { isMentorUnavailable, MENTOR_UNAVAILABLE_WHERE } from "@/lib/permissions/mentor";
+import { everyWord } from "@/lib/search/words";
 import { containsText, pageOf, pageSizeOf, textOf } from "@/lib/activity/paged";
 import { istDateString, istDayRangeFromParam, istStartOfDay, parseDateParam } from "@/lib/time/ist";
 
@@ -155,7 +156,6 @@ export async function getPassesFeed(params?: PassesFeedParams) {
   const view = params?.view === "HISTORY" ? "HISTORY" : "DECIDE";
   const page = pageOf(params?.page);
   const q = textOf(params?.q);
-  const has = containsText(q);
 
   // Both scope lookups at once (one database round trip, not two in a row)
   const [scope, decide] = await Promise.all([historyScope(user), decideScope(user)]);
@@ -169,18 +169,17 @@ export async function getPassesFeed(params?: PassesFeedParams) {
   const notHostel: Prisma.PermissionWhereInput = { OR: [{ passKind: null }, { passKind: { not: "HOSTEL" } }] };
   const typeWhere: Prisma.PermissionWhereInput =
     type === "OUT" ? { AND: [{ type: "EXIT" }, notHostel] } : type === "IN" ? { AND: [{ type: "ENTRY" }, notHostel] } : type === "HOSTEL" ? { passKind: "HOSTEL" } : {};
-  const searchWhere: Prisma.PermissionWhereInput = q
-    ? {
-        OR: [
-          { purpose: has },
-          { destination: has },
-          { student: { profile: { name: has } } },
-          { student: { studentRoll: has } },
-          { faculty: { profile: { name: has } } },
-          { faculty: { employeeId: has } },
-        ],
-      }
-    : {};
+  const searchWhere: Prisma.PermissionWhereInput = everyWord(q, (w) => {
+    const has = containsText(w);
+    return [
+      { purpose: has },
+      { destination: has },
+      { student: { profile: { name: has } } },
+      { student: { studentRoll: has } },
+      { faculty: { profile: { name: has } } },
+      { faculty: { employeeId: has } },
+    ];
+  });
 
   /** Passes of one kind of person inside this login's scope (the History rule) */
   const kindWhere = (w: Who): Prisma.PermissionWhereInput => {
@@ -297,17 +296,16 @@ export async function getPassesFeed(params?: PassesFeedParams) {
   const historyBase = (w: Who): Prisma.PermissionWhereInput => ({ AND: [kindWhere(w), settled, dateWhere, typeWhere, searchWhere] });
 
   if (type === "SCAN") {
-    const moveSearch: Prisma.MovementWhereInput = q
-      ? {
-          OR: [
-            { student: { profile: { name: has } } },
-            { student: { studentRoll: has } },
-            { faculty: { profile: { name: has } } },
-            { faculty: { employeeId: has } },
-            { gate: { name: has } },
-          ],
-        }
-      : {};
+    const moveSearch: Prisma.MovementWhereInput = everyWord(q, (w) => {
+      const has = containsText(w);
+      return [
+        { student: { profile: { name: has } } },
+        { student: { studentRoll: has } },
+        { faculty: { profile: { name: has } } },
+        { faculty: { employeeId: has } },
+        { gate: { name: has } },
+      ];
+    });
     const moveWhere = (w: Who): Prisma.MovementWhereInput => ({
       AND: [moveKindWhere(w), day ? { createdAt: { gte: day.start, lte: dayEnd! } } : { createdAt: { gte: since } }, moveSearch],
     });
