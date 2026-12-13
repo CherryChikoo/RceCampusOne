@@ -515,6 +515,22 @@ html.signed-out body {
   100% { width: 95%; }
 }
 
+/* Two-step forms: the next step slides in from the side it comes from */
+@keyframes stepEnterNext {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes stepEnterBack {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.step-enter-next { animation: stepEnterNext 0.34s var(--ease-smooth) both; }
+.step-enter-back { animation: stepEnterBack 0.34s var(--ease-smooth) both; }
+.step-delay { animation-delay: 0.06s; }
+@media (prefers-reduced-motion: reduce) {
+  .step-enter-next, .step-enter-back { animation: none; }
+}
+
 .animate-fade-in {
   animation: fadeIn 0.15s var(--ease-smooth) forwards;
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { Briefcase, Building2, CalendarDays, CheckCircle2, CalendarRange, ClipboardList, Check, Clock, Moon, ScanLine, SlidersHorizontal, Sun, LogIn, LogOut, MapPin, Home, Send, UserCheck } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, Briefcase, Building2, CalendarDays, CheckCircle2, CalendarRange, ClipboardList, Check, Clock, Moon, ScanLine, SlidersHorizontal, Sun, LogIn, LogOut, MapPin, Home, Send, UserCheck } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -128,6 +128,11 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
   const collegeOpen = halfDay.morningStart;
   const collegeClose = halfDay.afternoonEnd;
   const [odSeveral, setOdSeveral] = useState(false);
+  // Two steps: 1 = the request (type, dates, times) · 2 = reason, note and approver
+  const [step, setStep] = useState<1 | 2>(1);
+  const [stepDir, setStepDir] = useState<"next" | "back" | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const step1Ref = useRef<HTMLDivElement>(null);
   // Full / Multiple-Day CL starting today: in college now (leaving with the pass) or not coming in
   const [whereNow, setWhereNow] = useState<"" | "IN_COLLEGE" | "AWAY">("");
   const [loading, setLoading] = useState(false);
@@ -153,6 +158,8 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
     (type === "ENTRY"
       ? !!customEnd && (customEnd <= collegeOpen || customEnd >= collegeClose)
       : !!customStart && !!customEnd && (customStart < collegeOpen || customEnd > collegeClose));
+  // Custom half day going out: Back by must come after Leave at
+  const customOrder = isHalfDay && session === "CUSTOM" && type === "EXIT" && !!customStart && !!customEnd && customEnd <= customStart;
   const isMultiDay = requestType === "MULTI_DAY_CL" || (isOd && odSeveral);
   const days = facultyRequestDays(requestType, startDate, isMultiDay ? endDate || startDate : startDate);
   // The time shown to the faculty: Permission window, or the chosen half of the day
@@ -225,7 +232,11 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
     if (type === "ENTRY") scanPlan = oneEntry(startTime ? clock12(startTime) : "");
     else if (backByMinutes !== null)
       scanPlan = noReturn
-        ? oneExit(t("Your hour ends at {back}, after college closes at {close}. No return scan needed.", { back: backBy || "—", close: closeText }))
+        ? oneExit(
+            backBy
+              ? t("Your hour ends at {back}, after college closes at {close}. No return scan needed.", { back: backBy, close: closeText })
+              : t("Your hour ends after college closes at {close}. No return scan needed.", { close: closeText })
+          )
         : { ...twoScans(startTime ? clock12(startTime) : "", backBy), detail: t("Your 1 hour counts from the exit scan.") };
   } else if (isHalfDay) {
     if (type === "ENTRY") scanPlan = oneEntry(clock12(session === "CUSTOM" ? customEnd || halfDay.morningEnd : halfDay.morningEnd));
@@ -264,9 +275,54 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPermission, type]);
 
+  // Step 2 recap: "Multiple-Day CL · 13 Dec – 15 Dec · Not in college"
+  const shortDate = (d: string) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "");
+  const summary = [
+    t(FACULTY_REQUEST_TYPES.find((o) => o.value === requestType)?.label ?? requestType),
+    isMultiDay && endDate ? `${shortDate(startDate)} – ${shortDate(endDate)}` : shortDate(startDate),
+    isPermission && startTime ? clock12(startTime) : "",
+    isLeave ? (whereNow === "IN_COLLEGE" ? t("In college") : whereNow === "AWAY" ? t("Not in college") : "") : type === "EXIT" ? t("Going out") : t("Coming in late"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  // Step 1 filled: only then can they go to step 2 (Back is always open)
+  const step1Ready =
+    !!requestType &&
+    !!startDate &&
+    (!isPermission || !!startTime) &&
+    (!isMultiDay || (!!endDate && (requestType === "MULTI_DAY_CL" ? endDate > startDate : endDate >= startDate))) &&
+    (!isOd || (!!startTime && !!endTime)) &&
+    (!isHalfDay || session !== "CUSTOM" || (!!customEnd && (type === "ENTRY" || !!customStart) && !customOutside && !customOrder)) &&
+    (!askWhere || !!whereNow);
+
+  // Move between the steps; Next checks step 1 first (its fields stay in the form, only hidden)
+  function goStep(n: 1 | 2) {
+    if (n === 2) {
+      if (!step1Ready && !(askWhere && !whereNow)) return;
+      if (askWhere && !whereNow) {
+        setError("Choose where you are now: in college or not in college today.");
+        return;
+      }
+      if (customOutside || customOrder) return;
+      const bad = step1Ref.current?.querySelector<HTMLInputElement>(":invalid");
+      if (bad) {
+        bad.reportValidity();
+        return;
+      }
+    }
+    setError(null);
+    if (n !== step) {
+      setStepDir(n === 2 ? "next" : "back");
+      setStep(n);
+    }
+    if ((formRef.current?.getBoundingClientRect().top ?? 0) < 0) formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   async function handleSubmit(formData: FormData) {
     if (askWhere && !whereNow) {
-      setError(t("Choose where you are now: in college or not in college today."));
+      setError("Choose where you are now: in college or not in college today.");
+      goStep(1);
       return;
     }
     setLoading(true);
@@ -291,22 +347,29 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
     <form
       // Not a form action: React resets action forms after submit, which would
       // wipe what was typed when the request is refused.
+      ref={formRef}
       onSubmit={(e) => {
         e.preventDefault();
-        void handleSubmit(new FormData(e.currentTarget));
+        if (step === 1) goStep(2);
+        else void handleSubmit(new FormData(e.currentTarget));
       }}
-      className="grid gap-4 sm:gap-5 lg:grid-cols-5 lg:grid-rows-[auto_1fr]"
+      className="scroll-mt-24 space-y-4 sm:space-y-5"
     >
+      <StepBar step={step} onPick={goStep} nextReady={step1Ready} />
+
       {error && (
-        <div className="lg:col-span-5">
-          <Banner tone="error" onClose={() => setError(null)}>
-            {t(error)}
-          </Banner>
-        </div>
+        <Banner tone="error" onClose={() => setError(null)}>
+          {t(error)}
+        </Banner>
       )}
 
-      {/* Who is asking (from the profile) */}
-      <section className="glass-card self-start rounded-3xl p-4 sm:p-6 lg:col-span-2">
+      <div className="grid gap-4 sm:gap-5 lg:grid-flow-row-dense lg:grid-cols-5 lg:grid-rows-[auto_1fr]">
+      {/* Step 1: the request. Hidden (not removed) on step 2 so its fields still submit */}
+      <div ref={step1Ref} className={step === 1 ? "contents" : "hidden"}>
+
+      {/* Left column on laptops: who is asking, then what happens at the gate */}
+      <div className={cn("hidden self-start space-y-5 sm:block lg:col-span-2", stepDir === "back" && "step-enter-back")}>
+      <section className="glass-card rounded-3xl p-4 sm:p-6">
         <SectionTitle icon={<Briefcase />}>{t("Faculty")}</SectionTitle>
         <div className="mt-4 flex items-center gap-3.5">
           <span className="icon-tile flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-xl font-semibold">{(userName || "F").charAt(0).toUpperCase()}</span>
@@ -317,9 +380,13 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
           <Cell icon={<Building2 />} label={t("Department")} value={facultyInfo?.department ?? ""} />
         </dl>
       </section>
+      <div className="hidden lg:block">
+        <ScanPlanCard plan={scanPlan} />
+      </div>
+      </div>
 
       {/* The request itself */}
-      <section className="glass-card space-y-5 rounded-3xl p-4 sm:p-6 lg:col-span-3 lg:row-span-2">
+      <section className={cn("glass-card space-y-5 rounded-3xl p-4 sm:p-6 lg:col-span-3 lg:row-span-2", stepDir === "back" && "step-enter-back step-delay")}>
         <SectionTitle icon={<ClipboardList />}>{t("Request details")}</SectionTitle>
 
         <div>
@@ -547,7 +614,19 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
                     <label htmlFor="customStart" className={LABEL}>
                       {t("Leave at")} *
                     </label>
-                    <Time12Input id="customStart" value={customStart} onChange={setCustomStart} required />
+                    <Time12Input
+                      id="customStart"
+                      value={customStart}
+                      onChange={(v) => {
+                        setCustomStart(v);
+                        // Leaving later than Back by: move Back by to an hour after (not past college close)
+                        if (v && customEnd && customEnd <= v) {
+                          const m = Math.min(Number(v.slice(0, 2)) * 60 + Number(v.slice(3)) + 60, Number(collegeClose.slice(0, 2)) * 60 + Number(collegeClose.slice(3)));
+                          setCustomEnd(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+                        }
+                      }}
+                      required
+                    />
                     <input type="hidden" name="customStart" value={customStart} />
                   </div>
                 )}
@@ -559,6 +638,11 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
                   <input type="hidden" name="customEnd" value={customEnd} />
                 </div>
               </div>
+              {customOrder && !customOutside && (
+                <p role="alert" className="text-sm font-semibold text-red-600">
+                  {t("Back by must be after Leave at")}
+                </p>
+              )}
               {customOutside && (
                 <p role="alert" className="text-sm font-semibold text-red-600">
                   {t("Custom time must be within college hours ({start} – {end})", { start: clock12(collegeOpen), end: clock12(collegeClose) })}
@@ -569,9 +653,39 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
           </fieldset>
         )}
 
-        {/* What happens at the gate: one scan or two */}
-        <ScanPlanCard plan={scanPlan} />
+        {/* What happens at the gate: one scan or two (on laptops it sits in the left column) */}
+        <div className="lg:hidden">
+          <ScanPlanCard plan={scanPlan} />
+        </div>
 
+        <div className="flex justify-end border-t border-zinc-800 pt-5">
+          <Button type="button" size="lg" onClick={() => goStep(2)} disabled={!step1Ready} className="h-14 w-full text-base font-semibold sm:w-auto sm:min-w-[260px]">
+            {t("Next")} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
+      </section>
+      </div>
+
+      {/* Step 2: why, and who approves */}
+      <div className={step === 2 ? "contents" : "hidden"}>
+      {/* Who approves */}
+      <section className={cn("glass-card space-y-4 self-start rounded-3xl p-4 sm:p-6 lg:col-span-2 lg:col-start-1", stepDir === "next" && "step-enter-next")}>
+        <SectionTitle icon={<UserCheck />}>{t("Approving authority")}</SectionTitle>
+        <ApproverChoice options={approverOptions} />
+      </section>
+
+      <section className={cn("glass-card space-y-5 self-start rounded-3xl p-4 sm:p-6 lg:col-span-3 lg:col-start-3", stepDir === "next" && "step-enter-next step-delay")}>
+        <SectionTitle icon={<ClipboardList />}>{t("Reason")}</SectionTitle>
+        {/* What they asked for in step 1, with a way back to change it */}
+        <div className="flex items-center gap-3 rounded-2xl bg-zinc-950 px-4 py-3">
+          <CalendarDays className="h-5 w-5 shrink-0 text-orange-500" aria-hidden="true" />
+          <p className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-zinc-100">
+            {summary}
+          </p>
+          <button type="button" onClick={() => goStep(1)} className="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold text-[#d23420] transition-colors hover:bg-orange-500/10">
+            {t("Change")}
+          </button>
+        </div>
         <div>
           <label htmlFor="reason" className={LABEL}>
             {t("Reason")} *
@@ -585,25 +699,25 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
           </label>
           <Textarea id="note" name="note" rows={2} maxLength={500} className="min-h-24 rounded-2xl px-4 py-3 text-[15px] font-medium" />
         </div>
+        <div className="flex gap-3 border-t border-zinc-800 pt-5 sm:justify-end">
+          <Button type="button" variant="outline" size="lg" onClick={() => goStep(1)} disabled={loading} className="h-14 flex-1 text-base font-semibold sm:min-w-[140px] sm:flex-none">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {t("Back")}
+          </Button>
+          <Button type="submit" size="lg" disabled={loading} className="h-14 flex-[2] text-base font-semibold sm:min-w-[260px] sm:flex-none">
+            {loading ? (
+              t("Submitting…")
+            ) : (
+              <>
+                {isLeave ? t("Submit request") : type === "EXIT" ? t("Submit exit request") : t("Submit entry request")} <Send className="h-4 w-4" aria-hidden="true" />
+              </>
+            )}
+          </Button>
+        </div>
       </section>
 
-      {/* Who approves */}
-      <section className="glass-card space-y-4 self-start rounded-3xl p-4 sm:p-6 lg:col-span-2">
-        <SectionTitle icon={<UserCheck />}>{t("Approving authority")}</SectionTitle>
-        <ApproverChoice options={approverOptions} />
-      </section>
-
-      <div className="lg:col-span-5 lg:flex lg:justify-end">
-        <Button type="submit" size="lg" disabled={loading} className="h-14 w-full text-base font-semibold lg:w-auto lg:min-w-[340px]">
-          {loading ? (
-            t("Submitting…")
-          ) : (
-            <>
-              {isLeave ? t("Submit request") : type === "EXIT" ? t("Submit exit request") : t("Submit entry request")} <Send className="h-4 w-4" aria-hidden="true" />
-            </>
-          )}
-        </Button>
       </div>
+      </div>
+
     </form>
   );
 }
@@ -616,7 +730,55 @@ type ScanPlan = {
   steps: { icon: "OUT" | "IN"; text: string }[];
 };
 
-/** What happens at the gate for this request: one scan or two, in plain words */
+/** Step 1 / Step 2 switch: a coral pill slides to the current step; a done step shows a tick */
+function StepBar({ step, onPick, nextReady }: { step: 1 | 2; onPick: (n: 1 | 2) => void; nextReady: boolean }) {
+  const t = useT();
+  const items = [
+    { n: 1 as const, title: t("Request"), sub: t("Type, date and time") },
+    { n: 2 as const, title: t("Reason & approval"), sub: t("Why, and who approves") },
+  ];
+  return (
+    <nav aria-label={t("Steps")} className="glass-card rounded-3xl p-1.5 sm:p-2">
+      <ol className="relative grid grid-cols-2">
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-0 left-0 w-1/2 rounded-[1.25rem] bg-gradient-to-b from-[#ff6a55] to-[#d23420] shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_10px_22px_-14px_rgba(210,52,32,0.85)] transition-transform duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          style={{ transform: step === 2 ? "translateX(100%)" : "translateX(0)" }}
+        />
+        {items.map((it) => {
+          const on = step === it.n;
+          const done = it.n < step;
+          const locked = it.n === 2 && step === 1 && !nextReady;
+          return (
+            <li key={it.n} className="relative">
+              <button
+                type="button"
+                onClick={() => onPick(it.n)}
+                disabled={locked}
+                aria-current={on ? "step" : undefined}
+                className="flex min-h-12 w-full items-center gap-2.5 rounded-[1.25rem] px-3 py-2 text-left transition-opacity duration-300 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-14 sm:px-4"
+              >
+                <span
+                  className={cn(
+                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors duration-300",
+                    on ? "bg-white/25 text-white" : done ? "bg-emerald-500 text-white" : "border-2 border-[#cdc2b8] bg-white text-zinc-400"
+                  )}
+                >
+                  {done ? <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /> : it.n}
+                </span>
+                <span className="min-w-0">
+                  <span className={cn("block truncate text-[15px] font-semibold transition-colors duration-300", on ? "text-white" : "text-zinc-100")}>{it.title}</span>
+                  <span className={cn("hidden truncate text-xs transition-colors duration-300 sm:block", on ? "text-white/80" : "text-zinc-400")}>{it.sub}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
 /** A big two-way choice card: solid coral with a white tick when chosen; white with a warm-grey border otherwise */
 function ChoiceCard({ on, onClick, icon, title, sub }: { on: boolean; onClick: () => void; icon: ReactNode; title: string; sub: string }) {
   return (
@@ -651,6 +813,7 @@ function ChoiceCard({ on, onClick, icon, title, sub }: { on: boolean; onClick: (
   );
 }
 
+/** What happens at the gate for this request: one scan or two, in plain words */
 function ScanPlanCard({ plan }: { plan: ScanPlan | null }) {
   const t = useT();
   if (!plan) return null;
