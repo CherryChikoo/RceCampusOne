@@ -11,6 +11,7 @@ import { useDebounced } from "@/hooks/use-paged-list";
 import { useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import type { ReceptionVisitorRow } from "@/server/actions/reception-directory";
+import { RECEPTION_LIVE } from "./warmup";
 import { EmptyLine, ErrorCard, Loading, PhonePill, StatusChip, clockOf } from "./parts";
 
 type Result = { error: string } | { success: true; rows: ReceptionVisitorRow[]; counts: { total: number; inside: number; left: number } };
@@ -22,7 +23,7 @@ export function VisitorsToday() {
   const { data, error, loading, reload } = useGateData<Result>(
     `reception-visitors|${needle}`,
     () => callGate("getReceptionVisitorsToday", [needle], 15_000) as Promise<Result>,
-    []
+    RECEPTION_LIVE
   );
   const problem = error ?? (data && "error" in data ? data.error : null);
   const res = data && "success" in data ? data : null;

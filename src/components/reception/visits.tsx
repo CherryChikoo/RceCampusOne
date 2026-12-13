@@ -9,7 +9,7 @@ import { CheckCircle2, ClipboardCheck, DoorOpen, KeyRound, Loader2, UserRound } 
 import { useT } from "@/components/providers/language-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Modal, StatCard } from "@/components/ui/primitives";
+import { EmptyState, Modal, StatCard } from "@/components/ui/primitives";
 import { SearchBox } from "@/components/ui/search-box";
 import { DateField } from "@/components/ui/date-field";
 import { useDebounced } from "@/hooks/use-paged-list";
@@ -17,9 +17,10 @@ import { forgetGateData, useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import { cn } from "@/lib/utils";
 import type { ReceptionVisit } from "@/server/actions/reception";
-import { EmptyLine, ErrorCard, Loading, PhonePill, StatusChip, clockOf, whenOf } from "./parts";
+import { RECEPTION_LIVE } from "./warmup";
+import { ErrorCard, Loading, PhonePill, StatusChip, clockOf, whenOf } from "./parts";
 
-const LIVE = ["reception", "visitors", "reg:ADMISSION"];
+const LIVE = RECEPTION_LIVE;
 
 export const OUTCOMES = [
   { id: "FACULTY_BUSY", label: "Faculty busy – message left" },
@@ -290,7 +291,13 @@ export function ReceptionInside() {
       ) : problem && !res ? (
         <ErrorCard message={problem} onRetry={() => void reload()} />
       ) : rows.length === 0 ? (
-        <EmptyLine>{t(needle ? "No visitor matches your search" : "No visitors inside to meet anyone")}</EmptyLine>
+        <Card>
+          <EmptyState
+            icon={<DoorOpen className="h-6 w-6" />}
+            title={t(needle ? "No visitor matches your search" : "No visitors waiting")}
+            description={t(needle ? "Try another name, phone number or faculty." : "Visitors who came to meet a faculty member show here while they are inside.")}
+          />
+        </Card>
       ) : (
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {rows.map((v) => (
@@ -322,19 +329,33 @@ export function ReceptionAttended() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="block min-w-[12rem] space-y-1.5">
-          <span className="text-sm font-semibold text-zinc-400">{t("Day")}</span>
-          <DateField value={date || res?.date || ""} max={res?.date} onChange={(e) => setDate(e.target.value)} className="h-12 w-full rounded-2xl" />
-        </label>
-        {res && <StatCard title={t("Attended")} value={rows.length} icon={<ClipboardCheck />} className="min-w-[10rem] flex-1 sm:flex-none" />}
+      {/* One row: how many were attended, and the day */}
+      <div className="glass-card flex flex-col gap-3 rounded-3xl p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="icon-tile flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
+            <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#b4412c]">{t("Attended")}</p>
+            <p className="text-2xl font-light tabular-nums text-zinc-100">
+              {res ? rows.length : "—"} <span className="text-base font-medium text-zinc-400">{rows.length === 1 ? t("visitor") : t("visitors")}</span>
+            </p>
+          </div>
+        </div>
+        <DateField aria-label={t("Day")} value={date || res?.date || ""} max={res?.date} onChange={(e) => setDate(e.target.value)} className="h-12 w-full rounded-2xl sm:w-60" />
       </div>
       {loading && !res && !problem ? (
         <Loading />
       ) : problem && !res ? (
         <ErrorCard message={problem} onRetry={() => void reload()} />
       ) : rows.length === 0 ? (
-        <EmptyLine>{t("No visitors attended on this day")}</EmptyLine>
+        <Card>
+          <EmptyState
+            icon={<ClipboardCheck className="h-6 w-6" />}
+            title={t("No visitors attended on this day")}
+            description={t("When the faculty is busy or away and Reception attends the visitor, it shows here.")}
+          />
+        </Card>
       ) : (
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {rows.map((v) => (

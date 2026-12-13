@@ -4,6 +4,7 @@ import { DashboardLayout } from "@/components/dashboard/layout";
 import { requireRole, avatarUrlFor } from "@/lib/auth/helpers";
 import { logoutAction } from "@/server/actions/auth";
 import { StoreHydrator } from "@/components/providers/store-hydrator";
+import { ReceptionWarmup } from "@/components/reception/warmup";
 
 /** Reception area: visitors inside (attend + exit code), attended list, faculty, students, today's visitors */
 export default async function ReceptionLayout({ children }: { children: React.ReactNode }) {
@@ -22,6 +23,7 @@ export default async function ReceptionLayout({ children }: { children: React.Re
       roleTitle={roleTitle}
     >
       <StoreHydrator user={{ name: user.name, email: user.email, role: user.role, profileId: user.profileId }} />
+      <ReceptionWarmup />
       {children}
     </DashboardLayout>
   );
