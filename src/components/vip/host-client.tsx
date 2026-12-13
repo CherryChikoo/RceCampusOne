@@ -119,13 +119,13 @@ function GuestCard({
             </Button>
           )}
           {onEdit && (
-            <Button variant="outline" onClick={onEdit} className="h-11">
+            <Button variant="outline" onClick={onEdit} className="h-11 flex-1 sm:flex-none">
               <Pencil className="h-4 w-4" />
               {t("Edit")}
             </Button>
           )}
           {s === "EXPECTED" && onCancel && (
-            <Button variant="ghost" onClick={onCancel} className="h-11 text-red-600 hover:bg-red-50 hover:text-red-700">
+            <Button variant="ghost" onClick={onCancel} className="h-11 flex-1 sm:flex-none text-red-600 hover:bg-red-50 hover:text-red-700">
               <Ban className="h-4 w-4" />
               {t("Cancel visit")}
             </Button>
@@ -414,9 +414,9 @@ function AccessCard() {
       {people.length > 0 && (
         <ul className="mt-4 flex flex-wrap gap-2">
           {people.map((p) => (
-            <li key={p.id} className="inline-flex h-10 items-center gap-2 rounded-full border border-[#e6cf91] bg-[#fdf8ea] pl-4 pr-1.5 text-sm">
-              <span className="font-semibold text-zinc-100">{p.name}</span>
-              {p.title && <span className="hidden text-zinc-500 sm:inline">· {p.title}</span>}
+            <li key={p.id} className="inline-flex h-10 max-w-full items-center gap-2 rounded-full border border-[#e6cf91] bg-[#fdf8ea] pl-4 pr-1.5 text-sm">
+              <span className="min-w-0 truncate font-semibold text-zinc-100">{p.name}</span>
+              {p.title && <span className="hidden truncate text-zinc-500 sm:inline">· {p.title}</span>}
               <button
                 type="button"
                 aria-label={`${t("Remove")} ${p.name}`}
@@ -474,12 +474,13 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 pb-10">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <CrownBadge className="h-12 w-12" />
+      {/* Phones: title, then a full-width button; tablets and up: the button sits at the right */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3 sm:flex-1 sm:items-center">
+          <CrownBadge className="h-11 w-11 sm:h-12 sm:w-12" />
           <div className="min-w-0">
             <h1 className="text-2xl font-light tracking-tight text-zinc-100 sm:text-3xl">{t("VIP guests")}</h1>
-            <p className="text-sm text-zinc-400">{t("Security lets your guest in at once. Add their details before the visit or after the meeting, and mark them out when they leave.")}</p>
+            <p className="max-w-xl text-sm leading-snug text-zinc-400">{t("Security lets your guest in at once. Add the details before or after the meeting, and mark them out when they leave.")}</p>
           </div>
         </div>
         {canAdd && (
@@ -488,7 +489,7 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
               setEditing(null);
               setFormOpen(true);
             }}
-            className="h-11 w-full sm:w-auto"
+            className="h-11 w-full shrink-0 sm:w-auto"
           >
             <Plus className="h-4 w-4" />
             {t("Add VIP guest")}
