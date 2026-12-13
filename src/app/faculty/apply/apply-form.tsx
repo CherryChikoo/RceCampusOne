@@ -18,7 +18,7 @@ import { useAppStore } from "@/stores/app-store";
 import { cn } from "@/lib/utils";
 import { Cell, type FacultyApproverOptions } from "./parts";
 
-const LABEL = "mb-1.5 block text-[13px] font-medium text-zinc-500";
+const LABEL = "mb-1.5 block text-[14px] font-semibold text-zinc-200";
 const INPUT = "h-12 sm:h-12 w-full rounded-2xl! text-[15px] font-semibold text-zinc-100";
 
 function SectionTitle({ icon, children }: { icon: ReactNode; children: ReactNode }) {
@@ -244,10 +244,25 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
     else scanPlan = oneExit(t("You come back at {back}, after college closes at {close}. No return scan needed.", { back: clock12(endTime), close: closeText }));
   }
 
-  // Pre-fill the next quarter hour once on the client (avoids a server / client mismatch)
+  // Pre-fill on the client (avoids a server / client mismatch). Permission going out: the next
+  // quarter hour. Coming in late: one hour after college opens (or the next quarter hour if that
+  // has already passed today); they can change it.
   useEffect(() => {
-    setStartTime((v) => v || nextIstTime(15));
-  }, []);
+    if (!isPermission) {
+      setStartTime((v) => v || nextIstTime(15));
+      return;
+    }
+    if (type === "EXIT") {
+      setStartTime(nextIstTime(15));
+      return;
+    }
+    const [h, m] = collegeOpen.split(":").map(Number);
+    const lateMin = Math.min(h * 60 + m + PERMISSION_MINUTES, 23 * 60 + 45);
+    const late = `${String(Math.floor(lateMin / 60)).padStart(2, "0")}:${String(lateMin % 60).padStart(2, "0")}`;
+    setStartTime(startDate === istDateString() && late <= nextIstTime(1) ? nextIstTime(15) : late);
+    // Only when the request / direction changes, not on every date edit
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPermission, type]);
 
   async function handleSubmit(formData: FormData) {
     if (askWhere && !whereNow) {
@@ -440,7 +455,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
             <>
               <div className="min-w-0">
                 <label htmlFor="startTime" className={LABEL}>
-                  {type === "EXIT" ? t("Going out at") : t("Coming in at")} *
+                  {type === "EXIT" ? t("Going out at") : t("Will arrive at")} *
                 </label>
                 <Time12Input id="startTime" value={startTime} onChange={setStartTime} required />
                 <input type="hidden" name="startTime" value={startTime} />
@@ -602,7 +617,7 @@ type ScanPlan = {
 };
 
 /** What happens at the gate for this request: one scan or two, in plain words */
-/** A big two-way choice card: coral border, tint and tick when chosen; warm-grey border otherwise */
+/** A big two-way choice card: solid coral with a white tick when chosen; white with a warm-grey border otherwise */
 function ChoiceCard({ on, onClick, icon, title, sub }: { on: boolean; onClick: () => void; icon: ReactNode; title: string; sub: string }) {
   return (
     <button
@@ -613,7 +628,7 @@ function ChoiceCard({ on, onClick, icon, title, sub }: { on: boolean; onClick: (
       className={cn(
         "relative flex min-h-[6rem] flex-col items-start justify-center gap-1.5 rounded-2xl border-[1.5px] p-3.5 pr-10 text-left transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.99] sm:p-4 sm:pr-11",
         on
-          ? "border-[#ff634a] bg-[#fff5f2] text-zinc-100 shadow-[0_0_0_1px_#ff634a,0_10px_22px_-16px_rgba(210,52,32,0.6)]"
+          ? "border-[#d23420] bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_12px_24px_-14px_rgba(210,52,32,0.85)]"
           : "border-[#cdc2b8] bg-gradient-to-b from-white to-[#fcfaf8] text-zinc-100 shadow-card hover:border-[#ffb4a6]"
       )}
     >
@@ -622,16 +637,16 @@ function ChoiceCard({ on, onClick, icon, title, sub }: { on: boolean; onClick: (
         aria-hidden="true"
         className={cn(
           "absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-full transition-colors",
-          on ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white" : "border-2 border-[#cdc2b8] bg-white"
+          on ? "bg-white text-[#d23420]" : "border-2 border-[#cdc2b8] bg-white"
         )}
       >
         {on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
       </span>
       <span className="flex items-center gap-2.5 text-[15px] font-semibold">
-        <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors", on ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white" : "bg-zinc-950 text-zinc-400")}>{icon}</span>
-        <span className="text-zinc-100">{title}</span>
+        <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors", on ? "bg-white/20 text-white" : "bg-zinc-950 text-zinc-400")}>{icon}</span>
+        <span className={on ? "text-white" : "text-zinc-100"}>{title}</span>
       </span>
-      <span className="text-[13px] leading-snug text-zinc-400">{sub}</span>
+      <span className={cn("text-[13px] leading-snug", on ? "text-white/85" : "text-zinc-400")}>{sub}</span>
     </button>
   );
 }

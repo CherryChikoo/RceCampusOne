@@ -148,7 +148,7 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
   let sessionLabel: string | null = null;
   if (input.requestType === "ONE_HOUR") {
     const start = input.startTime ? istDateTime(input.startDate, input.startTime) : null;
-    if (!start) return { error: "Choose the time you are going out" };
+    if (!start) return { error: type === "ENTRY" ? "Choose the time you will arrive" : "Choose the time you are going out" };
     if (input.startDate === istDateString() && start.getTime() < nowMs - 5 * 60_000) return { error: "That time has already passed. Choose a later time." };
     expectedExit = start;
     if (type === "EXIT") {
