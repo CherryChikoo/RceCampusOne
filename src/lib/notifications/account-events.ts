@@ -304,3 +304,28 @@ export function notifyDepartmentHods(args: { person: { id: string; name: string 
     }
   });
 }
+
+/** A group of accounts was disabled / enabled at once: every Admin gets ONE summary (never the person who did it) */
+export function notifyAccountsBulkChanged(args: { count: number; disabled: boolean; reason: string; label: string; by: { profileId: string; name: string } }) {
+  later(async () => {
+    try {
+      const admins = (await activeAdmins()).filter((a) => a.id !== args.by.profileId);
+      const key = `acctbulk:${randomUUID()}`;
+      const what = `${args.count} ${args.count === 1 ? "account" : "accounts"}${args.label ? ` (${args.label})` : ""}`;
+      await send(
+        admins.map((a) => ({
+          profileId: a.id,
+          userId: a.userId,
+          kind: "system" as const,
+          level: "IMPORTANT" as const,
+          title: args.disabled ? "Accounts disabled" : "Accounts enabled",
+          body: `${args.by.name} ${args.disabled ? "disabled" : "enabled"} ${what}${args.reason ? `: ${args.reason}` : ""}`,
+          link: null,
+          dedupeKey: key,
+        }))
+      );
+    } catch (err: any) {
+      console.warn("[notify] bulk account notification failed:", err?.message);
+    }
+  });
+}

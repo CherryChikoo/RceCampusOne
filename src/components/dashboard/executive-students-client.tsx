@@ -13,7 +13,10 @@ import { Modal, Badge, EmptyState, StatCard } from "@/components/ui/primitives";
 import { DashboardSkeleton } from "@/components/ui/dashboard-skeleton";
 import type { getExecutiveStudents } from "@/server/actions/executive";
 import { callGate } from "@/lib/gate-call";
-import { useGateData } from "@/lib/gate-cache";
+import { forgetGateData, useGateData } from "@/lib/gate-cache";
+import { getExecutiveStudentGroup } from "@/server/actions/executive";
+import { forgetDisabledNote } from "@/components/users/account-switch";
+import { BulkAccountsBar, BulkAccountsDialog, SelectAllMatching, SelectBox, useAccountSelection } from "@/components/users/bulk-accounts";
 import { DEPARTMENTS, getDepartmentCode, getDepartmentFullName } from "@/lib/constants";
 import {
   GraduationCap,
@@ -30,7 +33,7 @@ import {
 import { dt, PersonCell, RowActions, IconAction } from "@/components/ui/data-table";
 import { StudentHead } from "@/components/students/student-row";
 import { PagerBar } from "@/components/ui/pager-bar";
-import { studyLabel, yearLabel } from "@/lib/students/study";
+import { ordinal, studyLabel, yearLabel } from "@/lib/students/study";
 
 interface Props {
   role: OversightRole;
@@ -79,6 +82,11 @@ export function ExecutiveStudentsClient({ role, roleTitle }: Props) {
   const loading = dir.loading || dir.refreshing;
   const loadError = data ? null : dir.error;
 
+  // Group disable / enable (Director and Dean only); ticks clear when the filters change, not on paging
+  const canBulk = role === "DIRECTOR" || role === "DEAN";
+  const selection = useAccountSelection(JSON.stringify([debouncedSearch, selectedDept, selectedYear, selectedType]));
+  const [bulkMode, setBulkMode] = useState<"disable" | "enable" | null>(null);
+
   const paginatedStudents: any[] = data?.rows ?? [];
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -90,12 +98,27 @@ export function ExecutiveStudentsClient({ role, roleTitle }: Props) {
     return <DashboardSkeleton />;
   }
 
+  const pageIds: string[] = paginatedStudents.map((s: any) => s.profile?.id).filter(Boolean);
+  const pageTicked = pageIds.filter((id) => selection.has(id)).length;
+  const allOnPage = pageIds.length > 0 && pageTicked === pageIds.length;
+  const groupLabel = (() => {
+    const parts = [
+      selectedDept !== "ALL" ? getDepartmentCode(selectedDept) : "",
+      selectedYear !== "ALL" ? `${ordinal(Number(selectedYear))} Year` : "",
+      selectedType === "HOSTELLER" ? "Hostellers" : selectedType === "DAY_SCHOLAR" ? "Day scholars" : "",
+    ].filter(Boolean);
+    if (debouncedSearch) {
+      return parts.length ? `${parts.join(" · ")} · matching "${debouncedSearch}"` : `Students matching "${debouncedSearch}"`;
+    }
+    return parts.join(" · ");
+  })();
+
   const hasFilters = !!(search || selectedDept !== "ALL" || selectedYear !== "ALL" || selectedType !== "ALL");
   const selectClass =
     "h-10 w-full sm:w-auto min-w-0 rounded-full border border-zinc-800 bg-zinc-900 pl-4 pr-8 text-sm text-zinc-200 outline-none transition-colors hover:border-zinc-700 focus:border-orange-500/50 focus:ring-4 focus:ring-orange-500/10 cursor-pointer";
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 lg:space-y-8">
+    <div className={`mx-auto max-w-7xl space-y-6 lg:space-y-8 ${selection.count > 0 ? "pb-24" : ""}`}>
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="min-w-0">
@@ -227,14 +250,42 @@ export function ExecutiveStudentsClient({ role, roleTitle }: Props) {
           />
         ) : (
           <>
+            {canBulk && (
+              <>
+                {/* Phones: the page tick box (the table has it in its head) */}
+                <div className="flex items-center gap-3 border-b border-zinc-800/70 px-6 py-2.5 lg:hidden">
+                  <SelectBox
+                    checked={allOnPage}
+                    partial={pageTicked > 0 && !allOnPage}
+                    onChange={() => selection.setMany(pageIds, !allOnPage)}
+                    label="Select all students on this page"
+                  />
+                  <span className="text-xs font-medium text-zinc-400">Select this page</span>
+                </div>
+                <SelectAllMatching
+                  pageCount={pageIds.length}
+                  selectedCount={selection.count}
+                  total={total}
+                  fetchGroup={() => getExecutiveStudentGroup({ q: debouncedSearch, department: selectedDept, year: selectedYear, studentType: selectedType })}
+                  onPick={selection.replace}
+                />
+              </>
+            )}
             {/* Phones: stacked rows */}
             <ul className="lg:hidden divide-y divide-zinc-800/70 px-4">
               {paginatedStudents.map((student: any) => (
-                <li key={student.id}>
+                <li key={student.id} className="flex items-center gap-3">
+                  {canBulk && student.profile?.id && (
+                    <SelectBox
+                      checked={selection.has(student.profile.id)}
+                      onChange={() => selection.toggle(student.profile.id)}
+                      label={`Select ${student.profile?.name || "student"}`}
+                    />
+                  )}
                   <button
                     type="button"
                     onClick={() => setSelectedStudent(student)}
-                    className="w-full flex items-center gap-3 py-3.5 text-left rounded-2xl px-2 -mx-2 active:bg-zinc-950 [@media(hover:hover)]:hover:bg-zinc-950/70 transition-colors"
+                    className="min-w-0 flex-1 flex items-center gap-3 py-3.5 text-left rounded-2xl px-2 -mx-2 active:bg-zinc-950 [@media(hover:hover)]:hover:bg-zinc-950/70 transition-colors"
                   >
                     <StudentHead s={student} />
                     <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
@@ -248,6 +299,16 @@ export function ExecutiveStudentsClient({ role, roleTitle }: Props) {
               <table className={`${dt.table} min-w-[860px]`}>
                 <thead>
                   <tr>
+                    {canBulk && (
+                      <th className={`${dt.th} w-12`}>
+                        <SelectBox
+                          checked={allOnPage}
+                          partial={pageTicked > 0 && !allOnPage}
+                          onChange={() => selection.setMany(pageIds, !allOnPage)}
+                          label="Select all students on this page"
+                        />
+                      </th>
+                    )}
                     <th className={dt.th}>Student</th>
                     <th className={dt.th}>Department & Year</th>
                     <th className={dt.th}>Residence</th>
@@ -259,6 +320,17 @@ export function ExecutiveStudentsClient({ role, roleTitle }: Props) {
                 <tbody>
                   {paginatedStudents.map((student: any) => (
                     <tr key={student.id} className={dt.trClickable} onClick={() => setSelectedStudent(student)}>
+                      {canBulk && (
+                        <td className={`${dt.td} w-12`}>
+                          {student.profile?.id && (
+                            <SelectBox
+                              checked={selection.has(student.profile.id)}
+                              onChange={() => selection.toggle(student.profile.id)}
+                              label={`Select ${student.profile?.name || "student"}`}
+                            />
+                          )}
+                        </td>
+                      )}
                       {/* Student Name, Roll Number & Email */}
                       <td className={`${dt.td} max-w-[18rem]`}>
                         <PersonCell
@@ -347,6 +419,24 @@ export function ExecutiveStudentsClient({ role, roleTitle }: Props) {
         onPageChange={(p) => setCurrentPage(Math.min(totalPages, Math.max(1, p)))}
         itemLabel="students"
       />
+
+      {canBulk && (
+        <>
+          <BulkAccountsBar count={selection.count} onDisable={() => setBulkMode("disable")} onEnable={() => setBulkMode("enable")} onClear={selection.clear} />
+          <BulkAccountsDialog
+            mode={bulkMode}
+            ids={[...selection.selected]}
+            groupLabel={groupLabel}
+            onClose={() => setBulkMode(null)}
+            onDone={() => {
+              selection.selected.forEach((id) => forgetDisabledNote(id));
+              selection.clear();
+              forgetGateData("exec-students|");
+              void dir.reload();
+            }}
+          />
+        </>
+      )}
 
       {/* Student Details Modal */}
       {selectedStudent && (

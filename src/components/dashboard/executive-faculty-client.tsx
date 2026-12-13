@@ -6,7 +6,8 @@ import { oversightRoleMeta, type OversightRole } from "@/components/dashboard/ov
 
 import React, { useState } from "react";
 import { DashboardSkeleton } from "@/components/ui/dashboard-skeleton";
-import type { getExecutiveFaculty } from "@/server/actions/executive";
+import { getExecutiveFacultyGroup, type getExecutiveFaculty } from "@/server/actions/executive";
+import { BulkAccountsBar, BulkAccountsDialog, SelectAllMatching, SelectBox, useAccountSelection } from "@/components/users/bulk-accounts";
 import { callGate } from "@/lib/gate-call";
 import { useDebounced, usePagedList } from "@/hooks/use-paged-list";
 import { Card } from "@/components/ui/card";
@@ -68,6 +69,10 @@ export function ExecutiveFacultyClient({ role }: ExecutiveFacultyClientProps) {
   const dir = usePagedList<FacultyPage>("exec-faculty", params, () => callGate("getExecutiveFaculty", [params], 20_000));
   const data = dir.data;
 
+  // Group disable / enable; ticks clear when the filters change, not on paging
+  const selection = useAccountSelection(JSON.stringify([debouncedSearch, selectedDept, selectedRole, selectedStatus]));
+  const [bulkMode, setBulkMode] = useState<"disable" | "enable" | null>(null);
+
   const paginatedFaculty: any[] = data?.rows ?? [];
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -81,12 +86,27 @@ export function ExecutiveFacultyClient({ role }: ExecutiveFacultyClientProps) {
 
   const { title: roleTitle, accent: roleAccentBg } = oversightRoleMeta(role);
 
+  const pageIds: string[] = paginatedFaculty.map((f: any) => f.id).filter(Boolean);
+  const pageTicked = pageIds.filter((id) => selection.has(id)).length;
+  const allOnPage = pageIds.length > 0 && pageTicked === pageIds.length;
+  const groupLabel = (() => {
+    const parts = [
+      selectedDept !== "ALL" ? getDepartmentCode(selectedDept) : "",
+      selectedRole === "HOD" ? "HODs" : selectedRole === "FACULTY" ? "Teaching faculty" : "",
+      selectedStatus === "ACTIVE" ? "Active" : selectedStatus === "DISABLED" ? "Disabled" : "",
+    ].filter(Boolean);
+    if (debouncedSearch) {
+      return parts.length ? `${parts.join(" · ")} · matching "${debouncedSearch}"` : `Faculty matching "${debouncedSearch}"`;
+    }
+    return parts.join(" · ");
+  })();
+
   const hasFilters = !!(search || selectedDept !== "ALL" || selectedRole !== "ALL" || selectedStatus !== "ALL");
   const selectClass =
     "h-10 w-full sm:w-auto min-w-0 rounded-full border border-zinc-800 bg-zinc-900 pl-4 pr-8 text-sm text-zinc-200 outline-none transition-colors hover:border-zinc-700 focus:border-orange-500/50 focus:ring-4 focus:ring-orange-500/10 cursor-pointer";
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 lg:space-y-8">
+    <div className={`mx-auto max-w-7xl space-y-6 lg:space-y-8 ${selection.count > 0 ? "pb-24" : ""}`}>
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="min-w-0">
@@ -216,6 +236,27 @@ export function ExecutiveFacultyClient({ role }: ExecutiveFacultyClientProps) {
           />
         ) : (
           <>
+            {canSwitch && (
+              <>
+                {/* Phones: the page tick box (the table has it in its head) */}
+                <div className="flex items-center gap-3 border-b border-zinc-800/70 px-6 py-2.5 lg:hidden">
+                  <SelectBox
+                    checked={allOnPage}
+                    partial={pageTicked > 0 && !allOnPage}
+                    onChange={() => selection.setMany(pageIds, !allOnPage)}
+                    label="Select all people on this page"
+                  />
+                  <span className="text-xs font-medium text-zinc-400">Select this page</span>
+                </div>
+                <SelectAllMatching
+                  pageCount={pageIds.length}
+                  selectedCount={selection.count}
+                  total={total}
+                  fetchGroup={() => getExecutiveFacultyGroup({ q: debouncedSearch, department: selectedDept, role: selectedRole, status: selectedStatus })}
+                  onPick={selection.replace}
+                />
+              </>
+            )}
             {/* Phones: stacked rows */}
             <ul className="lg:hidden divide-y divide-zinc-800/70 px-4">
               {paginatedFaculty.map((f: any) => {
@@ -224,11 +265,14 @@ export function ExecutiveFacultyClient({ role }: ExecutiveFacultyClientProps) {
                 const desig = f.faculty?.designation || (isHOD ? "Head of Department" : "Faculty Member");
                 const empId = f.faculty?.employeeId || "N/A";
                 return (
-                  <li key={f.id}>
+                  <li key={f.id} className="flex items-center gap-3">
+                    {canSwitch && (
+                      <SelectBox checked={selection.has(f.id)} onChange={() => selection.toggle(f.id)} label={`Select ${f.name || "faculty member"}`} />
+                    )}
                     <button
                       type="button"
                       onClick={() => setSelectedFaculty(f)}
-                      className="w-full flex items-center gap-3 py-3 text-left rounded-2xl px-2 -mx-2 active:bg-zinc-950 [@media(hover:hover)]:hover:bg-zinc-950/70 transition-colors"
+                      className="min-w-0 flex-1 flex items-center gap-3 py-3 text-left rounded-2xl px-2 -mx-2 active:bg-zinc-950 [@media(hover:hover)]:hover:bg-zinc-950/70 transition-colors"
                     >
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-500/10 text-orange-400 text-sm font-semibold">
                         {initialsOf(f.name, "FA")}
@@ -264,6 +308,16 @@ export function ExecutiveFacultyClient({ role }: ExecutiveFacultyClientProps) {
               <table className={`${dt.table} min-w-[860px]`}>
                 <thead>
                   <tr>
+                    {canSwitch && (
+                      <th className={`${dt.th} w-12`}>
+                        <SelectBox
+                          checked={allOnPage}
+                          partial={pageTicked > 0 && !allOnPage}
+                          onChange={() => selection.setMany(pageIds, !allOnPage)}
+                          label="Select all people on this page"
+                        />
+                      </th>
+                    )}
                     <th className={dt.th}>Faculty Member</th>
                     <th className={dt.th}>Department</th>
                     <th className={dt.th}>Role & Designation</th>
@@ -283,6 +337,11 @@ export function ExecutiveFacultyClient({ role }: ExecutiveFacultyClientProps) {
 
                     return (
                       <tr key={f.id} className={dt.trClickable} onClick={() => setSelectedFaculty(f)}>
+                        {canSwitch && (
+                          <td className={`${dt.td} w-12`}>
+                            <SelectBox checked={selection.has(f.id)} onChange={() => selection.toggle(f.id)} label={`Select ${f.name || "faculty member"}`} />
+                          </td>
+                        )}
                         {/* Faculty Name, Employee ID & Email */}
                         <td className={`${dt.td} max-w-[18rem]`}>
                           <PersonCell
@@ -344,7 +403,7 @@ export function ExecutiveFacultyClient({ role }: ExecutiveFacultyClientProps) {
                         <td className={dt.tdActions}>
                           <RowActions>
                             <IconAction label="View Record" icon={<Eye />} onClick={() => setSelectedFaculty(f)} />
-                            {canSwitch && !isHOD && (
+                            {canSwitch && (
                               <IconAction
                                 label={isActive(f) ? "Disable" : "Enable"}
                                 icon={isActive(f) ? <Ban /> : <CircleCheck />}
@@ -384,6 +443,24 @@ export function ExecutiveFacultyClient({ role }: ExecutiveFacultyClientProps) {
           dir.reloadAll();
         }}
       />
+
+      {canSwitch && (
+        <>
+          <BulkAccountsBar count={selection.count} onDisable={() => setBulkMode("disable")} onEnable={() => setBulkMode("enable")} onClear={selection.clear} />
+          <BulkAccountsDialog
+            mode={bulkMode}
+            ids={[...selection.selected]}
+            groupLabel={groupLabel}
+            onClose={() => setBulkMode(null)}
+            onDone={() => {
+              selection.selected.forEach((id) => forgetDisabledNote(id));
+              selection.clear();
+              setOverride({});
+              void dir.reloadAll();
+            }}
+          />
+        </>
+      )}
 
       {/* Faculty Details Modal */}
       {selectedFaculty && (
@@ -426,7 +503,7 @@ export function ExecutiveFacultyClient({ role }: ExecutiveFacultyClientProps) {
             {!isActive(selectedFaculty) && (
               <DisabledNote profileId={selectedFaculty.id} info={override[selectedFaculty.id]?.info} className="-mt-2 px-1" />
             )}
-            {canSwitch && selectedFaculty.role === "FACULTY" && (
+            {canSwitch && (selectedFaculty.role === "FACULTY" || selectedFaculty.role === "FACULTY_ADMIN") && (
               <Button
                 variant="outline"
                 size="sm"

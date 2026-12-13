@@ -352,7 +352,7 @@ export async function createUser(formData: FormData) {
  * Who may switch this account on / off (null = allowed, otherwise the reason).
  * - Admin: any account except their own.
  * - HOD: students of their department (as before) and FACULTY of their own department.
- * - Dean / Director: any FACULTY member (never an HOD, Dean, Director or Admin).
+ * - Dean / Director: faculty, HODs and students (never another Dean, Director or Admin).
  */
 async function accountSwitchProblem(
   user: { role: string; userId: string; profileId: string },
@@ -373,7 +373,7 @@ async function accountSwitchProblem(
     return null;
   }
   if (user.role === "DEAN" || user.role === "DIRECTOR") {
-    return profile.role === "FACULTY" ? null : "You can enable or disable faculty members only";
+    return ["FACULTY", "FACULTY_ADMIN", "STUDENT"].includes(profile.role) ? null : "You can enable or disable faculty, HODs and students only";
   }
   return "Not allowed";
 }
@@ -2112,6 +2112,17 @@ export async function changeStaffRole(profileId: string, newRole: string, confir
   revalidatePath("/admin/users");
   const noApprovingDean = (to === "FACULTY_ADMIN" || to === "DEAN" || to === "DIRECTOR") && ownPending > 0 && !reroute;
   return { success: true, role: to, stranded, approvedFacultyPasses, approverRole: from === "DIRECTOR" ? "Principal" : "Dean", noApprovingDean };
+}
+
+/** Everyone matching the Admin users list's search + filters (not Admins, not yourself), for a group disable / enable */
+export async function getUserGroup(roleFilter: string | undefined, filters: UserListFilters | undefined) {
+  const admin = await requireRole("ADMIN");
+  const where: Prisma.ProfileWhereInput = { AND: [usersWhere(roleFilter, filters), { role: { not: "ADMIN" } }, { id: { not: admin.profileId } }] };
+  const [rows, total] = await Promise.all([
+    prisma.profile.findMany({ where, select: { id: true }, orderBy: { name: "asc" }, take: 3000 }),
+    prisma.profile.count({ where }),
+  ]);
+  return { success: true as const, ids: rows.map((r) => r.id), total, capped: total > 3000 };
 }
 
 /** The Admin users list's search + filters as one database condition */

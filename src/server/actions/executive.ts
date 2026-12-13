@@ -56,7 +56,7 @@ const textOf = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 100) :
  * the HOD / faculty / warden "My Students" screens get only their own students
  * (see studentScope). Replaces sending every student with the dashboard data.
  */
-export async function getExecutiveStudents(params: {
+export type ExecStudentParams = {
   page?: number;
   pageSize?: number;
   q?: string;
@@ -69,12 +69,10 @@ export async function getExecutiveStudents(params: {
   section?: string;
   /** "ACTIVE" | "DISABLED" */
   status?: string;
-}) {
-  const user = await requireRole("DIRECTOR", "DEAN", "SECURITY_SUPERVISOR", "ADMIN", "FACULTY_ADMIN", "FACULTY", "WARDEN");
-  const scope = await studentScope(user);
+};
 
-  const pageSize = pageSizeOf(params?.pageSize, 15);
-  const page = pageOf(params?.page);
+/** The students list’s search + filters (inside what this person may see) as one condition */
+function studentsWhere(params: ExecStudentParams, scope: Prisma.StudentWhereInput): Prisma.StudentWhereInput {
   const q = textOf(params?.q);
   const department = typeof params?.department === "string" && params.department !== "ALL" ? params.department.slice(0, 100) : "";
   const year = typeof params?.year === "string" && /^\d{1,2}$/.test(params.year) ? Number(params.year) : null;
@@ -85,7 +83,7 @@ export async function getExecutiveStudents(params: {
   const section = typeof params?.section === "string" && /^[A-Za-z0-9]{1,5}$|^NONE$/.test(params.section) ? params.section : "";
   const status = params?.status === "ACTIVE" || params?.status === "DISABLED" ? params.status : "";
 
-  const where: Prisma.StudentWhereInput = {
+  return {
     AND: [
       scope,
       department ? { department } : {},
@@ -104,6 +102,15 @@ export async function getExecutiveStudents(params: {
       ]),
     ],
   };
+}
+
+export async function getExecutiveStudents(params: ExecStudentParams) {
+  const user = await requireRole("DIRECTOR", "DEAN", "SECURITY_SUPERVISOR", "ADMIN", "FACULTY_ADMIN", "FACULTY", "WARDEN");
+  const scope = await studentScope(user);
+
+  const pageSize = pageSizeOf(params?.pageSize, 15);
+  const page = pageOf(params?.page);
+  const where = studentsWhere(params, scope);
 
   const [rows, total, scopeTotal, active, hostellers, departments] = await Promise.all([
     prisma.student.findMany({
@@ -143,7 +150,7 @@ const FACULTY_ROLES: Prisma.ProfileWhereInput = { role: { in: ["FACULTY", "FACUL
  * at a time (search and filters run in the database). Replaces sending every
  * faculty member with the dashboard data.
  */
-export async function getExecutiveFaculty(params: {
+export type ExecFacultyParams = {
   page?: number;
   pageSize?: number;
   q?: string;
@@ -152,15 +159,14 @@ export async function getExecutiveFaculty(params: {
   role?: string;
   /** "ACTIVE" | "DISABLED" | "ALL" */
   status?: string;
-}) {
-  await requireRole("DIRECTOR", "DEAN", "SECURITY_SUPERVISOR", "ADMIN");
+};
 
-  const pageSize = pageSizeOf(params?.pageSize, 20);
-  const page = pageOf(params?.page);
+/** The faculty list’s search + filters as one condition */
+function facultyWhere(params: ExecFacultyParams): Prisma.ProfileWhereInput {
   const q = textOf(params?.q);
   const department = typeof params?.department === "string" && params.department !== "ALL" ? params.department.slice(0, 100) : "";
 
-  const where: Prisma.ProfileWhereInput = {
+  return {
     AND: [
       FACULTY_ROLES,
       department ? { faculty: { department } } : {},
@@ -176,6 +182,14 @@ export async function getExecutiveFaculty(params: {
       ]),
     ],
   };
+}
+
+export async function getExecutiveFaculty(params: ExecFacultyParams) {
+  await requireRole("DIRECTOR", "DEAN", "SECURITY_SUPERVISOR", "ADMIN");
+
+  const pageSize = pageSizeOf(params?.pageSize, 20);
+  const page = pageOf(params?.page);
+  const where = facultyWhere(params);
 
   const [rows, total, allTotal, active, hods, departments] = await Promise.all([
     prisma.profile.findMany({
@@ -290,4 +304,29 @@ export async function getSupervisorRequests(params: {
 export async function getCampusActivity(dateParam?: string, params?: ActivityPageParams) {
   await requireRole("DIRECTOR", "DEAN", "SECURITY_SUPERVISOR");
   return loadActivityPage(typeof dateParam === "string" ? dateParam : undefined, params, { departments: null, studentMovements: true });
+}
+
+/** Most people "Select all matching" takes at once */
+const GROUP_CAP = 3000;
+
+/** Students matching the list’s filters, for a group disable / enable (Admin, Director, Dean) */
+export async function getExecutiveStudentGroup(params: ExecStudentParams) {
+  const user = await requireRole("DIRECTOR", "DEAN", "ADMIN");
+  const where = studentsWhere(params, await studentScope(user));
+  const [rows, total] = await Promise.all([
+    prisma.student.findMany({ where, select: { profileId: true }, orderBy: { studentRoll: "asc" }, take: GROUP_CAP }),
+    prisma.student.count({ where }),
+  ]);
+  return { success: true as const, ids: rows.map((r) => r.profileId), total, capped: total > GROUP_CAP };
+}
+
+/** Faculty / HODs matching the list’s filters, for a group disable / enable (Admin, Director, Dean) */
+export async function getExecutiveFacultyGroup(params: ExecFacultyParams) {
+  const user = await requireRole("DIRECTOR", "DEAN", "ADMIN");
+  const where: Prisma.ProfileWhereInput = { AND: [facultyWhere(params), { id: { not: user.profileId } }] };
+  const [rows, total] = await Promise.all([
+    prisma.profile.findMany({ where, select: { id: true }, orderBy: { name: "asc" }, take: GROUP_CAP }),
+    prisma.profile.count({ where }),
+  ]);
+  return { success: true as const, ids: rows.map((r) => r.id), total, capped: total > GROUP_CAP };
 }

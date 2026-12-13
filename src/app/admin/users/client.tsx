@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { logoutAction } from "@/server/actions/auth";
 import { 
   deleteUser,
+  getUserGroup,
   getUserDetails,
   assignFacultyToStudent,
   assignWardenToStudent,
@@ -31,21 +32,27 @@ function RowReveal({ open, children }: { open: boolean; children: () => React.Re
   return <LiteFold open={open}>{children}</LiteFold>;
 }
 
-function TapRow({ head, details }: { head: React.ReactNode; details: () => React.ReactNode }) {
+function TapRow({ head, details, lead }: { head: React.ReactNode; details: () => React.ReactNode; lead?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <li className={cn(open && "bg-orange-500/[0.03]")}>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="flex w-full min-w-0 items-center gap-3 px-4 py-3.5 text-left active:bg-zinc-950 sm:px-5 [@media(hover:hover)]:hover:bg-zinc-950/70"
-      >
-        {head}
-        <span className="flex shrink-0 items-center">
-          <ChevronDown className={cn("h-4 w-4 text-zinc-500", open && "rotate-180 text-orange-500")} aria-hidden="true" />
-        </span>
-      </button>
+      <div className="flex items-center">
+        {lead && <div className="flex shrink-0 items-center pl-4 sm:pl-5">{lead}</div>}
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className={cn(
+            "flex w-full min-w-0 flex-1 items-center gap-3 py-3.5 text-left active:bg-zinc-950 [@media(hover:hover)]:hover:bg-zinc-950/70",
+            lead ? "pl-3 pr-4 sm:pr-5" : "px-4 sm:px-5"
+          )}
+        >
+          {head}
+          <span className="flex shrink-0 items-center">
+            <ChevronDown className={cn("h-4 w-4 text-zinc-500", open && "rotate-180 text-orange-500")} aria-hidden="true" />
+          </span>
+        </button>
+      </div>
       <RowReveal open={open}>{details}</RowReveal>
     </li>
   );
@@ -62,6 +69,7 @@ const YEAR_COLOR = [
 const USERS_PAGE_SIZE = 15;
 const usersKey = (role: string, page: number, q = "", f: Record<string, string> = {}) =>
   `users|${role}|${page}` + (q || Object.keys(f).length ? `|${q}|${JSON.stringify(f)}` : "");
+import { BulkAccountsBar, BulkAccountsDialog, SelectAllMatching, SelectBox, useAccountSelection } from "@/components/users/bulk-accounts";
 import { AccountSyncPanel } from "./account-sync-panel";
 import { UserEditModal } from "@/components/users/user-edit-modal";
 import { UserCreateModal } from "@/components/users/user-create-modal";
@@ -174,6 +182,9 @@ export function UserManagementClient({
     forgetGateData("users|");
     void list.reload();
   };
+  // Group disable / enable: ticks clear when the tab, search or filters change, not on paging
+  const selection = useAccountSelection(JSON.stringify([role, q, filters]));
+  const [bulkMode, setBulkMode] = useState<"disable" | "enable" | null>(null);
   const [detailsCache, setDetailsCache] = useState<Record<string, any>>({});
   
 
@@ -374,6 +385,40 @@ export function UserManagementClient({
   const studentTab = role === "STUDENT";
   const deptTab = studentTab || role === "FACULTY" || role === "FACULTY_ADMIN";
   const anyFilter = Object.keys(filters).length > 0;
+
+  // Admins can't be ticked (the server refuses them), nor can your own row
+  const canTick = (u: any) => u.role !== "ADMIN" && u.email !== user.email;
+  const pageIds: string[] = filteredUsers.filter(canTick).map((u: any) => u.id);
+  const pageTicked = pageIds.filter((id) => selection.has(id)).length;
+  const bulkGroupLabel = (() => {
+    const tabName: Record<string, string> = { FACULTY_ADMIN: "HODs", SECURITY_SUPERVISOR: "Security supervisors", ESTATE_MANAGER: "Estate managers", CIVIL_ENGINEER: "Civil engineers", CIVIL_SUPERVISOR: "Civil supervisors" };
+    const f = filters;
+    const parts = [
+      role === "ALL" ? "" : tabName[role] ?? `${role.charAt(0)}${role.slice(1).toLowerCase()}s`,
+      f.department,
+      f.course,
+      f.year ? `${ordinal(Number(f.year))} Year` : "",
+      f.section ? (f.section === "NONE" ? "No section" : `Section ${f.section}`) : "",
+      f.type === "HOSTELLER" ? "Hostellers" : f.type === "DAY_SCHOLAR" ? "Day scholars" : "",
+      f.mentor === "WITH" ? "With mentor" : f.mentor === "WITHOUT" ? "No mentor" : "",
+      f.status === "ACTIVE" ? "Active" : f.status === "DISABLED" ? "Disabled" : f.status === "OUT" ? "Out now" : f.status === "GRADUATED" ? "Graduated" : "",
+    ].filter(Boolean) as string[];
+    if (q) return parts.length ? `${parts.join(" · ")} · matching "${q}"` : `Users matching "${q}"`;
+    return parts.join(" · ");
+  })();
+  /** The tick box in a card's head: the rows of that card on this page */
+  const renderPageTick = (ids: string[]) => {
+    if (ids.length === 0) return null;
+    const on = ids.filter((id) => selection.has(id)).length;
+    return (
+      <SelectBox
+        checked={on === ids.length}
+        partial={on > 0 && on < ids.length}
+        onChange={() => selection.setMany(ids, on !== ids.length)}
+        label="Select all on this page"
+      />
+    );
+  };
 
   // ── Shared visual helpers (markup only) ─────────────────────
   const sectionLabelCls = "flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-zinc-500";
@@ -645,7 +690,7 @@ export function UserManagementClient({
 
   return (
     <>
-      <div className="mx-auto max-w-7xl space-y-6 lg:space-y-8 pb-12">
+      <div className={cn("mx-auto max-w-7xl space-y-6 lg:space-y-8", selection.count > 0 ? "pb-28" : "pb-12")}>
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="min-w-0">
@@ -834,6 +879,18 @@ export function UserManagementClient({
           </div>
         </div>
 
+        {pageIds.length > 0 && (
+          <Card className="overflow-hidden empty:hidden">
+            <SelectAllMatching
+              pageCount={pageIds.length}
+              selectedCount={selection.count}
+              total={usersData.total ?? 0}
+              fetchGroup={() => getUserGroup(role === "ALL" ? undefined : role, { q, ...filters })}
+              onPick={selection.replace}
+            />
+          </Card>
+        )}
+
         {/* Users by role: while the next page / filter loads, the list dims and a coral spinner floats over it */}
         <TableFade busy={list.busy || list.loading} empty={filteredUsers.length === 0}>
         <div className="space-y-6">
@@ -845,6 +902,9 @@ export function UserManagementClient({
               <Card key={role} className="overflow-hidden">
                 <div className="flex items-center gap-2 px-5 sm:px-6 pt-5 pb-3">
                   <span className="h-2 w-2 rounded-full bg-orange-500" />
+                  {renderPageTick(roleUsers.filter(canTick).map((u: any) => u.id)) && (
+                    <span className="mr-2.5 flex items-center">{renderPageTick(roleUsers.filter(canTick).map((u: any) => u.id))}</span>
+                  )}
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-orange-400">
                     {role === "FACULTY" ? "FACULTY" : role === "FACULTY_ADMIN" ? "HOD (HEAD OF DEPARTMENT)" : role === "SECURITY" ? "SECURITY" : role === "SECURITY_SUPERVISOR" ? "SECURITY SUPERVISOR" : role === "ESTATE_MANAGER" ? "ESTATE MANAGER" : role === "CIVIL_ENGINEER" ? "CIVIL ENGINEERS" : role === "CIVIL_SUPERVISOR" ? "CIVIL SUPERVISORS" : role === "RECEPTION" ? "RECEPTION" : role === "DIRECTOR" ? "DIRECTOR" : role === "DEAN" ? "DEAN" : `${role}S`}
                   </h2>
@@ -863,6 +923,7 @@ export function UserManagementClient({
                     return (
                       <TapRow
                         key={u.id}
+                        lead={canTick(u) ? <SelectBox checked={selection.has(u.id)} onChange={() => selection.toggle(u.id)} label={`Select ${u.name}`} /> : undefined}
                         head={
                           <>
                           <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-sm font-semibold", yc ? yc.tile : "bg-orange-500/10 text-[#d23420]")}>
@@ -907,6 +968,7 @@ export function UserManagementClient({
                   <table className={cn(dt.table, "min-w-[760px]")}>
                     <thead>
                       <tr>
+                        <th className={`${dt.th} w-12`} aria-hidden="true" />
                         {role === "STUDENT" ? (
                           <>
                             <th className={dt.th}>Student</th>
@@ -940,6 +1002,9 @@ export function UserManagementClient({
                               }`}
                               title="Click row to view full details"
                             >
+                              <td className={`${dt.td} w-12`}>
+                                {canTick(u) && <SelectBox checked={selection.has(u.id)} onChange={() => selection.toggle(u.id)} label={`Select ${u.name}`} />}
+                              </td>
                               {role === "STUDENT" ? (
                                 <>
                                   <td className={dt.td}>
@@ -996,7 +1061,7 @@ export function UserManagementClient({
 
                             {/* Always here: the details slide open and closed smoothly */}
                             <tr aria-hidden={!isExpanded}>
-                                <td colSpan={role === "STUDENT" ? 4 : 5} className="p-0">
+                                <td colSpan={role === "STUDENT" ? 5 : 6} className="p-0">
                                   <Collapse open={isExpanded} lite>
                                     <div className="pb-3">
                                   <div className="rounded-b-2xl bg-zinc-950/70 px-4 pb-5 pt-1 sm:px-5">
@@ -1052,6 +1117,20 @@ export function UserManagementClient({
         faculty={faculty}
         wardens={wardens}
         gates={gates}
+      />
+
+      <BulkAccountsBar count={selection.count} onDisable={() => setBulkMode("disable")} onEnable={() => setBulkMode("enable")} onClear={selection.clear} />
+      <BulkAccountsDialog
+        mode={bulkMode}
+        ids={[...selection.selected]}
+        groupLabel={bulkGroupLabel}
+        onClose={() => setBulkMode(null)}
+        onDone={() => {
+          selection.selected.forEach((id) => forgetDisabledNote(id));
+          selection.clear();
+          useAppStore.getState().refresh(true, true);
+          refreshList();
+        }}
       />
 
       <AccountSwitchDialog target={switchTarget} onClose={() => setSwitchTarget(null)} onDone={switchDone} />
