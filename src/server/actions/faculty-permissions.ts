@@ -16,6 +16,12 @@ import { getHalfDayTimings } from "@/lib/passes/half-day-config";
 import { getFacultyApproverOptions, type FacultyApproverChoice } from "@/lib/permissions/approver";
 import { facultyRequestDays } from "@/lib/registers/definitions";
 
+/** "16:50" -> "4:50 PM" */
+const hm12 = (hm: string) => {
+  const [h, m] = hm.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+};
+
 const MAX_DAYS_AHEAD = 30;
 const MAX_FACULTY_DAYS = 31;
 
@@ -127,7 +133,8 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
   // Planned times on the pass. Permission: the time they go out + 1 hour. Half-Day CL: the
   // session (Admin's timings): Morning = they come IN when it ends (an Entry pass), Afternoon =
   // they go OUT when it starts (an Exit pass); one gate scan and the pass is closed.
-  let passType: "EXIT" | "ENTRY" = type;
+  // Full-Day / Multiple-Day CL is leave: an Exit pass (scanned only if they leave from college)
+  let passType: "EXIT" | "ENTRY" = input.requestType === "FULL_DAY_CL" || input.requestType === "MULTI_DAY_CL" ? "EXIT" : type;
   let expectedExit: Date | null = null;
   let expectedReturn: Date | null = null;
   let sessionLabel: string | null = null;
@@ -158,15 +165,25 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
     let startHm: string;
     let endHm: string;
     if (input.session === "CUSTOM") {
-      // Own times, within the day. Starting at or before the Morning start = away at the start of
-      // the day: they come IN (scanned at / after the end time). Otherwise they go OUT (at / after the start).
-      if (!input.customStart || !input.customEnd) return { error: "Choose the start and end time" };
-      if (input.customEnd <= input.customStart) return { error: "The end time must be after the start time" };
-      // College hours only
-      if (input.customStart < "09:00" || input.customEnd > "17:00") return { error: "Custom time must be between 9:00 AM and 5:00 PM" };
-      startHm = input.customStart;
-      endHm = input.customEnd;
-      passType = startHm <= timings.morningStart ? "ENTRY" : "EXIT";
+      // Own times within college hours (Admin's timings). Entry: away from the start of the day,
+      // they come IN at the arrival time (one scan). Exit: they go OUT at the leave time and come
+      // back by the back time (a return scan only if that is before college ends).
+      const open = timings.morningStart;
+      const close = timings.afternoonEnd;
+      const outside = `Custom time must be within college hours (${hm12(open)} – ${hm12(close)})`;
+      if (type === "ENTRY") {
+        if (!input.customEnd) return { error: "Choose the time you are coming in" };
+        if (input.customEnd <= open || input.customEnd >= close) return { error: outside };
+        startHm = open;
+        endHm = input.customEnd;
+      } else {
+        if (!input.customStart || !input.customEnd) return { error: "Choose the leave time and the back time" };
+        if (input.customEnd <= input.customStart) return { error: "The back time must be after the leave time" };
+        if (input.customStart < open || input.customEnd > close) return { error: outside };
+        startHm = input.customStart;
+        endHm = input.customEnd;
+      }
+      passType = type;
     } else {
       const morning = input.session === "MORNING";
       startHm = morning ? timings.morningStart : timings.afternoonStart;

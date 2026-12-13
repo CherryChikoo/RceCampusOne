@@ -16,6 +16,7 @@ import { requireRole } from "@/lib/auth/helpers";
 import { canAccessStudent, canViewProfile, getStaffScope } from "@/lib/auth/scope";
 import { passTrip } from "@/lib/passes/return-scan";
 import { getHalfDayTimings } from "@/lib/passes/half-day-config";
+import { collegeHoursOf } from "@/lib/passes/faculty-window";
 import { createSignedPhotoUrls } from "@/lib/storage/storage-admin";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -101,8 +102,8 @@ export async function getPassFullDetails(permissionId: string) {
       ? // An HOD's approverId is their Profile id (not a Faculty id)
         prisma.profile.findUnique({ where: { id: p.approverId }, select: { name: true } }).then((x) => (x ? { name: x.name, designation: null } : null))
       : prisma.faculty.findFirst({ where: { OR: [{ id: p.approverId }, { profileId: p.approverId }] }, select: { designation: true, profile: { select: { name: true } } } }).then((f) => (f ? { name: f.profile.name, designation: f.designation } : null)),
-    // College end time: a faculty 1-hour Permission ending after it is exit only
-    p.requestType === "ONE_HOUR" ? getHalfDayTimings() : Promise.resolve(null),
+    // College hours: a faculty pass coming back after them is exit only
+    p.facultyId && !p.studentId ? getHalfDayTimings() : Promise.resolve(null),
   ]);
   if (!allowed) return { error: "You are not allowed to view this pass" };
 
@@ -149,7 +150,7 @@ export async function getPassFullDetails(permissionId: string) {
       status: p.status,
       passKind: p.passKind,
       // Exit only / Entry only / Exit and entry (back on the same QR)
-      trip: passTrip(p, timings?.afternoonEnd),
+      trip: passTrip(p, timings ? collegeHoursOf(timings) : undefined),
       purpose: p.purpose,
       destination: p.destination,
       remarks: p.remarks,

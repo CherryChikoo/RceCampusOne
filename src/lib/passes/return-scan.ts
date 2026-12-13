@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { hourEndsAfterCollege } from "@/lib/passes/faculty-window";
+import { facultyNeedsReturn, type CollegeHours } from "@/lib/passes/faculty-window";
 
 /**
  * One pass for the whole trip: security scans the QR when the person leaves,
@@ -55,14 +55,20 @@ export function passTrip(
     studentId?: string | null;
     approverType?: string | null;
     expectedReturn?: Date | string | null;
+    status?: string | null;
   },
-  /** College end time "HH:MM": a faculty 1-hour Permission ending at / after it is exit only */
-  collegeEndHm?: string
+  /** College hours (Admin's timings): a faculty pass coming back after them is exit only */
+  hours?: CollegeHours
 ): "ENTRY" | "EXIT" | "BOTH" {
   if (p.type === "ENTRY") return "ENTRY";
-  if (p.passKind === "HOSTEL" || p.requestType === "HALF_DAY_CL") return "EXIT";
-  if (collegeEndHm && p.facultyId && !p.studentId && p.requestType === "ONE_HOUR" && p.expectedReturn && hourEndsAfterCollege(new Date(p.expectedReturn), collegeEndHm)) return "EXIT";
-  if (p.facultyId && !p.studentId) return "BOTH";
+  if (p.passKind === "HOSTEL") return "EXIT";
+  if (p.facultyId && !p.studentId) {
+    // Scanned out and still open: the exit scan already decided a return is due
+    if (p.status === "EXITED") return "BOTH";
+    if (p.requestType === "FULL_DAY_CL" || p.requestType === "MULTI_DAY_CL") return "EXIT";
+    if (!hours) return p.requestType === "HALF_DAY_CL" ? "EXIT" : "BOTH";
+    return facultyNeedsReturn(p, hours) ? "BOTH" : "EXIT";
+  }
   return p.studentId && p.approverType === "WARDEN" ? "BOTH" : "EXIT";
 }
 

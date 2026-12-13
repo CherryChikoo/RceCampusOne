@@ -6,25 +6,50 @@
  * - Permission (ONE_HOUR): expectedExit = the time they plan to go out (or come in, for an
  *   Entry pass), expectedReturn = that + 1 hour (Exit pass only). At the exit scan both are
  *   moved to start FROM THE SCAN (late exit).
- * - Half-Day CL: expectedExit / expectedReturn = the session window (Admin sets the timings).
- *   Morning = an ENTRY pass (they come in when the session ends), Afternoon = an EXIT pass
- *   (they leave when it starts). One scan and the pass is closed.
+ * - Half-Day CL: expectedExit / expectedReturn = the window (Admin sets the timings).
+ *   Entry: Morning off / Custom arrival (they come in at the end time, one scan).
+ *   Exit: Afternoon off / Custom leave + back (a return scan only if back inside college hours).
+ * - OD: start and end; Entry = starts outside, comes in at the end time.
+ * Return scans: see facultyNeedsReturn.
  */
 
 export const PERMISSION_MINUTES = 60;
 
+/** College hours (Admin's timings): starts at the Morning start, ends at the Afternoon end. "HH:MM" */
+export type CollegeHours = { startHm: string; endHm: string };
+export const collegeHoursOf = (t: HalfDayTimings): CollegeHours => ({ startHm: t.morningStart, endHm: t.afternoonEnd });
+
+const minutesOf = (hm: string) => {
+  const [h, m] = hm.split(":").map(Number);
+  return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : NaN;
+};
+
+/** Coming back at this moment falls inside college hours (start ≤ time < end) of its own IST day */
+export function insideCollegeHours(at: Date, hours: CollegeHours): boolean {
+  const ist = new Date(at.getTime() + 330 * 60_000);
+  const minute = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  const start = minutesOf(hours.startHm);
+  const end = minutesOf(hours.endHm);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return true;
+  return minute >= start && minute < end;
+}
+
 /**
- * Faculty 1-hour Permission going out late in the day: when its hour ends at or after the college
- * end time (Admin's afternoon end, e.g. 4:50 PM), they need not come back that day — the exit scan
- * closes the pass (one scan, like a Half-Day CL). collegeEndHm = "HH:MM".
+ * THE faculty rule: an Exit pass needs a return scan only when they come back while college is
+ * still open. Otherwise the exit scan closes it (one scan).
+ * - 1-Hour: back = 1 hour after the exit scan (returnAt), e.g. 4:00 PM out -> 5:00 PM, after 4:50: one scan
+ * - Half-Day CL / OD: back = the end time chosen (Afternoon off ends at college end: one scan)
+ * - Full-Day / Multiple-Day CL: leave, never a return scan (the exit scan is only when they leave from college)
+ * Entry passes are always one scan (when they come in).
  */
-export function hourEndsAfterCollege(returnAt: Date, collegeEndHm: string): boolean {
-  const [h, m] = collegeEndHm.split(":").map(Number);
-  if (!Number.isFinite(h) || !Number.isFinite(m)) return false;
-  // The IST day of the return time, then the college end on that day
-  const ist = new Date(returnAt.getTime() + 330 * 60_000);
-  const dayStartUtc = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - 330 * 60_000;
-  return returnAt.getTime() >= dayStartUtc + (h * 60 + m) * 60_000;
+export function facultyNeedsReturn(p: PassLike, hours: CollegeHours, returnAt?: Date | null): boolean {
+  if (p.type === "ENTRY") return false;
+  if (p.requestType === "FULL_DAY_CL" || p.requestType === "MULTI_DAY_CL") return false;
+  if (p.requestType === "ONE_HOUR" || p.requestType === "HALF_DAY_CL" || p.requestType === "OD") {
+    const back = returnAt ?? (p.expectedReturn ? new Date(p.expectedReturn) : null);
+    return !!back && insideCollegeHours(back, hours);
+  }
+  return true;
 }
 /** Permission: the gate accepts the scan from this long before the planned start */
 export const EARLY_SCAN_GRACE_MINUTES = 15;
@@ -89,6 +114,8 @@ export function facultyWindowText(p: PassLike): string | null {
 
 /** The moment this pass is meant to be scanned at the gate (null = no planned time) */
 export function plannedScanAt(p: PassLike): Date | null {
+  // OD that starts outside: they come in at the end time
+  if (p.requestType === "OD" && p.type === "ENTRY") return p.expectedReturn ? new Date(p.expectedReturn) : null;
   // Permission, and OD (start time of the first day; no early limit)
   if (p.requestType === "ONE_HOUR" || p.requestType === "OD") return p.expectedExit ? new Date(p.expectedExit) : null;
   if (p.requestType === "HALF_DAY_CL") {

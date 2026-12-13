@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Briefcase, Building2, CalendarDays, CheckCircle2, CalendarRange, ClipboardList, Check, Clock, Moon, SlidersHorizontal, Sun, LogIn, LogOut, Send, UserCheck } from "lucide-react";
+import { Briefcase, Building2, CalendarDays, CheckCircle2, CalendarRange, ClipboardList, Check, Clock, Moon, ScanLine, SlidersHorizontal, Sun, LogIn, LogOut, Send, UserCheck } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -124,8 +124,9 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
   const [endTime, setEndTime] = useState<string>("17:00");
   const [customStart, setCustomStart] = useState<string>(halfDay.afternoonStart);
   const [customEnd, setCustomEnd] = useState<string>(halfDay.afternoonEnd);
-  // Custom half day: within college hours, 9:00 AM – 5:00 PM
-  const customOutside = !!customStart && !!customEnd && (customStart < "09:00" || customEnd > "17:00");
+  // College hours (Admin's timings): the Morning start to the Afternoon end
+  const collegeOpen = halfDay.morningStart;
+  const collegeClose = halfDay.afternoonEnd;
   const [odSeveral, setOdSeveral] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -139,6 +140,16 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
   const isOd = requestType === "OD";
   const isPermission = requestType === "ONE_HOUR";
   const isHalfDay = requestType === "HALF_DAY_CL";
+  // Full-Day / Multiple-Day CL: leave, not a trip (always an Exit pass, no Exit / Entry switch)
+  const isLeave = requestType === "FULL_DAY_CL" || requestType === "MULTI_DAY_CL";
+  const direction: "EXIT" | "ENTRY" = isLeave ? "EXIT" : type;
+  // Half-Day CL custom: Entry = arrival time only; Exit = leave time and back time, inside college hours
+  const customOutside =
+    isHalfDay &&
+    session === "CUSTOM" &&
+    (type === "ENTRY"
+      ? !!customEnd && (customEnd <= collegeOpen || customEnd >= collegeClose)
+      : !!customStart && !!customEnd && (customStart < collegeOpen || customEnd > collegeClose));
   const isMultiDay = requestType === "MULTI_DAY_CL" || (isOd && odSeveral);
   const days = facultyRequestDays(requestType, startDate, isMultiDay ? endDate || startDate : startDate);
   // The time shown to the faculty: Permission window, or the chosen half of the day
@@ -149,16 +160,81 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
   const backByMinutes = startTime ? Number(startTime.slice(0, 2)) * 60 + Number(startTime.slice(3)) + PERMISSION_MINUTES : null;
   // The hour ends at / after the college end time (Admin's afternoon end): no return needed that day
   const collegeEndMinutes = Number(halfDay.afternoonEnd.slice(0, 2)) * 60 + Number(halfDay.afternoonEnd.slice(3));
-  const noReturn = type === "EXIT" && backByMinutes !== null && backByMinutes >= collegeEndMinutes;
+  const collegeStartMinutes = Number(collegeOpen.slice(0, 2)) * 60 + Number(collegeOpen.slice(3));
+  const noReturn = type === "EXIT" && backByMinutes !== null && (backByMinutes >= collegeEndMinutes || backByMinutes < collegeStartMinutes);
   const backBy =
     backByMinutes === null || backByMinutes >= 24 * 60
       ? ""
       : clock12(`${String(Math.floor(backByMinutes / 60)).padStart(2, "0")}:${String(backByMinutes % 60).padStart(2, "0")}`);
-  const sessions: { value: "MORNING" | "AFTERNOON" | "CUSTOM"; label: string; icon: ReactNode; range: string }[] = [
-    { value: "MORNING" as const, label: t("Morning"), icon: <Sun className="h-5 w-5" />, range: `${clock12(halfDay.morningStart)} – ${clock12(halfDay.morningEnd)}` },
-    { value: "AFTERNOON" as const, label: t("Afternoon"), icon: <Moon className="h-5 w-5" />, range: `${clock12(halfDay.afternoonStart)} – ${clock12(halfDay.afternoonEnd)}` },
-    { value: "CUSTOM", label: t("Custom"), icon: <SlidersHorizontal className="h-5 w-5" />, range: customStart && customEnd ? `${clock12(customStart)} – ${clock12(customEnd)}` : "—" },
-  ];
+  // Half-Day CL follows the switch: Entry = the morning off (come in later), Exit = the afternoon off (leave early)
+  const sessions: { value: "MORNING" | "AFTERNOON" | "CUSTOM"; label: string; icon: ReactNode; range: string }[] =
+    type === "ENTRY"
+      ? [
+          { value: "MORNING", label: t("Morning off"), icon: <Sun className="h-5 w-5" />, range: t("Come in at {time}", { time: clock12(halfDay.morningEnd) }) },
+          { value: "CUSTOM", label: t("Custom"), icon: <SlidersHorizontal className="h-5 w-5" />, range: customEnd ? t("Come in at {time}", { time: clock12(customEnd) }) : "—" },
+        ]
+      : [
+          { value: "AFTERNOON", label: t("Afternoon off"), icon: <Moon className="h-5 w-5" />, range: t("Leave at {time}", { time: clock12(halfDay.afternoonStart) }) },
+          { value: "CUSTOM", label: t("Custom"), icon: <SlidersHorizontal className="h-5 w-5" />, range: customStart && customEnd ? `${clock12(customStart)} – ${clock12(customEnd)}` : "—" },
+        ];
+  // The switch moved: a Morning / Afternoon choice follows it (Custom stays Custom)
+  const [sessionFor, setSessionFor] = useState(type);
+  if (sessionFor !== type) {
+    setSessionFor(type);
+    if (session !== "CUSTOM") setSession(type === "ENTRY" ? "MORNING" : "AFTERNOON");
+    if (type === "ENTRY" && customEnd >= collegeClose) setCustomEnd(halfDay.morningEnd);
+  }
+  // What happens at the gate for the request as filled in now (the same rule as the server: see facultyNeedsReturn)
+  const toMin = (hm: string) => (hm ? Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3)) : NaN);
+  const insideHours = (min: number) => min >= collegeStartMinutes && min < collegeEndMinutes;
+  const closeText = clock12(collegeClose);
+  const twoScans = (leaveAt: string, back: string): ScanPlan => ({
+    kind: "TWO",
+    title: t("Two scans: exit and return"),
+    detail: t("Show your QR at the gate when you leave, and again when you come back."),
+    steps: [
+      { icon: "OUT", text: leaveAt ? t("Exit scan at {time}", { time: leaveAt }) : t("Exit scan when you leave") },
+      { icon: "IN", text: t("Return scan by {time}", { time: back }) },
+    ],
+  });
+  const oneExit = (detail: string): ScanPlan => ({ kind: "ONE_EXIT", title: t("One exit scan only"), detail, steps: [] });
+  const oneEntry = (at: string): ScanPlan => ({
+    kind: "ENTRY",
+    title: t("One entry scan"),
+    detail: at ? t("Come in at {time} and show your QR at the gate. Nothing else to scan.", { time: at }) : t("Show your QR at the gate when you come in. Nothing else to scan."),
+    steps: [],
+  });
+  let scanPlan: ScanPlan | null = null;
+  if (isLeave) {
+    scanPlan = {
+      kind: "LEAVE",
+      title: t("No return scan"),
+      detail: t("If you are in college when your leave starts, show your QR at the gate as you leave (one scan). Not coming in? No scan is needed."),
+      steps: [],
+    };
+  } else if (isPermission) {
+    if (type === "ENTRY") scanPlan = oneEntry(startTime ? clock12(startTime) : "");
+    else if (backByMinutes !== null)
+      scanPlan = noReturn
+        ? oneExit(t("Your hour ends at {back}, after college closes at {close}. No return scan needed.", { back: backBy || "—", close: closeText }))
+        : { ...twoScans(startTime ? clock12(startTime) : "", backBy), detail: t("Your 1 hour counts from the exit scan.") };
+  } else if (isHalfDay) {
+    if (type === "ENTRY") scanPlan = oneEntry(clock12(session === "CUSTOM" ? customEnd || halfDay.morningEnd : halfDay.morningEnd));
+    else if (session === "CUSTOM" && customStart && customEnd && insideHours(toMin(customEnd)))
+      scanPlan = twoScans(clock12(customStart), clock12(customEnd));
+    else
+      scanPlan = oneExit(
+        t("You leave at {time} and are off until college closes at {close}. No return scan needed.", {
+          time: clock12(session === "CUSTOM" && customStart ? customStart : halfDay.afternoonStart),
+          close: closeText,
+        })
+      );
+  } else if (isOd && startTime && endTime) {
+    if (type === "ENTRY") scanPlan = oneEntry(clock12(endTime));
+    else if (insideHours(toMin(endTime))) scanPlan = twoScans(clock12(startTime), isMultiDay && endDate ? `${clock12(endTime)} · ${endDate.split("-").reverse().slice(0, 2).join("/")}` : clock12(endTime));
+    else scanPlan = oneExit(t("You come back at {back}, after college closes at {close}. No return scan needed.", { back: clock12(endTime), close: closeText }));
+  }
+
   // Pre-fill the next quarter hour once on the client (avoids a server / client mismatch)
   useEffect(() => {
     setStartTime((v) => v || nextIstTime(15));
@@ -168,7 +244,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
     setLoading(true);
     setError(null);
     try {
-      const result = await createFacultyPermissionRequest(formData, type);
+      const result = await createFacultyPermissionRequest(formData, direction);
       if (result?.error) {
         setError(result.error);
       } else if (result?.success) {
@@ -219,7 +295,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
         <SectionTitle icon={<ClipboardList />}>{t("Request details")}</SectionTitle>
 
         {/* Exit / Entry: the coral pill slides under the chosen side */}
-        {!isHalfDay && (
+        {!isLeave && (
         <div role="group" aria-label={t("Pass type")} className="relative isolate grid grid-cols-2 gap-1.5 rounded-full border border-orange-500/15 bg-white p-1.5 shadow-[inset_0_1px_2px_rgba(16,24,40,0.06)]">
           <span
             aria-hidden="true"
@@ -344,15 +420,10 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
                 <div className="min-w-0">
                   <p className={LABEL}>{t("Back by")}</p>
                   {noReturn ? (
-                    // Ends after college hours: one exit scan, no return that day
-                    <div className="flex min-h-12 items-center gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-50 px-4 py-2 text-[14px] font-semibold text-emerald-800">
+                    // After college hours: no return (the scan card below explains)
+                    <div className="flex h-12 items-center gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-50 px-4 text-[15px] font-semibold text-emerald-800">
                       <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-                      <span>
-                        {t("No return needed")}
-                        <span className="block text-xs font-medium text-emerald-700/80">
-                          {t("Ends after college hours ({time}): one exit scan only", { time: clock12(halfDay.afternoonEnd) })}
-                        </span>
-                      </span>
+                      {t("Not needed")}
                     </div>
                   ) : (
                     <div className="flex h-12 items-center gap-2 rounded-2xl bg-zinc-950 px-4 text-[15px] font-semibold text-zinc-100">
@@ -378,7 +449,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
             </div>
             <div className="min-w-0">
               <label htmlFor="endTime" className={LABEL}>
-                {t("End time")} *
+                {type === "ENTRY" ? t("Coming in at") : t("End time")} *
               </label>
               <Time12Input id="endTime" value={endTime} onChange={setEndTime} required />
               <input type="hidden" name="endTime" value={endTime} />
@@ -390,7 +461,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
         {isHalfDay && (
           <fieldset className="min-w-0 space-y-3">
             <legend className="sr-only">{t("Session")}</legend>
-            {/* Morning and Afternoon side by side; Custom on its own line below them */}
+            {/* The half (Morning off / Afternoon off) and Custom side by side */}
             <div className="grid grid-cols-1 gap-2.5 min-[480px]:grid-cols-2">
               {sessions.map((o) => {
                 const on = session === o.value;
@@ -398,7 +469,6 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
                   <label
                     key={o.value}
                     className={cn(
-                      o.value === "CUSTOM" && "min-[480px]:col-span-2",
                       "relative flex min-h-[68px] cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3 transition-[border-color,background-color,box-shadow]",
                       on ? "border-[#f2492f] bg-orange-500/[0.09] shadow-[0_10px_22px_-16px_rgba(207,62,37,0.6)]" : "border-zinc-800 bg-white hover:border-orange-500/40"
                     )}
@@ -427,17 +497,19 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
             </div>
             {session === "CUSTOM" && (
               <>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="min-w-0">
-                  <label htmlFor="customStart" className={LABEL}>
-                    {t("Start time")} *
-                  </label>
-                  <Time12Input id="customStart" value={customStart} onChange={setCustomStart} required />
-                  <input type="hidden" name="customStart" value={customStart} />
-                </div>
+              <div className={cn("grid grid-cols-1 gap-4", type === "EXIT" && "sm:grid-cols-2")}>
+                {type === "EXIT" && (
+                  <div className="min-w-0">
+                    <label htmlFor="customStart" className={LABEL}>
+                      {t("Leave at")} *
+                    </label>
+                    <Time12Input id="customStart" value={customStart} onChange={setCustomStart} required />
+                    <input type="hidden" name="customStart" value={customStart} />
+                  </div>
+                )}
                 <div className="min-w-0">
                   <label htmlFor="customEnd" className={LABEL}>
-                    {t("End time")} *
+                    {type === "EXIT" ? t("Back by") : t("Coming in at")} *
                   </label>
                   <Time12Input id="customEnd" value={customEnd} onChange={setCustomEnd} required />
                   <input type="hidden" name="customEnd" value={customEnd} />
@@ -445,13 +517,16 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
               </div>
               {customOutside && (
                 <p role="alert" className="text-sm font-semibold text-red-600">
-                  {t("Custom time must be between 9:00 AM and 5:00 PM")}
+                  {t("Custom time must be within college hours ({start} – {end})", { start: clock12(collegeOpen), end: clock12(collegeClose) })}
                 </p>
               )}
               </>
             )}
           </fieldset>
         )}
+
+        {/* What happens at the gate: one scan or two */}
+        <ScanPlanCard plan={scanPlan} />
 
         <div>
           <label htmlFor="reason" className={LABEL}>
@@ -480,11 +555,68 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
             t("Submitting…")
           ) : (
             <>
-              {isHalfDay ? t("Submit request") : type === "EXIT" ? t("Submit exit request") : t("Submit entry request")} <Send className="h-4 w-4" aria-hidden="true" />
+              {isLeave ? t("Submit request") : type === "EXIT" ? t("Submit exit request") : t("Submit entry request")} <Send className="h-4 w-4" aria-hidden="true" />
             </>
           )}
         </Button>
       </div>
     </form>
+  );
+}
+
+type ScanPlan = {
+  /** TWO: exit + return · ONE_EXIT: the exit scan closes it · ENTRY: one scan coming in · LEAVE: CL, scan only if leaving from college */
+  kind: "TWO" | "ONE_EXIT" | "ENTRY" | "LEAVE";
+  title: string;
+  detail: string;
+  steps: { icon: "OUT" | "IN"; text: string }[];
+};
+
+/** What happens at the gate for this request: one scan or two, in plain words */
+function ScanPlanCard({ plan }: { plan: ScanPlan | null }) {
+  const t = useT();
+  if (!plan) return null;
+  const calm = plan.kind !== "TWO";
+  return (
+    <div
+      aria-live="polite"
+      className={cn(
+        "rounded-3xl border p-4 sm:p-5",
+        calm ? "border-emerald-500/25 bg-gradient-to-br from-emerald-50 to-white" : "border-orange-500/25 bg-gradient-to-br from-orange-50 to-white"
+      )}
+    >
+      <p className={cn("mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider", calm ? "text-emerald-700" : "text-orange-700")}>
+        <ScanLine className="h-4 w-4" aria-hidden="true" />
+        {t("At the gate")}
+      </p>
+      <div className="flex items-start gap-3.5">
+        <span
+          className={cn(
+            "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white",
+            calm
+              ? "bg-gradient-to-b from-emerald-500 to-emerald-600 shadow-[0_10px_20px_-12px_rgba(5,150,105,0.8)]"
+              : "bg-gradient-to-b from-[#ff6a55] to-[#d23420] shadow-[0_10px_20px_-12px_rgba(210,52,32,0.8)]"
+          )}
+          aria-hidden="true"
+        >
+          {plan.kind === "ENTRY" ? <LogIn className="h-6 w-6" /> : plan.kind === "TWO" ? <ScanLine className="h-6 w-6" /> : <CheckCircle2 className="h-6 w-6" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[17px] font-semibold leading-snug text-zinc-100">{plan.title}</p>
+          <p className="mt-1 text-[14px] leading-relaxed text-zinc-300">{plan.detail}</p>
+        </div>
+      </div>
+      {plan.steps.length > 0 && (
+        <ol className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {plan.steps.map((step, i) => (
+            <li key={i} className="flex min-h-12 items-center gap-3 rounded-2xl border border-orange-500/15 bg-white px-3.5 py-2.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-500/10 text-sm font-semibold text-orange-700">{i + 1}</span>
+              {step.icon === "OUT" ? <LogOut className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" /> : <LogIn className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />}
+              <span className="min-w-0 text-[15px] font-semibold text-zinc-100">{step.text}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }
