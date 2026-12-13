@@ -51,7 +51,9 @@ import {
   Receipt,
   Truck,
   Home,
+  Crown,
 } from "lucide-react";
+import { useVipPage } from "@/lib/vip/use-vip-nav";
 import { useEstateReminders } from "@/lib/estate-reminders";
 import { securityTabFor } from "@/lib/security-tab";
 
@@ -278,6 +280,8 @@ export function DashboardLayout({
     const st = s.data?.dashboard?.stats;
     return Math.max(0, (Number(st?.facultyPending) || 0) + (Number(st?.studentPending) || 0));
   });
+  // VIP Protocol: "VIP guests" after My Visitors for those who can add VIP guests
+  const vipPage = useVipPage(role);
   let navItems: NavItem[] = [];
   if (role === "ADMIN") navItems = adminNavItems;
   else if (role === "FACULTY") {
@@ -312,6 +316,12 @@ export function DashboardLayout({
   const handleNavigation = () => {
     setSidebarOpen(false);
   };
+
+  if (vipPage && !navItems.some((i) => i.href === vipPage)) {
+    const at = navItems.findIndex((i) => i.href.endsWith("/my-visitors"));
+    const item: NavItem = { label: "VIP guests", href: vipPage, icon: <Crown className="h-5 w-5" /> };
+    navItems = at >= 0 ? [...navItems.slice(0, at + 1), item, ...navItems.slice(at + 1)] : [...navItems, item];
+  }
 
   // Security and the Civil Supervisor: simple screens, the bottom bar is their navigation on every size
   const simpleBar = role === "SECURITY" || role === "CIVIL_SUPERVISOR";

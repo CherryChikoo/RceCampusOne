@@ -208,6 +208,7 @@ export function RegistersHub({
   canBuild = false,
   only,
   footer,
+  lead,
   securityHidden = [],
 }: {
   viewer: RegisterViewer;
@@ -224,6 +225,8 @@ export function RegistersHub({
   only?: { title: string; keys: string[] };
   /** Extra tiles after the books (e.g. Gate Logs on the Passes tab) */
   footer?: React.ReactNode;
+  /** A tile before the books (Security: the VIP guests register) */
+  lead?: React.ReactNode;
   /** Registers switched off for Security (Admin / Supervisor see them marked "Disabled for Security") */
   securityHidden?: string[];
 }) {
@@ -388,6 +391,8 @@ export function RegistersHub({
           </div>
         )}
       </div>
+
+      {lead && !accessView ? lead : null}
 
       {/* Security access: the switches, in place of the register cards */}
       {canBuild && accessView && (

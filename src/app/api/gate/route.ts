@@ -64,6 +64,7 @@ import { getUsers, getActivityData, getAccountSyncStatus } from "@/server/action
 import { getPassFullDetails } from "@/server/actions/pass-details";
 import { getGuardFormLookups, getGuardPinBook, getGateTabletInfo } from "@/server/actions/gate-tablet";
 import { getReceptionFaculty, getReceptionStudents, getReceptionVisitorsToday } from "@/server/actions/reception-directory";
+import { getVipAccess, getMyVipGuests, getVipRegister, saveVipGuest, markVipLeft, cancelVipGuest, getVipAccessList, searchVipCandidates, setVipAccess } from "@/server/actions/vip";
 import { getReceptionInside, getReceptionAttended, receptionAttend } from "@/server/actions/reception";
 import { listCourses, listStudentDepartments, getLastPromotion, listGraduates, listPromotionStudents, previewPromotion } from "@/server/actions/promotion";
 import { getCampusActivity, getExecutiveFaculty, getExecutiveStudents } from "@/server/actions/executive";
@@ -224,6 +225,15 @@ const GATE_FUNCTIONS = {
   getGateTabletInfo,
   // Reception: faculty, student and today's visitor lookups (read only)
   getReceptionFaculty,
+  getVipAccess,
+  getMyVipGuests,
+  getVipRegister,
+  saveVipGuest,
+  markVipLeft,
+  cancelVipGuest,
+  getVipAccessList,
+  searchVipCandidates,
+  setVipAccess,
   getReceptionStudents,
   getReceptionVisitorsToday,
   // Reception: visitors inside, attend (outcome + note, then the exit code), attended list

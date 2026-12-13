@@ -320,3 +320,32 @@ export function notifyVisitorForHost(hostProfileId: string | null | undefined, v
     }
   });
 }
+
+/** A VIP guest was added: every on-roll guard gets an Important notification (opens the VIP register) */
+export function notifyGuardsVipGuest(g: { id: string; guestName: string; hostName: string; visitAt: Date }) {
+  later(async () => {
+    try {
+      const guards = await prisma.profile.findMany({ where: { role: "SECURITY", active: true }, select: { id: true, userId: true } });
+      if (!guards.length) return;
+      const when = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).format(g.visitAt);
+      const day = shortDate(g.visitAt);
+      const today = shortDate(new Date());
+      const future = g.visitAt.getTime() > Date.now();
+      await saveNotifications(
+        guards.map((p) => ({
+          profileId: p.id,
+          userId: p.userId,
+          kind: "visitor" as const,
+          level: "IMPORTANT" as const,
+          title: future ? "VIP guest expected" : "VIP guest inside",
+          body: `${g.guestName} · meeting ${g.hostName} · ${day === today ? when : `${day}, ${when}`}`,
+          link: "/security/vip",
+          dedupeKey: `vip:${g.id}`,
+        })),
+        pingUsers
+      );
+    } catch (err: any) {
+      console.warn("[notify] VIP notification failed:", err?.message);
+    }
+  });
+}

@@ -713,3 +713,41 @@ model NotificationPreference {
 
   @@map("notification_preferences")
 }
+
+/// VIP Protocol: a guest of a Director / Dean / Admin (or a login Admin allowed). Security lets
+/// them in at once (the host is called); the host fills the details — before the visit or after
+/// the meeting — and marks them out. Every guard sees them in the VIP register.
+/// The tables also make themselves on first use (src/lib/vip/tables.ts).
+model VipGuest {
+  id           String    @id @default(uuid())
+  /// Short number shown as VIP-0001
+  ref          Int       @unique @default(autoincrement())
+  hostId       String    @map("host_id")
+  guestName    String    @map("guest_name")
+  designation  String
+  organisation String?
+  phone        String?
+  people       Int       @default(1)
+  purpose      String
+  vehicleNo    String?   @map("vehicle_no")
+  notes        String?
+  visitAt      DateTime  @map("visit_at")
+  durationMin  Int       @map("duration_min")
+  leftAt       DateTime? @map("left_at")
+  cancelledAt  DateTime? @map("cancelled_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@index([visitAt])
+  @@index([hostId, visitAt])
+  @@map("vip_guests")
+}
+
+/// Logins Admin allowed to add VIP guests (Directors, Deans and Admin always can)
+model VipAccess {
+  profileId String   @id @map("profile_id")
+  grantedBy String?  @map("granted_by")
+  grantedAt DateTime @default(now()) @map("granted_at")
+
+  @@map("vip_access")
+}

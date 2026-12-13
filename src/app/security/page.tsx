@@ -3,6 +3,7 @@ import { getRegisterAccess } from "@/lib/registers/access";
 import { listAllRegisters } from "@/lib/registers/catalog";
 import { RegistersHub } from "@/components/registers/register-pages";
 import { isCustomRegisterKey } from "@/lib/registers/custom";
+import { VipRegisterTile } from "@/components/vip/security-register";
 
 /** Security home = the registers list (with "+" to add an entry straight away). */
 export default async function SecurityHomePage() {
@@ -18,6 +19,7 @@ export default async function SecurityHomePage() {
       // Built-in registers are already in the app: only portal-made ones are sent (small page, quick return)
       extraRegisters={registers.filter((r) => isCustomRegisterKey(r.key))}
       canBuild={false}
+      lead={<VipRegisterTile />}
     />
   );
 }

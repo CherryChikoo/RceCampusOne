@@ -1,0 +1,322 @@
+"use server";
+
+/**
+ * VIP Protocol. Security lets a VIP guest in at once (the host is called). The host — a
+ * Director, Dean, Admin, or a staff login Admin allowed — fills the guest's details before the
+ * visit or after the meeting, with date, time and how long, and marks the guest out when they
+ * leave. Every guard sees these guests in the VIP register (live).
+ */
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db/prisma";
+import { requireAuth, requireRole, type AuthUser } from "@/lib/auth/helpers";
+import { getRoleLine } from "@/lib/auth/titles";
+import { notifyGuardsVipGuest, notifyLive } from "@/lib/realtime/notify";
+import { istDateString, istDateTime, istDayRange, isValidTime } from "@/lib/time/ist";
+import { everyWord } from "@/lib/search/words";
+import { ensureVipTables } from "@/lib/vip/tables";
+import {
+  VIP_ALWAYS_ROLES,
+  VIP_GRANTABLE_ROLES,
+  VIP_TOPIC,
+  type VipGuest,
+  type VipGuestInput,
+} from "@/lib/vip/shared";
+
+type Fail = { error: string };
+const FAILED: Fail = { error: "Could not load VIP guests. Please try again." };
+
+const always = (role: string) => (VIP_ALWAYS_ROLES as readonly string[]).includes(role);
+const grantable = (role: string) => (VIP_GRANTABLE_ROLES as readonly string[]).includes(role);
+
+async function canAddVip(user: AuthUser): Promise<boolean> {
+  if (!always(user.role) && !grantable(user.role)) return false;
+  await ensureVipTables();
+  if (always(user.role)) return true;
+  const row = await prisma.vipAccess.findUnique({ where: { profileId: user.profileId }, select: { profileId: true } });
+  return !!row;
+}
+
+/** Can the signed-in person add VIP guests? (Admin also manages who else can.) */
+export async function getVipAccess(): Promise<{ allowed: boolean; manage: boolean; hasOpen: boolean }> {
+  const user = await requireAuth();
+  try {
+    const allowed = await canAddVip(user);
+    // Access taken away while a guest is still in: the page stays, so they can still be marked out
+    const hasOpen =
+      !allowed && grantable(user.role)
+        ? !!(await prisma.vipGuest.findFirst({ where: { hostId: user.profileId, leftAt: null, cancelledAt: null }, select: { id: true } }))
+        : false;
+    return { allowed, manage: user.role === "ADMIN", hasOpen };
+  } catch {
+    return { allowed: always(user.role), manage: user.role === "ADMIN", hasOpen: false };
+  }
+}
+
+// ── Reading ─────────────────────────────────────────────────────────────
+
+type Row = Prisma.VipGuestGetPayload<object>;
+
+async function shape(rows: Row[]): Promise<VipGuest[]> {
+  const hostIds = [...new Set(rows.map((r) => r.hostId))];
+  const hosts = hostIds.length
+    ? await prisma.profile.findMany({ where: { id: { in: hostIds } }, select: { id: true, name: true, role: true, phone: true } })
+    : [];
+  const titles = new Map(await Promise.all(hosts.map(async (h) => [h.id, await getRoleLine(h.id, h.role).catch(() => "")] as const)));
+  const byId = new Map(hosts.map((h) => [h.id, h]));
+  return rows.map((r) => {
+    const h = byId.get(r.hostId);
+    return {
+      id: r.id,
+      ref: r.ref,
+      guestName: r.guestName,
+      designation: r.designation,
+      organisation: r.organisation,
+      phone: r.phone,
+      people: r.people,
+      purpose: r.purpose,
+      vehicleNo: r.vehicleNo,
+      notes: r.notes,
+      visitAt: r.visitAt.toISOString(),
+      durationMin: r.durationMin,
+      leftAt: r.leftAt?.toISOString() ?? null,
+      cancelledAt: r.cancelledAt?.toISOString() ?? null,
+      host: { id: r.hostId, name: h?.name ?? "—", title: titles.get(r.hostId) || "", phone: h?.phone ?? null },
+    };
+  });
+}
+
+const HISTORY_PAGE = 20;
+
+/**
+ * The host's own guests. OPEN = expected or still inside (soonest first);
+ * HISTORY = left or cancelled (newest first, 20 a page).
+ */
+export async function getMyVipGuests(view: "OPEN" | "HISTORY", page = 1) {
+  const user = await requireAuth();
+  try {
+    // Only this person’s own guests (none for anyone who never added one)
+    await ensureVipTables();
+    if (view === "HISTORY") {
+      const pg = Math.max(1, Math.min(500, Math.floor(Number(page) || 1)));
+      const where: Prisma.VipGuestWhereInput = { hostId: user.profileId, OR: [{ leftAt: { not: null } }, { cancelledAt: { not: null } }] };
+      const [rows, total] = await Promise.all([
+        prisma.vipGuest.findMany({ where, orderBy: { visitAt: "desc" }, skip: (pg - 1) * HISTORY_PAGE, take: HISTORY_PAGE }),
+        prisma.vipGuest.count({ where }),
+      ]);
+      return { success: true as const, guests: await shape(rows), total, page: pg, pageSize: HISTORY_PAGE };
+    }
+    const rows = await prisma.vipGuest.findMany({
+      where: { hostId: user.profileId, leftAt: null, cancelledAt: null },
+      orderBy: { visitAt: "asc" },
+      take: 100,
+    });
+    const guests = await shape(rows);
+    return { success: true as const, guests, total: guests.length, page: 1, pageSize: guests.length };
+  } catch (err) {
+    console.error("[vip] my guests failed:", (err as Error)?.message);
+    return FAILED;
+  }
+}
+
+/**
+ * The guards' VIP register: everyone inside now, everyone expected in the next 7 days,
+ * and those who left or were cancelled today.
+ */
+export async function getVipRegister() {
+  await requireRole("SECURITY", "SECURITY_SUPERVISOR", "ADMIN");
+  try {
+    await ensureVipTables();
+    const now = new Date();
+    const { start } = istDayRange(now);
+    const weekAhead = new Date(now.getTime() + 7 * 86_400_000);
+    const [open, closed] = await Promise.all([
+      prisma.vipGuest.findMany({
+        where: { leftAt: null, cancelledAt: null, visitAt: { gte: new Date(now.getTime() - 3 * 86_400_000), lt: weekAhead } },
+        orderBy: { visitAt: "asc" },
+        take: 200,
+      }),
+      prisma.vipGuest.findMany({
+        where: { OR: [{ leftAt: { gte: start } }, { cancelledAt: { gte: start } }] },
+        orderBy: { updatedAt: "desc" },
+        take: 100,
+      }),
+    ]);
+    return { success: true as const, guests: await shape([...open, ...closed]) };
+  } catch (err) {
+    console.error("[vip] register failed:", (err as Error)?.message);
+    return FAILED;
+  }
+}
+
+// ── Adding, changing, marking out ───────────────────────────────────────
+
+const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+
+function phoneOf(v: unknown): string | null | false {
+  const digits = typeof v === "string" ? v.replace(/\D/g, "") : "";
+  if (!digits) return null;
+  const local = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits.length === 11 && digits.startsWith("0") ? digits.slice(1) : digits;
+  return /^[6-9]\d{9}$/.test(local) ? local : false;
+}
+
+/** Checks the form; the clean values, or what to fix */
+function readInput(input: VipGuestInput, wasAt?: Date): { data: Omit<Prisma.VipGuestUncheckedCreateInput, "hostId"> } | Fail {
+  const guestName = text(input?.guestName, 80);
+  const designation = text(input?.designation, 80);
+  const purpose = text(input?.purpose, 200);
+  if (guestName.length < 2) return { error: "Enter the guest's name." };
+  if (designation.length < 2) return { error: "Enter the guest's designation." };
+  if (purpose.length < 2) return { error: "Enter the purpose of the visit." };
+  const phone = phoneOf(input?.phone);
+  if (phone === false) return { error: "Enter a 10-digit mobile number, or leave it empty." };
+  const people = Math.floor(Number(input?.people));
+  if (!Number.isFinite(people) || people < 1 || people > 50) return { error: "Number of people must be between 1 and 50." };
+  const durationMin = Math.floor(Number(input?.durationMin));
+  if (!Number.isFinite(durationMin) || durationMin < 15 || durationMin > 720) return { error: "Duration must be between 15 minutes and 12 hours." };
+  const date = typeof input?.date === "string" ? input.date : "";
+  const time = typeof input?.time === "string" ? input.time : "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isValidTime(time)) return { error: "Choose the date and time of the visit." };
+  const visitAt = istDateTime(date, time);
+  if (!visitAt) return { error: "Choose the date and time of the visit." };
+  const weekAgo = istDateString(new Date(Date.now() - 7 * 86_400_000));
+  // Editing: the visit’s own (older) date stays allowed
+  const was = wasAt ? istDateString(wasAt) : null;
+  const earliest = was && was < weekAgo ? was : weekAgo;
+  const latest = istDateString(new Date(Date.now() + 90 * 86_400_000));
+  if (date < earliest) return { error: "The visit can be at most 7 days ago." };
+  if (date > latest) return { error: "The visit can be at most 90 days ahead." };
+  const vehicle = text(input?.vehicleNo, 20).toUpperCase();
+  return {
+    data: {
+      guestName,
+      designation,
+      organisation: text(input?.organisation, 100) || null,
+      phone,
+      people,
+      purpose,
+      vehicleNo: vehicle || null,
+      notes: text(input?.notes, 300) || null,
+      visitAt,
+      durationMin,
+    },
+  };
+}
+
+/** Adds a VIP guest (no id) or changes one of mine that has not left yet */
+export async function saveVipGuest(input: VipGuestInput, id?: string) {
+  const user = await requireAuth();
+  try {
+    if (!(await canAddVip(user))) return { error: "VIP guests are not switched on for your login." } as Fail;
+    if (id) {
+      const found = await prisma.vipGuest.findUnique({ where: { id: String(id) }, select: { hostId: true, visitAt: true, leftAt: true, cancelledAt: true } });
+      if (!found || found.hostId !== user.profileId) return { error: "This VIP guest was not found." } as Fail;
+      if (found.leftAt || found.cancelledAt) return { error: "This visit is already closed." } as Fail;
+      const read = readInput(input, found.visitAt);
+      if ("error" in read) return read;
+      await prisma.vipGuest.update({ where: { id: String(id) }, data: read.data });
+      notifyLive(VIP_TOPIC);
+      return { success: true as const, id: String(id) };
+    }
+    const read = readInput(input);
+    if ("error" in read) return read;
+    const made = await prisma.vipGuest.create({ data: { ...read.data, hostId: user.profileId }, select: { id: true, ref: true } });
+    notifyLive(VIP_TOPIC);
+    notifyGuardsVipGuest({ id: made.id, guestName: read.data.guestName, hostName: user.name, visitAt: read.data.visitAt as Date });
+    return { success: true as const, id: made.id };
+  } catch (err) {
+    console.error("[vip] save failed:", (err as Error)?.message);
+    return { error: "Could not save. Please try again." } as Fail;
+  }
+}
+
+async function closeMine(id: string, field: "leftAt" | "cancelledAt") {
+  const user = await requireAuth();
+  try {
+    // Only the host who added the guest; works even if their VIP access was taken away since
+    await ensureVipTables();
+    const found = await prisma.vipGuest.findUnique({ where: { id: String(id) }, select: { hostId: true, visitAt: true, leftAt: true, cancelledAt: true } });
+    if (!found || found.hostId !== user.profileId) return { error: "This VIP guest was not found." } as Fail;
+    if (found.leftAt || found.cancelledAt) return { success: true as const };
+    if (field === "leftAt" && found.visitAt.getTime() > Date.now()) return { error: "The visit has not started yet. Change its time, or cancel it." } as Fail;
+    if (field === "cancelledAt" && found.visitAt.getTime() <= Date.now()) return { error: "The guest is already inside: mark them as left." } as Fail;
+    await prisma.vipGuest.update({ where: { id: String(id) }, data: { [field]: new Date() } });
+    notifyLive(VIP_TOPIC);
+    return { success: true as const };
+  } catch (err) {
+    console.error("[vip] close failed:", (err as Error)?.message);
+    return { error: "Could not save. Please try again." } as Fail;
+  }
+}
+
+/** The host marks their guest as gone out */
+export async function markVipLeft(id: string) {
+  return closeMine(id, "leftAt");
+}
+
+/** The host calls off a visit that has not started */
+export async function cancelVipGuest(id: string) {
+  return closeMine(id, "cancelledAt");
+}
+
+// ── Admin: who else can add VIP guests ──────────────────────────────────
+
+export type VipAccessPerson = { id: string; name: string; title: string; role: string };
+
+async function people(ids: string[]): Promise<VipAccessPerson[]> {
+  if (!ids.length) return [];
+  const rows = await prisma.profile.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, role: true } });
+  return Promise.all(rows.map(async (p) => ({ id: p.id, name: p.name, role: p.role, title: await getRoleLine(p.id, p.role).catch(() => "") })));
+}
+
+export async function getVipAccessList() {
+  await requireRole("ADMIN");
+  try {
+    await ensureVipTables();
+    const rows = await prisma.vipAccess.findMany({ orderBy: { grantedAt: "desc" }, select: { profileId: true } });
+    const list = await people(rows.map((r) => r.profileId));
+    return { success: true as const, people: list.sort((a, b) => a.name.localeCompare(b.name)) };
+  } catch (err) {
+    console.error("[vip] access list failed:", (err as Error)?.message);
+    return FAILED;
+  }
+}
+
+/** Staff logins Admin can allow (not already able to) */
+export async function searchVipCandidates(query: string) {
+  await requireRole("ADMIN");
+  try {
+    await ensureVipTables();
+    const words = everyWord(query, (w) => [{ name: { contains: w, mode: "insensitive" as const } }, { email: { contains: w, mode: "insensitive" as const } }]);
+    if (!("AND" in words)) return { success: true as const, people: [] as VipAccessPerson[] };
+    const have = await prisma.vipAccess.findMany({ select: { profileId: true } });
+    const rows = await prisma.profile.findMany({
+      where: { active: true, role: { in: [...VIP_GRANTABLE_ROLES] }, id: { notIn: have.map((h) => h.profileId) }, ...words },
+      select: { id: true },
+      orderBy: { name: "asc" },
+      take: 8,
+    });
+    return { success: true as const, people: await people(rows.map((r) => r.id)) };
+  } catch (err) {
+    console.error("[vip] candidate search failed:", (err as Error)?.message);
+    return FAILED;
+  }
+}
+
+export async function setVipAccess(profileId: string, on: boolean) {
+  const admin = await requireRole("ADMIN");
+  try {
+    await ensureVipTables();
+    const id = String(profileId);
+    if (on) {
+      const p = await prisma.profile.findUnique({ where: { id }, select: { role: true, active: true } });
+      if (!p || !p.active || !grantable(p.role)) return { error: "This login cannot be given VIP access." } as Fail;
+      await prisma.vipAccess.upsert({ where: { profileId: id }, create: { profileId: id, grantedBy: admin.profileId }, update: {} });
+    } else {
+      await prisma.vipAccess.deleteMany({ where: { profileId: id } });
+    }
+    return { success: true as const };
+  } catch (err) {
+    console.error("[vip] set access failed:", (err as Error)?.message);
+    return { error: "Could not save. Please try again." } as Fail;
+  }
+}
