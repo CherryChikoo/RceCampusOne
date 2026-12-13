@@ -168,8 +168,10 @@ export function StudentDirectory() {
       <DetailModal
         open={!!sel}
         onClose={() => setSel(null)}
+        title={t("Student details")}
         name={sel?.name ?? ""}
         photo={sel?.photo}
+        phone={sel?.phone || undefined}
         line={sel ? `${sel.roll} · ${classOf(sel, t)}` : ""}
         status={sel ? <CampusChip s={sel} /> : null}
       >
@@ -190,7 +192,6 @@ export function StudentDirectory() {
                 <p className="text-sm font-medium text-zinc-300">{`${sel.pass.label}${sel.pass.backBy ? ` · ${t("back by")} ${whenOf(sel.pass.backBy)}` : ""}`}</p>
               )}
             </Tile>
-            <Tile icon={<Phone />} label={t("Student phone")}>{sel.phone ? <PhonePill phone={sel.phone} /> : <Val>{""}</Val>}</Tile>
             {sel.parents.map((p, i) => (
               <PersonTile key={`p${i}`} icon={<Users />} label={t(p.relation ?? "Parent")} name={p.name} phone={p.phone} />
             ))}

@@ -185,8 +185,10 @@ export function FacultyDirectory() {
       <DetailModal
         open={!!sel}
         onClose={() => setSel(null)}
+        title={t("Faculty details")}
         name={sel?.name ?? ""}
         photo={sel?.photo}
+        phone={sel?.phone || undefined}
         line={sel ? sel.designation || t(ROLE_NAME[sel.role] ?? "Faculty") : ""}
         status={sel ? <StatusLine s={sel.status} /> : null}
       >
@@ -199,8 +201,7 @@ export function FacultyDirectory() {
             </Tile>
             <Tile icon={<IdCard />} label={t("Employee ID")}><Val>{sel.employeeId}</Val></Tile>
             <Tile icon={<CalendarDays />} label={t("Today")}><Val>{statusWords(sel.status, t)}</Val></Tile>
-            <Tile icon={<Phone />} label={t("Phone")}>{sel.phone ? <PhonePill phone={sel.phone} /> : <Val>{""}</Val>}</Tile>
-            <Tile icon={<Mail />} label={t("Email")}><p className="break-all text-base font-semibold text-zinc-100">{sel.email || "—"}</p></Tile>
+            <Tile icon={<Mail />} label={t("Email")}><p className="break-all text-[15px] font-semibold text-zinc-100">{sel.email || "—"}</p></Tile>
           </>
         )}
       </DetailModal>

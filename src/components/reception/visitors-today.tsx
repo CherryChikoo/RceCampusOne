@@ -158,13 +158,14 @@ export function VisitorsToday() {
       <DetailModal
         open={!!sel}
         onClose={() => setSel(null)}
+        title={t("Visitor details")}
         name={sel?.name || "—"}
+        phone={sel?.phone || undefined}
         line={sel ? (sel.book === "ADMISSION" ? t("Admission Book") : t("Visitors Book")) : ""}
         status={sel ? sel.inside ? <StatusChip compact tone="good">{t("Inside")}</StatusChip> : <StatusChip compact tone="calm">{t("Left")}</StatusChip> : null}
       >
         {sel && (
           <>
-            <Tile icon={<Phone />} label={t("Phone")}>{sel.phone ? <PhonePill phone={sel.phone} /> : <Val>{""}</Val>}</Tile>
             <Tile icon={<ClipboardList />} label={t("Purpose")}><Val>{sel.purpose}</Val></Tile>
             <Tile icon={<UserRound />} label={t("Came to meet")}><Val>{sel.personToMeet}</Val></Tile>
             <Tile icon={<BookOpen />} label={t("Book")}><Val>{sel.book === "ADMISSION" ? t("Admission") : t("Visitors")}</Val></Tile>
