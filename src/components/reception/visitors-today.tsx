@@ -2,7 +2,7 @@
 
 /** Reception: today's visitors (Visitors Book and Admission Book), read only. */
 import { useState } from "react";
-import { BookOpen, ClipboardList, Clock, DoorOpen, LogOut, Phone, UserRound, Users } from "lucide-react";
+import { ClipboardList, Clock, DoorOpen, LogOut, Phone, UserRound, Users } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { LoadingPill } from "@/components/ui/loading-pill";
 import { PagerBar } from "@/components/ui/pager-bar";
@@ -15,7 +15,7 @@ import { callGate } from "@/lib/gate-call";
 import type { ReceptionVisitorRow } from "@/server/actions/reception-directory";
 import { RECEPTION_LIVE } from "./warmup";
 import { DetailModal, Tile, Val, rowOpen } from "./detail-parts";
-import { EmptyLine, PhonePill, ErrorCard, StatusChip, TableSkeleton, clockOf, useHeld } from "./parts";
+import { EmptyLine, ErrorCard, PhoneRow, StatusChip, TableSkeleton, clockOf, useHeld } from "./parts";
 
 const PAGE_SIZE = 20;
 
@@ -35,7 +35,6 @@ function PassChips({ v }: { v: ReceptionVisitorRow }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <StatusChip compact tone={v.hasMeetingPass ? "info" : "calm"}>{v.hasMeetingPass ? t("Meeting pass") : t("No meeting pass")}</StatusChip>
-      {v.book === "ADMISSION" && <StatusChip compact tone="calm">{t("Admission")}</StatusChip>}
     </span>
   );
 }
@@ -65,7 +64,7 @@ export function VisitorsToday() {
   return (
     <div className="space-y-4">
       {shown && (
-        <div className="glass-card grid grid-cols-3 gap-2 rounded-3xl p-3 sm:p-4">
+        <div className="glass-card grid grid-cols-3 gap-2 rounded-3xl px-3 py-3 sm:p-4">
           {[
             { label: t("Visitors today"), value: shown.counts.total, icon: true },
             { label: t("Inside now"), value: shown.counts.inside },
@@ -140,14 +139,17 @@ export function VisitorsToday() {
           </div>
           <ul className={`md:hidden ${dt.mobileList}`}>
             {pageRows.map((v) => (
-              <li key={`${v.book}-${v.id}`} className={`${dt.mobileRow} cursor-pointer flex-col`} {...rowOpen(() => setSel(v))}>
-                <PersonCell name={v.name || "—"} sub={[v.purpose, v.personToMeet ? `${t("Came to meet")} ${v.personToMeet}` : ""].filter(Boolean).join(" · ") || undefined} className="w-full" />
-                <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 pl-12 text-sm">
-                  <span className="tabular-nums">{clockOf(v.inAt) || "—"} →</span>
-                  <OutCell v={v} />
-                  <PhoneLink phone={v.phone} />
-                  <PassChips v={v} />
-                </div>
+              <li key={`${v.book}-${v.id}`} className={`${dt.mobileRow} min-h-[68px] cursor-pointer items-center!`} {...rowOpen(() => setSel(v))}>
+                <PhoneRow
+                  name={v.name || "—"}
+                  sub={v.personToMeet ? `${t("Came to meet")} ${v.personToMeet}` : v.purpose || undefined}
+                  aside={
+                    <>
+                      <span className="text-[13px] font-medium tabular-nums text-zinc-300">{clockOf(v.inAt) || "—"}</span>
+                      {v.inside ? <StatusChip compact tone="good">{t("Inside")}</StatusChip> : <StatusChip compact tone="calm">{t("Left")}</StatusChip>}
+                    </>
+                  }
+                />
               </li>
             ))}
           </ul>
@@ -161,14 +163,13 @@ export function VisitorsToday() {
         title={t("Visitor details")}
         name={sel?.name || "—"}
         phone={sel?.phone || undefined}
-        line={sel ? (sel.book === "ADMISSION" ? t("Admission Book") : t("Visitors Book")) : ""}
+        line={sel ? (sel.personToMeet ? `${t("Came to meet")} ${sel.personToMeet}` : sel.purpose) : ""}
         status={sel ? sel.inside ? <StatusChip compact tone="good">{t("Inside")}</StatusChip> : <StatusChip compact tone="calm">{t("Left")}</StatusChip> : null}
       >
         {sel && (
           <>
             <Tile icon={<ClipboardList />} label={t("Purpose")}><Val>{sel.purpose}</Val></Tile>
             <Tile icon={<UserRound />} label={t("Came to meet")}><Val>{sel.personToMeet}</Val></Tile>
-            <Tile icon={<BookOpen />} label={t("Book")}><Val>{sel.book === "ADMISSION" ? t("Admission") : t("Visitors")}</Val></Tile>
             <Tile icon={<Clock />} label={t("In")}><Val>{clockOf(sel.inAt)}</Val></Tile>
             <Tile icon={<LogOut />} label={t("Out")}><Val>{sel.inside ? t("Inside") : clockOf(sel.outAt)}</Val></Tile>
             <Tile icon={<DoorOpen />} label={t("Meeting pass")}>

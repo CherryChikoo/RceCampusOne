@@ -3,7 +3,7 @@
 /** Reception: find a student by roll number or name: campus status, mentor, HOD, parents (read only). */
 import { useEffect, useState } from "react";
 import { useT } from "@/components/providers/language-provider";
-import { Building2, GraduationCap, Home, IdCard, MapPin, Phone, UserRound, Users } from "lucide-react";
+import { Building2, GraduationCap, Home, IdCard, MapPin, UserRound, Users } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { dt, PersonCell } from "@/components/ui/data-table";
 import { LoadingPill } from "@/components/ui/loading-pill";
@@ -14,7 +14,7 @@ import { prefetchGateData, useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import type { ReceptionPerson, ReceptionStudentRow } from "@/server/actions/reception-directory";
 import { DetailModal, PersonTile, Tile, Val, rowOpen } from "./detail-parts";
-import { EmptyLine, PhonePill, ErrorCard, StatusChip, TableSkeleton, useHeld, whenOf } from "./parts";
+import { EmptyLine, ErrorCard, PhoneRow, StatusChip, TableSkeleton, useHeld, whenOf } from "./parts";
 
 type Result =
   | { error: string }
@@ -48,11 +48,17 @@ function classOf(s: ReceptionStudentRow, t: (k: string) => string) {
   return [s.department, s.year, s.section ? `${t("Section")} ${s.section}` : "", kind].filter(Boolean).join(" · ");
 }
 
-function CampusChip({ s }: { s: ReceptionStudentRow }) {
+/** The short class line phones show: "CSE · 4th Yr · C · Day scholar" */
+function shortClassOf(s: ReceptionStudentRow, t: (k: string) => string) {
+  const kind = s.studentType === "HOSTELLER" ? t("Hosteller") : t("Day scholar");
+  return [s.department, s.year, s.section, kind].filter(Boolean).join(" · ");
+}
+
+function CampusChip({ s, short }: { s: ReceptionStudentRow; short?: boolean }) {
   const t = useT();
   return s.campus === "OUTSIDE" ? (
     <StatusChip compact tone="warn">
-      {s.pass ? `${t("Out of campus")} · ${s.pass.label}${s.pass.backBy ? ` · ${t("back by")} ${whenOf(s.pass.backBy)}` : ""}` : t("Out of campus")}
+      {s.pass && !short ? `${t("Out of campus")} · ${s.pass.label}${s.pass.backBy ? ` · ${t("back by")} ${whenOf(s.pass.backBy)}` : ""}` : t("Out of campus")}
     </StatusChip>
   ) : (
     <StatusChip compact tone="good">{t("On campus")}</StatusChip>
@@ -148,16 +154,17 @@ export function StudentDirectory() {
             </div>
             <ul className={`md:hidden ${dt.mobileList}`}>
               {shown.rows.map((s) => (
-                <li key={s.id} className={`${dt.mobileRow} cursor-pointer flex-col`} {...rowOpen(() => setSel(s))}>
-                  <PersonCell name={s.name} chip={<span className={dt.chip}>{s.roll}</span>} sub={classOf(s, t)} className="w-full" />
-                  <div className="flex w-full flex-col gap-1.5 pl-12 text-sm">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <CampusChip s={s} />
-                      <PhoneLink phone={s.phone} />
-                    </div>
-                    <Contacts people={s.parents.map((p) => ({ ...p, name: `${p.relation ? `${t(p.relation)}: ` : ""}${p.name}` }))} empty={t("No parent details recorded")} />
-                    <Contacts people={[...s.mentors, ...(s.hod ? [{ ...s.hod, name: `${s.hod.name} (${t("HOD")})` }] : [])]} empty="" />
-                  </div>
+                <li key={s.id} className={`${dt.mobileRow} min-h-[68px] cursor-pointer items-center!`} {...rowOpen(() => setSel(s))}>
+                  <PhoneRow
+                    name={s.name}
+                    sub={
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className={`${dt.chip} shrink-0`}>{s.roll}</span>
+                        <span className="truncate">{shortClassOf(s, t)}</span>
+                      </span>
+                    }
+                    aside={<CampusChip s={s} short />}
+                  />
                 </li>
               ))}
             </ul>

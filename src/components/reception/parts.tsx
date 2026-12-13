@@ -2,7 +2,7 @@
 
 /** Small shared pieces of the Reception screens: page header, status chip, tappable phone, avatar. */
 import { useState, type ReactNode } from "react";
-import { Loader2, Phone } from "lucide-react";
+import { ChevronRight, Loader2, Phone } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -69,11 +69,88 @@ export function Avatar({ name, src }: { name: string; src?: string | null }) {
   );
 }
 
+/** Page title; the intro line shows from tablets up (phones keep the screen for the list) */
 export function PageIntro({ title, subtitle }: { title: string; subtitle: string }) {
+  const t = useT();
   return (
     <div className="min-w-0">
-      <h1 className="text-2xl font-light tracking-tight text-zinc-100 sm:text-3xl">{title}</h1>
-      <p className="mt-1 text-base text-zinc-400">{subtitle}</p>
+      <h1 className="text-2xl font-light tracking-tight text-zinc-100 sm:text-3xl">{t(title)}</h1>
+      <p className="mt-1 hidden text-base text-zinc-400 sm:block">{t(subtitle)}</p>
+    </div>
+  );
+}
+
+/**
+ * One stacked phone row (below md): avatar initials, name (+ chip), one muted line, then the
+ * right side (`aside`: a status chip / time), an optional `action` (call button) and a chevron.
+ * The parent <li> carries rowOpen(...) so the whole row opens the details pop-up.
+ */
+export function PhoneRow({
+  name,
+  chip,
+  sub,
+  aside,
+  action,
+  chevron = true,
+}: {
+  name: string;
+  chip?: ReactNode;
+  sub?: ReactNode;
+  aside?: ReactNode;
+  action?: ReactNode;
+  chevron?: boolean;
+}) {
+  const initials =
+    name
+      .replace(/^(dr|prof|mr|mrs|ms)\.?\s+/i, "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase())
+      .join("") || "?";
+  return (
+    <div className="flex w-full min-w-0 items-center gap-3">
+      <span className="icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-semibold tracking-wide" aria-hidden="true">
+        {initials}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-[15px] font-semibold leading-tight text-zinc-100">{name}</span>
+          {chip ? <span className="shrink-0">{chip}</span> : null}
+        </div>
+        {sub ? <p className="mt-1 truncate text-[13px] leading-tight text-zinc-300">{sub}</p> : null}
+      </div>
+      {aside ? <div className="flex shrink-0 flex-col items-end gap-1">{aside}</div> : null}
+      {action}
+      {chevron ? <ChevronRight className="-mr-1 h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" /> : null}
+    </div>
+  );
+}
+
+/** Round coral call button for phone rows (44px tap target; does not open the row) */
+export function CallIcon({ phone }: { phone: string }) {
+  const t = useT();
+  if (!phone) return null;
+  return (
+    <a
+      href={`tel:${phone}`}
+      onClick={(e) => e.stopPropagation()}
+      aria-label={`${t("Call")} ${phone}`}
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-orange-500/25 bg-orange-500/[0.08] text-orange-600 transition-colors hover:bg-orange-500/15 active:scale-95"
+    >
+      <Phone className="h-[18px] w-[18px]" aria-hidden="true" />
+    </a>
+  );
+}
+
+/** Chip row: scrolls sideways on phones (no scrollbar, snaps, soft fade at the right edge); wraps from tablets up */
+export function ChipScroller({ children, label }: { children: ReactNode; label: string }) {
+  return (
+    <div className="relative -mx-3 sm:mx-0">
+      <div className="scrollbar-none flex min-w-0 snap-x gap-2 overflow-x-auto px-3 py-0.5 sm:flex-wrap sm:overflow-visible sm:px-0" role="tablist" aria-label={label}>
+        {children}
+      </div>
+      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-zinc-950 to-transparent sm:hidden" />
     </div>
   );
 }

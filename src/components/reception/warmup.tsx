@@ -4,7 +4,7 @@
  * Reception only (mounted once by app/reception/layout.tsx), like Security's GateWarmup:
  * - keeps the live connection open, so cached sections are told when visitors change;
  * - once per app open, when the browser is idle, loads what each section opens with
- *   (Inside now, Attended today, Today's visitors, Faculty page 1), so the first tap on a
+ *   (Faculty visitors, Attended today, Today's visitors, Faculty page 1), so the first tap on a
  *   section shows it at once. No repeated requests: later loads only when something changed.
  */
 import { useEffect } from "react";

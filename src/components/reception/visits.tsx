@@ -57,11 +57,11 @@ function VisitCard({ v, onAttend }: { v: ReceptionVisit; onAttend?: (v: Receptio
   const t = useT();
   return (
     <Card className="h-full">
-      <CardContent className="space-y-3 p-4 sm:p-5">
+      <CardContent className="space-y-3 p-4 max-sm:space-y-2.5 max-sm:px-4 max-sm:py-3.5 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="break-words text-lg font-semibold leading-snug text-zinc-100">{v.visitorName || "—"}</p>
-            {v.purpose && <p className="mt-0.5 break-words text-base text-zinc-400">{v.purpose}</p>}
+            <p className="break-words text-[15px] font-semibold leading-snug text-zinc-100 sm:text-lg">{v.visitorName || "—"}</p>
+            {v.purpose && <p className="mt-0.5 break-words text-[13px] text-zinc-300 sm:text-base sm:text-zinc-400">{v.purpose}</p>}
           </div>
           {v.left ? (
             <StatusChip tone="calm">{t("Left")} {clockOf(v.exitedAt)}</StatusChip>
@@ -74,21 +74,17 @@ function VisitCard({ v, onAttend }: { v: ReceptionVisit; onAttend?: (v: Receptio
           )}
         </div>
 
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-base">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:text-base">
           <div className="col-span-2 min-w-0">
-            <dt className="text-sm font-semibold text-zinc-400">{t("Came to meet")}</dt>
+            <dt className="text-xs font-semibold text-zinc-400 sm:text-sm">{t("Came to meet")}</dt>
             <dd className="break-words font-semibold text-zinc-100">
               {v.hostName}
               {v.hostDepartment ? <span className="font-normal text-zinc-400"> · {v.hostDepartment}</span> : null}
             </dd>
           </div>
           <div>
-            <dt className="text-sm font-semibold text-zinc-400">{t("In")}</dt>
+            <dt className="text-xs font-semibold text-zinc-400 sm:text-sm">{t("In")}</dt>
             <dd className="font-semibold tabular-nums text-zinc-100">{whenOf(v.inAt)}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-semibold text-zinc-400">{t("Book")}</dt>
-            <dd className="font-semibold text-zinc-100">{v.book === "VISITORS" ? t("Visitors Book") : t("Admission Book")}</dd>
           </div>
         </dl>
 
@@ -99,8 +95,8 @@ function VisitCard({ v, onAttend }: { v: ReceptionVisit; onAttend?: (v: Receptio
 
         {v.attended && (
           <div className="space-y-1 rounded-2xl border border-sky-500/20 bg-sky-500/[0.06] p-3">
-            <p className="text-base font-semibold text-sky-800">{t(outcomeLabel(v.attended.outcome))}</p>
-            {v.attended.note && <p className="break-words text-base text-zinc-300">{v.attended.note}</p>}
+            <p className="text-sm font-semibold text-sky-800 sm:text-base">{t(outcomeLabel(v.attended.outcome))}</p>
+            {v.attended.note && <p className="break-words text-sm text-zinc-300 sm:text-base">{v.attended.note}</p>}
             <p className="text-sm text-zinc-400">
               {v.attended.byName ? `${v.attended.byName} · ` : ""}
               {whenOf(v.attended.at)}
@@ -196,8 +192,8 @@ function AttendDialog({ visit, onClose, onSaved }: { visit: ReceptionVisit | nul
         </div>
       ) : visit ? (
         <div className="space-y-4">
-          <div className="rounded-2xl bg-zinc-950 p-3">
-            <p className="text-lg font-semibold text-zinc-100">{visit.visitorName}</p>
+          <div className="min-w-0 rounded-2xl bg-zinc-950 p-3">
+            <p className="break-words text-lg font-semibold text-zinc-100">{visit.visitorName}</p>
             <p className="text-base text-zinc-400">
               {t("Came to meet")} <span className="font-semibold text-zinc-200">{visit.hostName}</span>
             </p>
@@ -217,7 +213,7 @@ function AttendDialog({ visit, onClose, onSaved }: { visit: ReceptionVisit | nul
                     setError(null);
                   }}
                   className={cn(
-                    "min-h-12 rounded-2xl border-[1.5px] px-4 py-2.5 text-left text-base font-semibold transition-colors active:scale-[0.99]",
+                    "min-h-12 w-full rounded-2xl border-[1.5px] px-4 py-2.5 text-left text-base font-semibold transition-colors active:scale-[0.99]",
                     outcome === o.id ? "border-orange-500 bg-orange-500/10 text-orange-700" : "border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-orange-500/40"
                   )}
                 >
@@ -246,13 +242,13 @@ function AttendDialog({ visit, onClose, onSaved }: { visit: ReceptionVisit | nul
               {error}
             </p>
           )}
-          <div className="grid grid-cols-2 gap-3">
-            <Button type="button" variant="outline" className="h-12 text-base" onClick={onClose} disabled={saving}>
-              {t("Cancel")}
-            </Button>
-            <Button type="button" className="h-12 text-base" onClick={() => void save()} disabled={saving}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Button type="button" className="order-first h-12 text-base sm:order-last" onClick={() => void save()} disabled={saving}>
               {saving ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <KeyRound className="h-5 w-5" aria-hidden="true" />}
               {t("Save & show code")}
+            </Button>
+            <Button type="button" variant="outline" className="h-12 text-base" onClick={onClose} disabled={saving}>
+              {t("Cancel")}
             </Button>
           </div>
         </div>
@@ -279,8 +275,8 @@ export function ReceptionInside() {
   return (
     <div className="space-y-4">
       {res && (
-        <div className="grid grid-cols-3 gap-3">
-          <StatCard title={t("Inside now")} value={rows.length} icon={<DoorOpen />} />
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <StatCard title={t("Inside to meet faculty")} value={rows.length} icon={<DoorOpen />} />
           <StatCard title={t("Meeting completed")} value={rows.filter((r) => r.met).length} icon={<UserRound />} />
           <StatCard title={t("Attended")} value={attended} icon={<ClipboardCheck />} />
         </div>
@@ -294,8 +290,8 @@ export function ReceptionInside() {
         <Card>
           <EmptyState
             icon={<DoorOpen className="h-6 w-6" />}
-            title={t(needle ? "No visitor matches your search" : "No visitors waiting")}
-            description={t(needle ? "Try another name, phone number or faculty." : "Visitors who came to meet a faculty member show here while they are inside.")}
+            title={t(needle ? "No visitor matches your search" : "No one inside to meet a faculty member")}
+            description={t(needle ? "Try another name, phone number or faculty." : "Visitors who came to meet a faculty or staff member show here while they are inside. Everyone else who came today is in Today's visitors.")}
           />
         </Card>
       ) : (

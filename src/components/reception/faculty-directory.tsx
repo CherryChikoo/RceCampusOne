@@ -3,7 +3,7 @@
 /** Reception: faculty & staff directory with today's status (read only). */
 import { useEffect, useState } from "react";
 import { useT } from "@/components/providers/language-provider";
-import { Briefcase, Building2, CalendarDays, IdCard, Mail, Phone } from "lucide-react";
+import { Briefcase, Building2, CalendarDays, IdCard, Mail } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { dt, PersonCell } from "@/components/ui/data-table";
 import { LoadingPill } from "@/components/ui/loading-pill";
@@ -14,7 +14,7 @@ import { prefetchGateData, useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import type { ReceptionFacultyRow, ReceptionFacultyStatus } from "@/server/actions/reception-directory";
 import { DetailModal, Tile, Val, rowOpen } from "./detail-parts";
-import { EmptyLine, PhonePill, ErrorCard, StatusChip, TableSkeleton, useHeld, whenOf } from "./parts";
+import { CallIcon, ChipScroller, EmptyLine, ErrorCard, PhoneRow, StatusChip, TableSkeleton, useHeld, whenOf } from "./parts";
 
 type Result = { error: string } | { success: true; rows: ReceptionFacultyRow[]; total: number; page: number; pageSize: number };
 
@@ -28,8 +28,19 @@ const GROUPS = [
   { id: "OTHER", label: "Other staff" },
 ];
 
-function StatusLine({ s }: { s: ReceptionFacultyStatus }) {
+/** HODs, Deans and the Principal / Director never use passes (no "My Passes" in their login) */
+const NO_PASS_ROLES = new Set(["FACULTY_ADMIN", "DEAN", "DIRECTOR"]);
+
+function StatusLine({ s, role, short }: { s: ReceptionFacultyStatus; role?: string; short?: boolean }) {
   const t = useT();
+  // Phones: just the state (the pop-up has the rest)
+  if (short) {
+    if (s.kind === "OUT") return <StatusChip compact tone="warn">{t("Out on a pass")}</StatusChip>;
+    if (s.kind === "LEAVE") return <StatusChip compact tone="bad">{s.label === "OD" ? t("On OD today") : t("On leave today")}</StatusChip>;
+    if (s.kind === "HALF_DAY") return <StatusChip compact tone="info">{t("Half-day CL")}</StatusChip>;
+    if (role && NO_PASS_ROLES.has(role)) return <StatusChip compact tone="calm">{t("No pass needed")}</StatusChip>;
+    return <StatusChip compact tone="good">{t("In college")}</StatusChip>;
+  }
   if (s.kind === "OUT") {
     const back = s.backBy ? ` · ${t("back by")} ${whenOf(s.backBy)}` : "";
     return <StatusChip compact tone="warn">{`${t("Out on a pass")}${s.label ? ` (${s.label})` : ""}${back}`}</StatusChip>;
@@ -40,18 +51,21 @@ function StatusLine({ s }: { s: ReceptionFacultyStatus }) {
   if (s.kind === "HALF_DAY") {
     return <StatusChip compact tone="info">{s.session ? `${t("Half-day CL")} (${t(s.session)})` : t("Half-day CL")}</StatusChip>;
   }
-  return <StatusChip compact tone="good">{t("No pass today")}</StatusChip>;
+  if (role && NO_PASS_ROLES.has(role)) return <StatusChip compact tone="calm">{t("No pass needed")}</StatusChip>;
+  // No pass or leave for today: in college as far as the portal knows
+  return <StatusChip compact tone="good">{t("In college")}</StatusChip>;
 }
 
 const ROLE_NAME: Record<string, string> = { FACULTY: "Faculty", FACULTY_ADMIN: "Head of Department", DEAN: "Dean", DIRECTOR: "Principal / Director" };
 
 /** Today's status in words */
-function statusWords(s: ReceptionFacultyStatus, t: (k: string) => string): string {
+function statusWords(s: ReceptionFacultyStatus, t: (k: string) => string, role?: string): string {
   const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
   if (s.kind === "OUT") return `${t("Out on")} ${s.label || t("a pass")}${s.backBy ? ` · ${t("back by")} ${whenOf(s.backBy)}` : ""}`;
   if (s.kind === "LEAVE") return s.label === "OD" ? t("On OD today") : `${t("On leave")}${s.until ? ` ${t("until")} ${day(s.until)}` : ""}`;
   if (s.kind === "HALF_DAY") return s.session ? `${t("Half-day CL")} (${t(s.session)})` : t("Half-day CL");
-  return t("No pass today");
+  if (role && NO_PASS_ROLES.has(role)) return t("No pass needed (does not use passes)");
+  return t("In college (no pass or leave today)");
 }
 
 function PhoneLink({ phone }: { phone: string }) {
@@ -97,7 +111,7 @@ export function FacultyDirectory() {
         }}
         placeholder={t("Search name, department, phone…")}
       />
-      <div className="flex min-w-0 gap-2 overflow-x-auto pb-1 pt-0.5 scrollbar-none sm:flex-wrap sm:overflow-visible" role="tablist" aria-label={t("Filter by designation")}>
+      <ChipScroller label={t("Filter by designation")}>
         {GROUPS.map((g) => (
           <button
             key={g.id}
@@ -108,7 +122,7 @@ export function FacultyDirectory() {
               setGroup(g.id);
               setPage(1);
             }}
-            className={`inline-flex h-11 shrink-0 items-center rounded-full border px-5 text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
+            className={`inline-flex h-11 shrink-0 snap-start items-center rounded-full border px-5 text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
               group === g.id
                 ? "border-transparent bg-gradient-to-b bg-origin-border from-[#ff6a55] to-[#d23420] text-white"
                 : "border-zinc-800 bg-white text-zinc-300 hover:border-orange-500/40 hover:text-orange-600"
@@ -117,7 +131,7 @@ export function FacultyDirectory() {
             {t(g.label)}
           </button>
         ))}
-      </div>
+      </ChipScroller>
       <LoadingPill active={pending} />
       {loading && !shown && !problem ? (
         <TableSkeleton />
@@ -154,7 +168,7 @@ export function FacultyDirectory() {
                       </td>
                       <td className={dt.tdMuted}>{f.department || "—"}</td>
                       <td className={dt.td}>
-                        <StatusLine s={f.status} />
+                        <StatusLine s={f.status} role={f.role} />
                       </td>
                       <td className={`${dt.td} whitespace-nowrap`}>
                         <PhoneLink phone={f.phone} />
@@ -169,12 +183,14 @@ export function FacultyDirectory() {
             </div>
             <ul className={`md:hidden ${dt.mobileList}`}>
               {shown.rows.map((f) => (
-                <li key={f.id} className={`${dt.mobileRow} cursor-pointer flex-col`} {...rowOpen(() => setSel(f))}>
-                  <PersonCell name={f.name} sub={[f.designation, f.department].filter(Boolean).join(" · ") || undefined} className="w-full" />
-                  <div className="flex w-full flex-wrap items-center justify-between gap-2 pl-12">
-                    <StatusLine s={f.status} />
-                    <PhoneLink phone={f.phone} />
-                  </div>
+                <li key={f.id} className={`${dt.mobileRow} min-h-[68px] cursor-pointer items-center!`} {...rowOpen(() => setSel(f))}>
+                  <PhoneRow
+                    name={f.name}
+                    sub={[f.designation, f.department].filter(Boolean).join(" · ") || undefined}
+                    aside={<StatusLine s={f.status} role={f.role} short />}
+                    action={<CallIcon phone={f.phone} />}
+                    chevron={!f.phone}
+                  />
                 </li>
               ))}
             </ul>
@@ -190,7 +206,7 @@ export function FacultyDirectory() {
         photo={sel?.photo}
         phone={sel?.phone || undefined}
         line={sel ? sel.designation || t(ROLE_NAME[sel.role] ?? "Faculty") : ""}
-        status={sel ? <StatusLine s={sel.status} /> : null}
+        status={sel ? <StatusLine s={sel.status} role={sel.role} /> : null}
       >
         {sel && (
           <>
@@ -200,7 +216,7 @@ export function FacultyDirectory() {
               <p className="text-sm font-medium text-zinc-300">{t(ROLE_NAME[sel.role] ?? "Faculty")}</p>
             </Tile>
             <Tile icon={<IdCard />} label={t("Employee ID")}><Val>{sel.employeeId}</Val></Tile>
-            <Tile icon={<CalendarDays />} label={t("Today")}><Val>{statusWords(sel.status, t)}</Val></Tile>
+            <Tile icon={<CalendarDays />} label={t("Today")}><Val>{statusWords(sel.status, t, sel.role)}</Val></Tile>
             <Tile icon={<Mail />} label={t("Email")}><p className="break-all text-[15px] font-semibold text-zinc-100">{sel.email || "—"}</p></Tile>
           </>
         )}

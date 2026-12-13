@@ -326,8 +326,14 @@ export function DashboardLayout({
   // Security works from the bottom bar only (no sidebar / ☰ menu); Settings is the gear in the top bar
   const hasSidebar = navItems.length > 0 && !simpleBar;
   // Security's phone bar: 4 sections + the centre Scan button (Settings stays in the ☰ menu)
+  // Reception: a phone-only (< md) bar with its five sections; Settings stays the gear in the top bar
+  const receptionPhoneBar = role === "RECEPTION";
   const bottomNavItems =
-    role === "SECURITY" ? navItems.filter((i) => i.href !== "/security/scan" && i.href !== "/settings") : navItems;
+    role === "SECURITY"
+      ? navItems.filter((i) => i.href !== "/security/scan" && i.href !== "/settings")
+      : receptionPhoneBar
+        ? navItems.filter((i) => !i.href.endsWith("/settings")).map((i) => (i.href === "/reception/visitors" ? { ...i, label: "Visitors" } : i))
+        : navItems;
 
   // (No page-scroll lock for the phone drawer: the page never scrolls behind its full-screen
   // overlay, and locking it re-styled the whole page in the first frame of the slide — the stutter)
@@ -795,13 +801,13 @@ export function DashboardLayout({
       {signingOut && <SigningOutOverlay />}
 
       {/* Mobile bottom navigation: floating glass bar */}
-      {isMobileNavRole && navItems.length > 0 && (
+      {(isMobileNavRole || receptionPhoneBar) && navItems.length > 0 && (
         <nav
           ref={navRef}
           className={cn(
             "fixed bottom-3 z-40 flex items-center justify-around rounded-[26px] glass shadow-card px-1 h-16",
             // Security has no sidebar: the bar is their navigation on every screen size
-            simpleBar ? "left-3 right-3 lg:left-1/2 lg:right-auto lg:w-[520px] lg:-translate-x-1/2" : "lg:hidden left-3 right-3",
+            simpleBar ? "left-3 right-3 lg:left-1/2 lg:right-auto lg:w-[520px] lg:-translate-x-1/2" : cn("left-3 right-3", receptionPhoneBar ? "md:hidden" : "lg:hidden"),
             // Security / Civil Supervisor: a clear orange edge so the bar stands out from the page
             simpleBar && "border-[1.5px]! border-orange-500/60!"
           )}
@@ -980,7 +986,7 @@ export const estateNavItems: NavItem[] = [
 
 /** Reception: visitors waiting (attend + exit code) first, then the lookups */
 export const receptionNavItems: NavItem[] = [
-  { label: "Inside now", href: "/reception", icon: <DoorOpen className="h-5 w-5" /> },
+  { label: "Faculty visitors", href: "/reception", icon: <DoorOpen className="h-5 w-5" /> },
   { label: "Attended", href: "/reception/attended", icon: <ClipboardCheck className="h-5 w-5" /> },
   { label: "Faculty", href: "/reception/faculty", icon: <Briefcase className="h-5 w-5" /> },
   { label: "Students", href: "/reception/students", icon: <GraduationCap className="h-5 w-5" /> },
