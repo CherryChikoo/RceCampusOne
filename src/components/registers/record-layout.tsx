@@ -148,7 +148,8 @@ export function FactList({ facts, title }: { facts: Fact[]; title?: string }) {
                   : f.tone === "good" || f.tone === "warn" || f.tone === "pill"
                   ? // A pill / chip needs room: on phones its label sits above it (full width, never squeezed)
                     "space-y-1.5 px-4 py-3 sm:grid sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] sm:gap-3 sm:space-y-0"
-                  : "grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] items-baseline gap-3 px-4 py-3 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]",
+                  : // Small phones: label above the value (a side column leaves the value a few letters wide)
+                    "space-y-0.5 px-4 py-3 min-[420px]:grid min-[420px]:grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] min-[420px]:items-baseline min-[420px]:gap-3 min-[420px]:space-y-0 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]",
                 // Key detail: a soft coral row with a coral bar on the left
                 f.tone === "key" &&
                   "relative bg-gradient-to-r from-orange-500/[0.09] to-orange-500/[0.02] before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r-full before:bg-gradient-to-b before:from-[#ff6a55] before:to-[#d23420]",

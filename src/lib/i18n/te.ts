@@ -47,6 +47,7 @@ export const te: Record<string, string> = {
   "Expand sidebar": "సైడ్‌బార్ విస్తరించు",
   "Sign out": "సైన్ అవుట్",
   "Signing out…": "సైన్ అవుట్ అవుతోంది…",
+  "Go back": "వెనక్కి",
   "Back to Dashboard": "డాష్‌బోర్డ్‌కు తిరిగి",
   "Back to Registers": "రిజిస్టర్లకు తిరిగి",
   "Go Back": "వెనక్కి వెళ్ళండి",

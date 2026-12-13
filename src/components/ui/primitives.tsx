@@ -504,19 +504,25 @@ export function Modal({ open, onClose, title, children, className, scrollTopKey,
       >
         {title && (
           <div className="flex items-center justify-between border-b border-zinc-800 p-4 sm:p-5 flex-shrink-0">
-            <h2 className="text-base sm:text-lg font-semibold text-zinc-100 truncate pr-2">{title}</h2>
+            <h2 className="min-w-0 flex-1 break-words pr-2 text-base font-semibold leading-snug text-zinc-100 line-clamp-2 sm:text-lg">{title}</h2>
             {goBackStyle ? (
               // Security screens: a clear "Go Back" instead of a small ✕
               <button
                 onClick={onClose}
-                className="inline-flex h-12 shrink-0 items-center gap-2.5 rounded-full bg-orange-50 pl-1.5 pr-4 text-base font-bold text-[#b4412c] ring-1 ring-inset ring-orange-300/80 transition-colors hover:bg-orange-100 active:scale-[0.98] -mr-1"
+                className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-orange-50 pl-1.5 pr-3.5 min-[420px]:gap-2.5 min-[420px]:pr-4 text-base font-bold text-[#b4412c] ring-1 ring-inset ring-orange-300/80 transition-colors hover:bg-orange-100 active:scale-[0.98] -mr-1"
               >
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[0_4px_10px_-4px_rgba(210,52,32,0.7)]">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" aria-hidden="true">
                     <path d="M19 12H5M12 19l-7-7 7-7" />
                   </svg>
                 </span>
-                <T>Go Back</T>
+                {/* Small phones: the short word, so the title keeps its room */}
+                <span className="min-[420px]:hidden">
+                  <T>Go back</T>
+                </span>
+                <span className="max-[419px]:hidden">
+                  <T>Go Back</T>
+                </span>
               </button>
             ) : (
               <button

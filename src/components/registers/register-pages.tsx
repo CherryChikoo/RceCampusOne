@@ -959,12 +959,13 @@ export function RegisterPage({
                     showTab(tab.inside);
                   }}
                   className={cn(
-                    "flex min-h-12 items-center justify-center gap-2 rounded-xl px-2.5 py-1.5 text-center text-base font-bold leading-tight transition-colors",
-                    on ? (tab.inside ? "bg-amber-500 text-white shadow-sm" : "bg-orange-600 text-white shadow-sm") : "text-zinc-300 hover:bg-zinc-900"
+                    "flex min-h-12 min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-2 py-1.5 text-center text-[13px] font-bold leading-tight transition-colors sm:px-2.5 sm:text-base",
+                    // Still inside = amber · All records = blue (a colour of its own)
+                    on ? (tab.inside ? "bg-amber-500 text-white shadow-sm" : "bg-sky-700 text-white shadow-sm") : tab.inside ? "text-amber-800 hover:bg-zinc-900" : "text-sky-800 hover:bg-zinc-900"
                   )}
                 >
-                  {tab.inside ? <LogIn className="h-5 w-5 shrink-0" aria-hidden="true" /> : <FileText className="h-5 w-5 shrink-0" aria-hidden="true" />}
-                  {tab.label}
+                  {tab.inside ? <LogIn className="h-5 w-5 shrink-0 max-[420px]:hidden" aria-hidden="true" /> : <FileText className="h-5 w-5 shrink-0 max-[420px]:hidden" aria-hidden="true" />}
+                  <span className="min-w-0 truncate">{tab.label}</span>
                 </button>
               );
             })}

@@ -61,9 +61,9 @@ function TripLine({ r, big }: { r: CoolieRowInfo; big: boolean }) {
   if (parts.length === 0) return null;
   // Each trip on one line: "In 1:49 AM → Out —" (short: more coolies fit on the screen)
   const cell = (label: string, time: string | null, tone: string) => (
-    <span className={cn("inline-flex items-baseline gap-1.5 leading-none", big ? "px-3 py-1.5" : "px-2.5 py-1.5")}>
+    <span className={cn("inline-flex items-baseline gap-1.5 whitespace-nowrap leading-none", big ? "px-3 py-1.5" : "px-2.5 py-1.5")}>
       <span className={cn("font-semibold uppercase tracking-wide", tone, big ? "text-xs" : "text-[11px]")}>{label}</span>
-      <span className={cn("font-bold tabular-nums", time ? "text-zinc-100" : "text-zinc-400", big ? "text-base" : "text-sm")}>{time ? clock12(time) : "—"}</span>
+      <span className={cn("whitespace-nowrap font-bold tabular-nums", time ? "text-zinc-100" : "text-zinc-400", big ? "text-base" : "text-sm")}>{time ? clock12(time) : "—"}</span>
     </span>
   );
   return (
@@ -82,7 +82,7 @@ function TripLine({ r, big }: { r: CoolieRowInfo; big: boolean }) {
 export function StatusPill({ r, big = false }: { r: Pick<CoolieRowInfo, "outTime" | "final">; big?: boolean }) {
   const t = useT();
   const size = big ? "px-3 py-1.5 text-base" : "px-2.5 py-1 text-[13px]";
-  if (r.final) return <span className={cn("inline-flex items-center rounded-full bg-slate-700 font-semibold text-white", size)}>{t("Left for the day")}</span>;
+  if (r.final) return <span className={cn("inline-flex items-center whitespace-nowrap rounded-full bg-slate-700 font-semibold text-white", size)}>{t("Left for the day")}</span>;
   if (r.outTime) return <span className={cn("inline-flex items-center gap-1.5 rounded-full bg-slate-500/10 font-semibold text-slate-700", size)}>{t("Out")}</span>;
   return (
     <span className={cn("inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 font-semibold text-amber-800", size)}>
@@ -170,9 +170,15 @@ export function CoolieRowCard({
               {r.gender && <span className={cn("ml-2 font-medium text-zinc-500", big ? "text-base" : "text-[13px]")}>{t(r.gender)}</span>}
             </span>
             {r.sub && <span className={cn("mt-0.5 block break-words text-zinc-500", big ? "text-base" : "text-[13px]")}>{r.sub}</span>}
+            {/* Phones: the status under the name, so the name keeps the full width */}
+            <span className="mt-1.5 flex sm:hidden">
+              <StatusPill r={r} big={big} />
+            </span>
           </span>
         </div>
-        <StatusPill r={r} big={big} />
+        <span className="hidden shrink-0 sm:flex">
+          <StatusPill r={r} big={big} />
+        </span>
         {extra && <div className="flex shrink-0 items-center gap-2">{extra}</div>}
       </div>
 

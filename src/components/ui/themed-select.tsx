@@ -104,7 +104,10 @@ export function ThemedSelect({
     const below = window.innerHeight - r.bottom - 12;
     const above = r.top - 12;
     const up = below < 240 && above > below;
-    setPos({ top: up ? r.top - 6 : r.bottom + 6, left: r.left, width: Math.max(r.width, 220), up, maxH: Math.min(360, Math.max(160, up ? above : below)) });
+    // Kept on screen: never wider than the screen, and moved left if it would run off the right edge
+    const width = Math.min(Math.max(r.width, 220), window.innerWidth - 16);
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+    setPos({ top: up ? r.top - 6 : r.bottom + 6, left, width, up, maxH: Math.min(360, Math.max(160, up ? above : below)) });
   }, []);
 
   const openList = () => {
@@ -290,7 +293,8 @@ export function ThemedSelect({
         <Search className="pointer-events-none absolute left-5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" aria-hidden="true" />
         <input
           value={query}
-          autoFocus={!sheet}
+          // Phones: no keyboard popping up over the list until they tap the search box
+          autoFocus={!sheet && typeof window !== "undefined" && window.innerWidth >= 640}
           onChange={(e) => {
             setQuery(e.target.value);
             setActive(0);

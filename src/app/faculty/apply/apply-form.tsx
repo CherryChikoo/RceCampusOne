@@ -773,7 +773,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
         </div>
         <div className="flex gap-3 border-t border-zinc-800 pt-5 sm:justify-end">
           <Button type="button" variant="outline" size="lg" onClick={() => goStep(1)} disabled={loading} className="h-14 flex-1 text-base font-semibold sm:min-w-[140px] sm:flex-none">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {t("Back")}
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {t("Go back")}
           </Button>
           <Button type="submit" size="lg" disabled={loading} className="h-14 flex-[2] text-base font-semibold sm:min-w-[260px] sm:flex-none">
             {loading ? (
