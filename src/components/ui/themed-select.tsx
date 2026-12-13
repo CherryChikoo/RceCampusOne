@@ -82,7 +82,9 @@ export function ThemedSelect({
   const [active, setActive] = React.useState(0);
   const [pos, setPos] = React.useState<{ top: number; left: number; width: number; up: boolean; maxH: number } | null>(null);
   const [sheet, setSheet] = React.useState(false);
-  const inlineOnly = React.useContext(InlineSelectContext);
+  // Lists open right under their box on phones too, everywhere (no bottom sheet): the box moves
+  // up first so the options fit below it. InlineSelectContext is kept for the pages that set it.
+  const inlineOnly = true;
   // Phone sheet: dragged down by its handle / title (closes past a threshold)
   const [dragY, setDragY] = React.useState(0);
   const [dragging, setDragging] = React.useState(false);

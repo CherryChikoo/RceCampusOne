@@ -449,7 +449,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
           <div role="radiogroup" aria-label={t("Where are you now?")}>
             <p className={LABEL}>{t("Where are you now?")} *</p>
             <input type="hidden" name="whereNow" value={whereNow} />
-            <div className="grid grid-cols-2 gap-2 sm:gap-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
               <ChoiceCard on={whereNow === "IN_COLLEGE"} onClick={() => setWhereNow("IN_COLLEGE")} icon={<MapPin className="h-5 w-5" />} title={t("In college")} sub={t("Leaving with this pass")} />
               <ChoiceCard on={whereNow === "AWAY"} onClick={() => setWhereNow("AWAY")} icon={<Home className="h-5 w-5" />} title={t("Not in college")} sub={t("Not coming in today")} />
             </div>
@@ -464,7 +464,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
         ) : (
           <div role="radiogroup" aria-label={t("Going out or coming in late")}>
             <p className={LABEL}>{t("Going out or coming in late?")} *</p>
-            <div className="grid grid-cols-2 gap-2 sm:gap-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
               {(
                 [
                   {
@@ -864,7 +864,7 @@ function ChoiceCard({ on, onClick, icon, title, sub }: { on: boolean; onClick: (
       aria-checked={on}
       onClick={onClick}
       className={cn(
-        "relative flex min-h-[5.25rem] flex-col items-start justify-center gap-1.5 rounded-2xl border-[1.5px] p-3.5 pr-10 text-left transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.99] sm:p-4 sm:pr-11",
+        "relative flex min-h-[4.5rem] flex-col sm:min-h-[5.25rem] items-start justify-center gap-1.5 rounded-2xl border-[1.5px] p-3.5 pr-10 text-left transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.99] sm:p-4 sm:pr-11",
         on
           ? "border-[#d23420] bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_12px_24px_-14px_rgba(210,52,32,0.85)]"
           : "border-[#cdc2b8] bg-gradient-to-b from-white to-[#fcfaf8] text-zinc-100 shadow-card hover:border-[#ffb4a6]"
