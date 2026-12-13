@@ -52,12 +52,41 @@ export type ReceptionFacultyRow = {
 const FACULTY_GROUPS = ["ALL", "LEADERSHIP", "HOD", "PROFESSOR", "ASSOCIATE", "ASSISTANT", "OTHER"];
 
 /** Faculty & staff directory, 20 per page, with today's pass status. */
-export async function getReceptionFaculty(query: string, page: number, group?: string) {
+const TODAY_FILTERS = ["ALL", "IN", "OUT", "LEAVE", "HALF_DAY"];
+
+/**
+ * Faculty & staff, 20 per page. Filters: designation group, department (any spelling of it),
+ * and today: IN = in college (no pass or leave today), OUT = out on a pass now,
+ * LEAVE = Full / Multiple-Day CL or OD today, HALF_DAY = Half-Day CL today.
+ */
+export async function getReceptionFaculty(query: string, page: number, group?: string, department?: string, today?: string) {
   await requireRole("RECEPTION", "ADMIN");
   try {
     const q = textOf(query);
     const pg = pageOf(page);
     const g = typeof group === "string" && FACULTY_GROUPS.includes(group) ? group : "ALL";
+    const dept = typeof department === "string" ? department.trim().slice(0, 60) : "";
+    const day = typeof today === "string" && TODAY_FILTERS.includes(today) ? today : "ALL";
+    const { start: dayStart, end: dayEnd } = istDayRange();
+    // A pass that covers today (planned, scanned out, or already closed by its one scan)
+    const coversToday = (types: string[]): Prisma.PermissionWhereInput => ({
+      requestType: { in: types },
+      status: { in: ["APPROVED", "EXITED", "COMPLETED"] },
+      exitDate: { lt: dayEnd },
+      OR: [{ endDate: { gte: dayStart } }, { endDate: null, exitDate: { gte: dayStart } }],
+    });
+    const LEAVE_TYPES = ["FULL_DAY_CL", "MULTI_DAY_CL", "OD"];
+    const todayWhere: Prisma.ProfileWhereInput =
+      day === "OUT" ? { faculty: { permissions: { some: OPEN_TRIP_WHERE } } }
+      : day === "LEAVE" ? { faculty: { permissions: { some: coversToday(LEAVE_TYPES) } } }
+      : day === "HALF_DAY" ? { faculty: { permissions: { some: coversToday(["HALF_DAY_CL"]) } } }
+      : day === "IN"
+        ? {
+            role: "FACULTY",
+            faculty: { permissions: { none: { OR: [OPEN_TRIP_WHERE, coversToday([...LEAVE_TYPES, "HALF_DAY_CL"])] } } },
+          }
+        : {};
+    const deptWhere: Prisma.ProfileWhereInput = dept ? { faculty: { department: { in: getDepartmentVariants(dept) } } } : {};
     const has = (w: string) => ({ faculty: { designation: { contains: w, mode: "insensitive" as const } } });
     const lacks = (w: string): Prisma.ProfileWhereInput => ({ NOT: has(w) });
     const groupWhere: Prisma.ProfileWhereInput =
@@ -74,6 +103,8 @@ export async function getReceptionFaculty(query: string, page: number, group?: s
       // groupWhere has its own AND, so both go in one list (a spread would overwrite it)
       AND: [
         groupWhere,
+        deptWhere,
+        todayWhere,
         everyWord(q, (w) => [
           { name: { contains: w, mode: "insensitive" } },
           ...phoneWords(w).map((v) => ({ phone: { contains: v } })),
@@ -108,7 +139,8 @@ export async function getReceptionFaculty(query: string, page: number, group?: s
             OR: [
               OPEN_TRIP_WHERE,
               {
-                status: { in: ["APPROVED", "EXITED"] },
+                // COMPLETED too: a CL / half day closed by its one exit scan is still leave today
+                status: { in: ["APPROVED", "EXITED", "COMPLETED"] },
                 type: { not: "ENTRY" },
                 exitDate: { lt: end },
                 OR: [{ endDate: { gte: start } }, { endDate: null, exitDate: { gte: start } }],

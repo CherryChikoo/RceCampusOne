@@ -28,7 +28,7 @@ export function ReceptionWarmup() {
       prefetchGateData("reception-inside|", () => callGate("getReceptionInside", [""], 15_000), RECEPTION_LIVE);
       prefetchGateData("reception-attended|", () => callGate("getReceptionAttended", [""], 15_000), RECEPTION_LIVE);
       prefetchGateData("reception-visitors|", () => callGate("getReceptionVisitorsToday", [""], 15_000), RECEPTION_LIVE);
-      prefetchGateData("reception-faculty||1|ALL", () => callGate("getReceptionFaculty", ["", 1, "ALL"], 15_000), []);
+      prefetchGateData("reception-faculty||1|ALL||ALL", () => callGate("getReceptionFaculty", ["", 1, "ALL", "", "ALL"], 15_000), []);
     };
     if ("requestIdleCallback" in window) {
       const id = window.requestIdleCallback(run, { timeout: 1500 });

@@ -9,6 +9,8 @@ import { dt, PersonCell } from "@/components/ui/data-table";
 import { LoadingPill } from "@/components/ui/loading-pill";
 import { PagerBar } from "@/components/ui/pager-bar";
 import { SearchBox } from "@/components/ui/search-box";
+import { ThemedSelect } from "@/components/ui/themed-select";
+import { DEPARTMENTS } from "@/lib/constants";
 import { useDebounced } from "@/hooks/use-paged-list";
 import { prefetchGateData, useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
@@ -27,6 +29,17 @@ const GROUPS = [
   { id: "ASSISTANT", label: "Assistant Professors" },
   { id: "OTHER", label: "Other staff" },
 ];
+
+const TODAY = [
+  { id: "ALL", label: "Any status today" },
+  { id: "IN", label: "In college" },
+  { id: "OUT", label: "Out on a pass" },
+  { id: "LEAVE", label: "On leave / OD" },
+  { id: "HALF_DAY", label: "Half-day" },
+];
+
+const SELECT =
+  "h-11 w-full min-w-0 rounded-full border border-zinc-800 bg-white pl-4 pr-8 text-sm font-medium text-zinc-200 outline-none transition-colors hover:border-orange-500/40 focus:border-orange-500/50 focus:ring-4 focus:ring-orange-500/10 cursor-pointer";
 
 /** HODs, Deans and the Principal / Director never use passes (no "My Passes" in their login) */
 const NO_PASS_ROLES = new Set(["FACULTY_ADMIN", "DEAN", "DIRECTOR"]);
@@ -82,11 +95,13 @@ export function FacultyDirectory() {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [group, setGroup] = useState("ALL");
+  const [dept, setDept] = useState("");
+  const [today, setToday] = useState("ALL");
   const [sel, setSel] = useState<ReceptionFacultyRow | null>(null);
   const needle = useDebounced(q);
   const { data, error, loading, reload } = useGateData<Result>(
-    `reception-faculty|${needle}|${page}|${group}`,
-    () => callGate("getReceptionFaculty", [needle, page, group], 15_000) as Promise<Result>,
+    `reception-faculty|${needle}|${page}|${group}|${dept}|${today}`,
+    () => callGate("getReceptionFaculty", [needle, page, group, dept, today], 15_000) as Promise<Result>,
     []
   );
   const problem = error ?? (data && "error" in data ? data.error : null);
@@ -98,8 +113,8 @@ export function FacultyDirectory() {
   useEffect(() => {
     if (!res || res.page * res.pageSize >= res.total) return;
     const next = res.page + 1;
-    prefetchGateData(`reception-faculty|${needle}|${next}|${group}`, () => callGate("getReceptionFaculty", [needle, next, group], 15_000), []);
-  }, [res, needle, group]);
+    prefetchGateData(`reception-faculty|${needle}|${next}|${group}|${dept}|${today}`, () => callGate("getReceptionFaculty", [needle, next, group, dept, today], 15_000), []);
+  }, [res, needle, group, dept, today]);
 
   return (
     <div className="space-y-4">
@@ -111,6 +126,39 @@ export function FacultyDirectory() {
         }}
         placeholder={t("Search name, department, phone…")}
       />
+      <div className="grid grid-cols-2 gap-2 sm:max-w-xl">
+        <ThemedSelect
+          aria-label={t("Department")}
+          value={dept}
+          onChange={(e) => {
+            setDept(e.target.value);
+            setPage(1);
+          }}
+          className={SELECT}
+        >
+          <option value="">{t("All departments")}</option>
+          {DEPARTMENTS.map((d) => (
+            <option key={d.code} value={d.code}>
+              {d.code}
+            </option>
+          ))}
+        </ThemedSelect>
+        <ThemedSelect
+          aria-label={t("Status today")}
+          value={today}
+          onChange={(e) => {
+            setToday(e.target.value);
+            setPage(1);
+          }}
+          className={SELECT}
+        >
+          {TODAY.map((o) => (
+            <option key={o.id} value={o.id}>
+              {t(o.label)}
+            </option>
+          ))}
+        </ThemedSelect>
+      </div>
       <ChipScroller label={t("Filter by designation")}>
         {GROUPS.map((g) => (
           <button
