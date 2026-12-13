@@ -7,7 +7,7 @@
  * that has not started. Admin also chooses who else can add VIP guests.
  */
 import { useEffect, useState } from "react";
-import { BadgeCheck, Ban, Building2, CalendarClock, Car, CheckCircle2, DoorOpen, Clock, Crown, LogOut, MessageSquareText, Minus, Pencil, Phone, Plus, Target, UserPlus, UserRound, Users, X } from "lucide-react";
+import { BadgeCheck, Ban, Building2, CalendarClock, Car, CheckCircle2, CircleDot, DoorOpen, Clock, Crown, LogOut, MessageSquareText, Minus, Pencil, Phone, Plus, Target, UserPlus, UserRound, Users, X } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -63,11 +63,11 @@ function FormCard({ icon, title, gold, optional, children }: { icon: React.React
     <section
       className={cn(
         "rounded-2xl p-4 sm:p-5",
-        gold ? "bg-gradient-to-b from-[#fffaf0] to-[#fdf3dc] ring-1 ring-inset ring-[#ecd9a4]" : "border border-zinc-800/70 bg-white shadow-card"
+        gold ? "bg-gradient-to-br from-[#fdf9f1] via-[#f8eedb] to-[#f1e1c1] ring-1 ring-inset ring-[#d6b97a]/70" : "border border-zinc-800/70 bg-white shadow-card"
       )}
     >
-      <h3 className={cn("mb-4 flex items-center gap-2.5 text-[15px] font-semibold", gold ? "text-[#6b4c00]" : "text-zinc-100")}>
-        <span className={cn("flex h-8 w-8 items-center justify-center rounded-lg", gold ? "bg-[#f6e7bd] text-[#8a6200]" : "bg-orange-500/10 text-orange-500")}>{icon}</span>
+      <h3 className={cn("mb-4 flex items-center gap-2.5 text-[15px] font-semibold", gold ? "text-[#6e4f12]" : "text-zinc-100")}>
+        <span className={cn("flex h-8 w-8 items-center justify-center rounded-lg", gold ? "bg-gradient-to-b from-[#e6c46e] to-[#b8862e] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]" : "bg-orange-500/10 text-orange-500")}>{icon}</span>
         {title}
         {optional && <OptionalTag />}
       </h3>
@@ -273,9 +273,9 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
         }}
         className="space-y-4"
       >
-        <div className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#fbf3dc] to-[#fffaf0] px-4 py-3 ring-1 ring-inset ring-[#ecd9a4]">
+        <div className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#f6ead2] to-[#fdf9f1] px-4 py-3 ring-1 ring-inset ring-[#d6b97a]/70">
           <CrownBadge className="h-10 w-10 rounded-xl" />
-          <p className="text-sm leading-snug text-[#6b4c00]">{t("Every guard sees these details at once, so they know who your guest is.")}</p>
+          <p className="text-sm leading-snug text-[#6e4f12]">{t("Every guard sees these details at once, so they know who your guest is.")}</p>
         </div>
 
         {error && <Banner tone="error" onClose={() => setError(null)}>{error}</Banner>}
@@ -331,9 +331,8 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
           </Field>
         </FormCard>
 
-        <FormCard icon={<Clock className="h-4 w-4" />} title={t("When and how long")} gold>
+        <FormCard icon={<CircleDot className="h-4 w-4" />} title={t("Status")}>
           <div className="sm:col-span-2">
-            <span className={LABEL}>{t("Status")}</span>
             <div className="grid grid-cols-3 gap-2">
               {(
                 [
@@ -353,7 +352,7 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
                       "flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-center transition-[background-color,color,box-shadow]",
                       on
                         ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_16px_-10px_rgba(210,52,32,0.8)]"
-                        : "bg-white text-zinc-300 ring-1 ring-inset ring-[#ecd9a4] hover:text-orange-600"
+                        : "bg-[#faf8f6] text-zinc-300 ring-1 ring-inset ring-zinc-800 hover:text-orange-600 hover:ring-orange-500/40"
                     )}
                   >
                     {o.icon}
@@ -364,6 +363,9 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
               })}
             </div>
           </div>
+        </FormCard>
+
+        <FormCard icon={<Clock className="h-4 w-4" />} title={t("When and how long")} gold>
           <div>
             <span className={LABEL}>{t("Date")}</span>
             <DateField value={f.date} min={minDate} max={maxDate} onChange={(e) => set("date", e.target.value)} aria-label={t("Date")} />
@@ -386,7 +388,7 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
                     "h-11 rounded-xl px-2 text-sm font-semibold whitespace-nowrap transition-[background-color,color,box-shadow]",
                     o.on
                       ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_16px_-10px_rgba(210,52,32,0.8)]"
-                      : "bg-white text-zinc-300 ring-1 ring-inset ring-[#ecd9a4] hover:text-orange-600"
+                      : "bg-white text-zinc-300 ring-1 ring-inset ring-[#dcc590] hover:text-orange-600"
                   )}
                 >
                   {o.label}
