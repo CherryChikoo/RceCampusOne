@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { hourEndsAfterCollege } from "@/lib/passes/faculty-window";
 
 /**
  * One pass for the whole trip: security scans the QR when the person leaves,
@@ -45,16 +46,22 @@ export function canScanReturn(
  * exit pass, a hostel pass, a Half-Day CL, which closes on its one scan) or "BOTH" (goes out and comes
  * back on the same QR: a hosteller's outing, a faculty Permission / OD / leave).
  */
-export function passTrip(p: {
-  type: string;
-  passKind?: string | null;
-  requestType?: string | null;
-  facultyId?: string | null;
-  studentId?: string | null;
-  approverType?: string | null;
-}): "ENTRY" | "EXIT" | "BOTH" {
+export function passTrip(
+  p: {
+    type: string;
+    passKind?: string | null;
+    requestType?: string | null;
+    facultyId?: string | null;
+    studentId?: string | null;
+    approverType?: string | null;
+    expectedReturn?: Date | string | null;
+  },
+  /** College end time "HH:MM": a faculty 1-hour Permission ending at / after it is exit only */
+  collegeEndHm?: string
+): "ENTRY" | "EXIT" | "BOTH" {
   if (p.type === "ENTRY") return "ENTRY";
   if (p.passKind === "HOSTEL" || p.requestType === "HALF_DAY_CL") return "EXIT";
+  if (collegeEndHm && p.facultyId && !p.studentId && p.requestType === "ONE_HOUR" && p.expectedReturn && hourEndsAfterCollege(new Date(p.expectedReturn), collegeEndHm)) return "EXIT";
   if (p.facultyId && !p.studentId) return "BOTH";
   return p.studentId && p.approverType === "WARDEN" ? "BOTH" : "EXIT";
 }

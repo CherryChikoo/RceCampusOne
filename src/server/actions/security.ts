@@ -11,7 +11,8 @@ import { istDateString, istDayRangeFromParam, istStartOfDay } from "@/lib/time/i
 import { fillMovementPeople } from "@/lib/people";
 import { canScanReturn, delayMinutes, formatDelay, returnDueAt } from "@/lib/passes/return-scan";
 import { closeSupersededTrips } from "@/lib/passes/close-trips";
-import { PERMISSION_MINUTES, addMinutes, earliestScanAt, plannedScanAt, scanDelayMinutes } from "@/lib/passes/faculty-window";
+import { PERMISSION_MINUTES, addMinutes, earliestScanAt, hourEndsAfterCollege, plannedScanAt, scanDelayMinutes } from "@/lib/passes/faculty-window";
+import { getHalfDayTimings } from "@/lib/passes/half-day-config";
 
 const istClock = (d: Date) => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
 
@@ -506,8 +507,13 @@ export async function registerExit(
       const exitDelayNote = exitLate > 0 ? `Exit delayed: ${formatDelay(exitLate)}${permission.expectedExit ? ` (planned ${istClock(permission.expectedExit)})` : ""}` : null;
       const scanNow = new Date();
       const oneHour = facultyTimed && permission.requestType === "ONE_HOUR";
-      // Half-Day CL is one gate scan: the pass is closed after it (no return trip)
-      const oneScan = facultyTimed && permission.requestType === "HALF_DAY_CL";
+      // Permission: back by one hour from this scan. If that is at / after the college end time
+      // (Admin's afternoon end, e.g. 4:50 PM) they need not come back today: one scan closes it.
+      const hourEnd = addMinutes(scanNow, PERMISSION_MINUTES);
+      const afterHours = oneHour && hourEndsAfterCollege(hourEnd, (await getHalfDayTimings()).afternoonEnd);
+      // Half-Day CL (and a Permission ending after college hours) is one gate scan: closed after it
+      const oneScan = facultyTimed && (permission.requestType === "HALF_DAY_CL" || afterHours);
+      const afterHoursNote = afterHours ? "No return needed: the hour ends after college hours" : null;
 
       // Verify gate exists
       const gate = await tx.gate.findUnique({ where: { id: gateId } });
@@ -525,7 +531,7 @@ export async function registerExit(
           securityUserId: securityStaff.id,
           type: "EXIT",
           imagePath: storedImage,
-          notes: [exitDelayNote, notes].filter(Boolean).join(" · ") || null,
+          notes: [exitDelayNote, afterHoursNote, notes].filter(Boolean).join(" · ") || null,
         },
       });
       // Mark permission as EXITED (they are currently outside) — only from APPROVED
@@ -533,7 +539,7 @@ export async function registerExit(
         where: { id: permissionId, status: "APPROVED" },
         data: {
           status: oneScan ? "COMPLETED" : "EXITED",
-          ...(oneHour ? { expectedExit: scanNow, expectedReturn: addMinutes(scanNow, PERMISSION_MINUTES) } : {}),
+          ...(oneHour ? { expectedExit: scanNow, expectedReturn: hourEnd } : {}),
         },
       });
       if (moved.count !== 1) throw new Error("Exit already registered for this permission");

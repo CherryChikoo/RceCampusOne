@@ -12,6 +12,20 @@
  */
 
 export const PERMISSION_MINUTES = 60;
+
+/**
+ * Faculty 1-hour Permission going out late in the day: when its hour ends at or after the college
+ * end time (Admin's afternoon end, e.g. 4:50 PM), they need not come back that day — the exit scan
+ * closes the pass (one scan, like a Half-Day CL). collegeEndHm = "HH:MM".
+ */
+export function hourEndsAfterCollege(returnAt: Date, collegeEndHm: string): boolean {
+  const [h, m] = collegeEndHm.split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return false;
+  // The IST day of the return time, then the college end on that day
+  const ist = new Date(returnAt.getTime() + 330 * 60_000);
+  const dayStartUtc = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - 330 * 60_000;
+  return returnAt.getTime() >= dayStartUtc + (h * 60 + m) * 60_000;
+}
 /** Permission: the gate accepts the scan from this long before the planned start */
 export const EARLY_SCAN_GRACE_MINUTES = 15;
 

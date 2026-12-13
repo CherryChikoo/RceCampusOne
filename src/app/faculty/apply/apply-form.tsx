@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Briefcase, Building2, CalendarDays, CalendarRange, ClipboardList, Check, Clock, Moon, SlidersHorizontal, Sun, LogIn, LogOut, Send, UserCheck } from "lucide-react";
+import { Briefcase, Building2, CalendarDays, CheckCircle2, CalendarRange, ClipboardList, Check, Clock, Moon, SlidersHorizontal, Sun, LogIn, LogOut, Send, UserCheck } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -146,11 +146,14 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
     const [h, m] = hhmm.split(":").map(Number);
     return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
   };
-  const backBy = (() => {
-    if (!startTime) return "";
-    const total = Number(startTime.slice(0, 2)) * 60 + Number(startTime.slice(3)) + PERMISSION_MINUTES;
-    return total >= 24 * 60 ? "" : clock12(`${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`);
-  })();
+  const backByMinutes = startTime ? Number(startTime.slice(0, 2)) * 60 + Number(startTime.slice(3)) + PERMISSION_MINUTES : null;
+  // The hour ends at / after the college end time (Admin's afternoon end): no return needed that day
+  const collegeEndMinutes = Number(halfDay.afternoonEnd.slice(0, 2)) * 60 + Number(halfDay.afternoonEnd.slice(3));
+  const noReturn = type === "EXIT" && backByMinutes !== null && backByMinutes >= collegeEndMinutes;
+  const backBy =
+    backByMinutes === null || backByMinutes >= 24 * 60
+      ? ""
+      : clock12(`${String(Math.floor(backByMinutes / 60)).padStart(2, "0")}:${String(backByMinutes % 60).padStart(2, "0")}`);
   const sessions: { value: "MORNING" | "AFTERNOON" | "CUSTOM"; label: string; icon: ReactNode; range: string }[] = [
     { value: "MORNING" as const, label: t("Morning"), icon: <Sun className="h-5 w-5" />, range: `${clock12(halfDay.morningStart)} – ${clock12(halfDay.morningEnd)}` },
     { value: "AFTERNOON" as const, label: t("Afternoon"), icon: <Moon className="h-5 w-5" />, range: `${clock12(halfDay.afternoonStart)} – ${clock12(halfDay.afternoonEnd)}` },
@@ -340,10 +343,23 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
               {type === "EXIT" && (
                 <div className="min-w-0">
                   <p className={LABEL}>{t("Back by")}</p>
-                  <div className="flex h-12 items-center gap-2 rounded-2xl bg-zinc-950 px-4 text-[15px] font-semibold text-zinc-100">
-                    <Clock className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
-                    {backBy || "—"}
-                  </div>
+                  {noReturn ? (
+                    // Ends after college hours: one exit scan, no return that day
+                    <div className="flex min-h-12 items-center gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-50 px-4 py-2 text-[14px] font-semibold text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                      <span>
+                        {t("No return needed")}
+                        <span className="block text-xs font-medium text-emerald-700/80">
+                          {t("Ends after college hours ({time}): one exit scan only", { time: clock12(halfDay.afternoonEnd) })}
+                        </span>
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex h-12 items-center gap-2 rounded-2xl bg-zinc-950 px-4 text-[15px] font-semibold text-zinc-100">
+                      <Clock className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
+                      {backBy || "—"}
+                    </div>
+                  )}
                 </div>
               )}
             </>

@@ -15,6 +15,7 @@ import { prisma } from "@/lib/db/prisma";
 import { requireRole } from "@/lib/auth/helpers";
 import { canAccessStudent, canViewProfile, getStaffScope } from "@/lib/auth/scope";
 import { passTrip } from "@/lib/passes/return-scan";
+import { getHalfDayTimings } from "@/lib/passes/half-day-config";
 import { createSignedPhotoUrls } from "@/lib/storage/storage-admin";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -88,7 +89,7 @@ export async function getPassFullDetails(permissionId: string) {
   // record: the approver is the one saved on the pass itself
   const approvedState = !!p.approvedAt || ["APPROVED", "EXITED", "COMPLETED"].includes(p.status);
   const needsPassApprover = !dualIds.length && !p.approval?.approved && approvedState && !!p.approverId;
-  const [allowed, dualPeople, photoUrls, passApprover] = await Promise.all([
+  const [allowed, dualPeople, photoUrls, passApprover, timings] = await Promise.all([
     accessCheck,
     dualIds.length ? prisma.profile.findMany({ where: { id: { in: dualIds } }, select: { id: true, name: true } }) : Promise.resolve([]),
     createSignedPhotoUrls(p.movements.map((m) => m.imagePath).filter((x): x is string => !!x)).catch(() => new Map<string, string>()),
@@ -100,6 +101,8 @@ export async function getPassFullDetails(permissionId: string) {
       ? // An HOD's approverId is their Profile id (not a Faculty id)
         prisma.profile.findUnique({ where: { id: p.approverId }, select: { name: true } }).then((x) => (x ? { name: x.name, designation: null } : null))
       : prisma.faculty.findFirst({ where: { OR: [{ id: p.approverId }, { profileId: p.approverId }] }, select: { designation: true, profile: { select: { name: true } } } }).then((f) => (f ? { name: f.profile.name, designation: f.designation } : null)),
+    // College end time: a faculty 1-hour Permission ending after it is exit only
+    p.requestType === "ONE_HOUR" ? getHalfDayTimings() : Promise.resolve(null),
   ]);
   if (!allowed) return { error: "You are not allowed to view this pass" };
 
@@ -146,7 +149,7 @@ export async function getPassFullDetails(permissionId: string) {
       status: p.status,
       passKind: p.passKind,
       // Exit only / Entry only / Exit and entry (back on the same QR)
-      trip: passTrip(p),
+      trip: passTrip(p, timings?.afternoonEnd),
       purpose: p.purpose,
       destination: p.destination,
       remarks: p.remarks,
