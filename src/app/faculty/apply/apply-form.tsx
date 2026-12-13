@@ -344,10 +344,10 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
                     aria-checked={on}
                     onClick={() => setType(o.key)}
                     className={cn(
-                      "relative flex min-h-[6rem] flex-col items-start justify-center gap-1.5 rounded-2xl p-3.5 pr-10 text-left transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.99] sm:p-4 sm:pr-11",
+                      "relative flex min-h-[6rem] flex-col items-start justify-center gap-1.5 rounded-2xl border-[1.5px] p-3.5 pr-10 text-left transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.99] sm:p-4 sm:pr-11",
                       on
-                        ? "bg-[#fff5f2] text-zinc-100 shadow-[0_10px_22px_-16px_rgba(210,52,32,0.6)] ring-2 ring-inset ring-[#ff634a]"
-                        : "bg-gradient-to-b from-white to-[#fcfaf8] text-zinc-100 shadow-card ring-[1.5px] ring-inset ring-[#e3dcd5] hover:ring-[#ffb4a6]"
+                        ? "border-[#ff634a] bg-[#fff5f2] text-zinc-100 shadow-[0_0_0_1px_#ff634a,0_10px_22px_-16px_rgba(210,52,32,0.6)]"
+                        : "border-[#ddd5ce] bg-gradient-to-b from-white to-[#fcfaf8] text-zinc-100 shadow-card hover:border-[#ffb4a6]"
                     )}
                   >
                     {/* Round marker: ticked when chosen, an empty circle otherwise */}
