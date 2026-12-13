@@ -38,15 +38,15 @@ function ApproverChoice({ options }: { options: FacultyApproverOptions | undefin
   const t = useT();
   const choices = options?.canChoose
     ? [
-        { value: "HOD", label: t("HOD"), detail: options.hod?.name ?? t("Not available"), available: !!options.hod },
-        { value: "DEAN", label: t("Dean"), detail: options.dean?.name ?? t("Not available"), available: !!options.dean },
+        { value: "HOD", label: t("Head of the Department (HOD)"), detail: options.hod?.name ?? t("Not assigned"), available: !!options.hod },
+        { value: "DEAN", label: t("Dean"), detail: options.dean?.name ?? t("Not assigned"), available: !!options.dean },
         {
           value: "BOTH",
-          label: t("Both"),
-          detail: [options.hod?.name, options.dean?.name].filter(Boolean).join(" · ") || t("Not available"),
+          label: t("HOD and Dean"),
+          detail: options.hod && options.dean ? `${options.hod.name} and ${options.dean.name} · ${t("approval from both required")}` : t("Not assigned"),
           available: !!options.hod && !!options.dean,
         },
-        { value: "PRINCIPAL", label: t("Principal"), detail: options.principal?.name ?? t("Not available"), available: !!options.principal },
+        { value: "PRINCIPAL", label: t("Principal"), detail: options.principal?.name ?? t("Not assigned"), available: !!options.principal },
       ]
     : [];
   const firstAvailable = choices.find((c) => c.available)?.value ?? "";
@@ -454,7 +454,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
 
       {/* Who approves */}
       <section className="glass-card space-y-4 self-start rounded-3xl p-4 sm:p-6 lg:col-span-2">
-        <SectionTitle icon={<UserCheck />}>{t("Approver")}</SectionTitle>
+        <SectionTitle icon={<UserCheck />}>{t("Approving authority")}</SectionTitle>
         <ApproverChoice options={approverOptions} />
       </section>
 
