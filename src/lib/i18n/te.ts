@@ -2460,4 +2460,5 @@ export const te: Record<string, string> = {
   hr: "గం",
   min: "నిమి",
   "Host adds details and marks them out.": "వివరాలు, బయటికి వెళ్లడం ఆహ్వానించినవారే నమోదు చేస్తారు.",
+  day: "రోజు",
 };

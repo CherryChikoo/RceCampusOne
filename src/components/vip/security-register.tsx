@@ -14,7 +14,7 @@ import { callGate } from "@/lib/gate-call";
 import { useLiveTopics } from "@/lib/realtime/live";
 import { cn } from "@/lib/utils";
 import { VIP_TOPIC, vipEndsAt, vipRef, vipStatus, type VipGuest } from "@/lib/vip/shared";
-import { useMinuteNow, vipTime, vipWhen } from "./time";
+import { useMinuteNow, vipRange, vipTime } from "./time";
 
 type Result = { error: string } | { success: true; guests: VipGuest[] };
 
@@ -40,6 +40,11 @@ function useRegister() {
 /** "1 గం 30 నిమి" / "సగం రోజు" in Telugu, "1 hr 30 min" / "Half day" in English */
 function durationText(min: number, t: (s: string) => string): string {
   if (min === 240) return t("Half day");
+  if (min >= 1440) {
+    const d = Math.floor(min / 1440);
+    const h = Math.round((min % 1440) / 60);
+    return [`${d} ${t(d === 1 ? "day" : "days")}`, h ? `${h} ${t("hr")}` : ""].filter(Boolean).join(" ");
+  }
   const h = Math.floor(min / 60);
   const m = min % 60;
   return [h ? `${h} ${t("hr")}` : "", m ? `${m} ${t("min")}` : ""].filter(Boolean).join(" ");
@@ -105,7 +110,7 @@ function GuestCard({ g, now }: { g: VipGuest; now: number }) {
           </span>
         </Fact>
         <Fact icon={<CalendarClock className="h-5 w-5" />} label={t("Time")}>
-          {vipWhen(g.visitAt, t)} – {vipTime(end)} <span className="text-sm text-zinc-400">· {durationText(g.durationMin, t)}</span>
+          {vipRange(g.visitAt, vipEndsAt(g), t)} <span className="text-sm text-zinc-400">· {durationText(g.durationMin, t)}</span>
         </Fact>
         <Fact icon={<Users className="h-5 w-5" />} label={t("People")}>
           {g.people}

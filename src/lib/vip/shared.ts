@@ -72,8 +72,16 @@ export function vipStatus(g: VipGuest, now = Date.now()): VipStatus {
 /** Duration choices (minutes); anything else is "Custom" */
 export const VIP_DURATIONS = [30, 60, 120, 180, 240] as const;
 
+/** Longest visit: 30 days (Multiple days) */
+export const VIP_MAX_MINUTES = 30 * 1440;
+
 export function durationLabel(min: number): string {
   if (min === 240) return "Half day";
+  if (min >= 1440) {
+    const d = Math.floor(min / 1440);
+    const h = Math.round((min % 1440) / 60);
+    return `${d} ${d === 1 ? "day" : "days"}${h ? ` ${h} hr` : ""}`;
+  }
   const h = Math.floor(min / 60);
   const m = min % 60;
   if (!h) return `${m} min`;

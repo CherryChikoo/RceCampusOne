@@ -17,6 +17,7 @@ import { ensureVipTables } from "@/lib/vip/tables";
 import {
   VIP_ALWAYS_ROLES,
   VIP_GRANTABLE_ROLES,
+  VIP_MAX_MINUTES,
   VIP_TOPIC,
   type VipGuest,
   type VipGuestInput,
@@ -131,7 +132,8 @@ export async function getVipRegister() {
     const weekAhead = new Date(now.getTime() + 7 * 86_400_000);
     const [open, closed] = await Promise.all([
       prisma.vipGuest.findMany({
-        where: { leftAt: null, cancelledAt: null, visitAt: { gte: new Date(now.getTime() - 3 * 86_400_000), lt: weekAhead } },
+        // Started up to 30 days ago (a Multiple days visit), kept below while it lasts + 3 days
+        where: { leftAt: null, cancelledAt: null, visitAt: { gte: new Date(now.getTime() - 31 * 86_400_000), lt: weekAhead } },
         orderBy: { visitAt: "asc" },
         take: 200,
       }),
@@ -141,7 +143,9 @@ export async function getVipRegister() {
         take: 100,
       }),
     ]);
-    return { success: true as const, guests: await shape([...open, ...closed]) };
+    const recent = now.getTime() - 3 * 86_400_000;
+    const stillShown = open.filter((g) => g.visitAt.getTime() + g.durationMin * 60_000 >= recent);
+    return { success: true as const, guests: await shape([...stillShown, ...closed]) };
   } catch (err) {
     console.error("[vip] register failed:", (err as Error)?.message);
     return FAILED;
@@ -172,7 +176,7 @@ function readInput(input: VipGuestInput, wasAt?: Date): { data: Omit<Prisma.VipG
   const people = Math.floor(Number(input?.people));
   if (!Number.isFinite(people) || people < 1 || people > 50) return { error: "Number of people must be between 1 and 50." };
   const durationMin = Math.floor(Number(input?.durationMin));
-  if (!Number.isFinite(durationMin) || durationMin < 15 || durationMin > 720) return { error: "Duration must be between 15 minutes and 12 hours." };
+  if (!Number.isFinite(durationMin) || durationMin < 15 || durationMin > VIP_MAX_MINUTES) return { error: "Duration must be between 15 minutes and 30 days." };
   const date = typeof input?.date === "string" ? input.date : "";
   const time = typeof input?.time === "string" ? input.time : "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isValidTime(time)) return { error: "Choose the date and time of the visit." };

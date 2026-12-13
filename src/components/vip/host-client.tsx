@@ -19,14 +19,15 @@ import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { SearchBox } from "@/components/ui/search-box";
 import { SlideTabs } from "@/components/ui/slide-tabs";
 import { Time12Input } from "@/components/ui/time-field";
+import { ThemedSelect } from "@/components/ui/themed-select";
 import { useDebounced } from "@/hooks/use-paged-list";
 import { forgetGateData, useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import { istDateString } from "@/lib/time/ist";
 import { cn } from "@/lib/utils";
-import { VIP_DURATIONS, durationLabel, vipEndsAt, vipRef, vipStatus, type VipGuest, type VipGuestInput, type VipStage } from "@/lib/vip/shared";
+import { VIP_DURATIONS, VIP_MAX_MINUTES, durationLabel, vipEndsAt, vipRef, vipStatus, type VipGuest, type VipGuestInput, type VipStage } from "@/lib/vip/shared";
 import type { VipAccessPerson } from "@/server/actions/vip";
-import { useMinuteNow, vipTime, vipWhen } from "./time";
+import { useMinuteNow, vipRange, vipTime, vipWhen } from "./time";
 
 type ListResult = { error: string } | { success: true; guests: VipGuest[]; total: number; page: number; pageSize: number };
 type Done = { error: string } | { success: true };
@@ -139,7 +140,7 @@ function GuestCard({
           <p className="truncate text-sm text-zinc-400">{[g.designation, g.organisation].filter(Boolean).join(" · ")}</p>
           <div className="mt-3 grid grid-cols-1 gap-x-5 gap-y-1.5 sm:grid-cols-2">
             <Fact icon={<CalendarClock className="h-4 w-4" />}>
-              {vipWhen(g.visitAt)} – {vipTime(new Date(vipEndsAt(g)).toISOString())} · {t(durationLabel(g.durationMin))}
+              {vipRange(g.visitAt, vipEndsAt(g), t)} · {t(durationLabel(g.durationMin))}
             </Fact>
             <Fact icon={<Users className="h-4 w-4" />}>
               {g.people} {t(g.people === 1 ? "person" : "people")}
@@ -178,6 +179,11 @@ function GuestCard({
 }
 
 // ── The add / edit form ─────────────────────────────────────────────────
+
+/** IST date + time → instant (ms) */
+const istMs = (date: string, time: string) => Date.parse(`${date}T${time}:00+05:30`);
+/** The day after an IST "YYYY-MM-DD" */
+const dayAfter = (date: string) => (/^\d{4}-\d{2}-\d{2}$/.test(date) ? istDateString(new Date(istMs(date, "12:00") + 86_400_000)) : "");
 
 const istHm = (iso: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date(iso));
 
@@ -220,7 +226,9 @@ function fromGuest(g: VipGuest): VipGuestInput {
 function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | null; open: boolean; onClose: () => void; onSaved: (msg: string) => void }) {
   const t = useT();
   const [f, setF] = useState<VipGuestInput>(blank);
-  const [custom, setCustom] = useState(false);
+  // How the length is chosen: a quick button, Custom (hours + minutes) or Multiple days (last day + leaving time)
+  const [mode, setMode] = useState<"PRESET" | "CUSTOM" | "DAYS">("PRESET");
+  const [until, setUntil] = useState({ date: "", time: "17:00" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [seen, setSeen] = useState<{ open: boolean; id: string | null }>({ open: false, id: null });
@@ -230,7 +238,12 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
     if (open) {
       const start = editing ? fromGuest(editing) : blank();
       setF(start);
-      setCustom(!(VIP_DURATIONS as readonly number[]).includes(start.durationMin));
+      const preset = (VIP_DURATIONS as readonly number[]).includes(start.durationMin);
+      setMode(start.durationMin >= 1440 ? "DAYS" : preset ? "PRESET" : "CUSTOM");
+      if (editing && start.durationMin >= 1440) {
+        const end = new Date(vipEndsAt(editing)).toISOString();
+        setUntil({ date: istDateString(new Date(end)), time: istHm(end) });
+      } else setUntil({ date: dayAfter(start.date), time: "17:00" });
       setError(null);
     }
   }
@@ -244,6 +257,10 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
       return { ...cur, stage };
     });
   };
+  const custom = mode === "CUSTOM";
+  // Multiple days: minutes from the start to the leaving time on the last day
+  const daysMin = Math.round((istMs(until.date, until.time) - istMs(f.date, f.time)) / 60_000);
+  const daysOk = Number.isFinite(daysMin) && daysMin >= 1440 && daysMin <= VIP_MAX_MINUTES;
   const hours = Math.floor(f.durationMin / 60);
   const mins = f.durationMin % 60;
 
@@ -251,7 +268,12 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
     setBusy(true);
     setError(null);
     try {
-      const res = (await callGate("saveVipGuest", editing ? [f, editing.id] : [f], 15_000)) as Done;
+      if (mode === "DAYS" && !daysOk) {
+        setError(t("For Multiple days, the last day must be at least one day after the start (up to 30 days)."));
+        return;
+      }
+      const data = mode === "DAYS" ? { ...f, durationMin: daysMin } : f;
+      const res = (await callGate("saveVipGuest", editing ? [data, editing.id] : [data], 15_000)) as Done;
       if ("error" in res) setError(res.error);
       else onSaved(editing ? t("Changes saved. Security sees them now.") : t("VIP guest added. Security sees the details now."));
     } catch {
@@ -376,16 +398,17 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
           </div>
           <div className="sm:col-span-2">
             <span className={LABEL}>{t("Duration")}</span>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-              {[...VIP_DURATIONS.map((d) => ({ id: String(d), label: t(durationLabel(d)), on: !custom && f.durationMin === d, pick: () => { setCustom(false); set("durationMin", d); } })),
-                { id: "custom", label: t("Custom"), on: custom, pick: () => setCustom(true) }].map((o) => (
+            <div className="flex flex-wrap gap-2">
+              {[...VIP_DURATIONS.map((d) => ({ id: String(d), label: t(durationLabel(d)), on: mode === "PRESET" && f.durationMin === d, pick: () => { setMode("PRESET"); set("durationMin", d); } })),
+                { id: "custom", label: t("Custom"), on: custom, pick: () => { setMode("CUSTOM"); if (f.durationMin > 720) set("durationMin", 60); } },
+                { id: "days", label: t("Multiple days"), on: mode === "DAYS", pick: () => { setMode("DAYS"); if (!until.date || until.date <= f.date) setUntil((u) => ({ ...u, date: dayAfter(f.date) })); } }].map((o) => (
                 <button
                   key={o.id}
                   type="button"
                   aria-pressed={o.on}
                   onClick={o.pick}
                   className={cn(
-                    "h-11 rounded-xl px-2 text-sm font-semibold whitespace-nowrap transition-[background-color,color,box-shadow]",
+                    "h-11 min-w-[5.5rem] flex-1 rounded-xl px-3 text-sm font-semibold whitespace-nowrap transition-[background-color,color,box-shadow] sm:flex-none",
                     o.on
                       ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_16px_-10px_rgba(210,52,32,0.8)]"
                       : "bg-white text-zinc-300 ring-1 ring-inset ring-[#dcc590] hover:text-orange-600"
@@ -397,17 +420,32 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
             </div>
             {custom && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <select aria-label={t("Hours")} value={hours} onChange={(e) => set("durationMin", Math.min(720, Math.max(15, Number(e.target.value) * 60 + mins)))} className={cn(FIELD, "w-28 pl-3.5")}>
+                <ThemedSelect aria-label={t("Hours")} value={String(hours)} onChange={(e) => set("durationMin", Math.min(720, Math.max(15, Number(e.target.value) * 60 + mins)))} className="h-12 w-32 rounded-xl border border-zinc-800 bg-white pl-3.5 pr-8 text-[15px] text-zinc-100">
                   {Array.from({ length: 13 }, (_, h) => (
-                    <option key={h} value={h}>{h} {t("hr")}</option>
+                    <option key={h} value={String(h)}>{h} {t("hr")}</option>
                   ))}
-                </select>
-                <select aria-label={t("Minutes")} value={mins} onChange={(e) => set("durationMin", Math.min(720, Math.max(15, hours * 60 + Number(e.target.value))))} className={cn(FIELD, "w-28 pl-3.5")}>
+                </ThemedSelect>
+                <ThemedSelect aria-label={t("Minutes")} value={String(mins)} onChange={(e) => set("durationMin", Math.min(720, Math.max(15, hours * 60 + Number(e.target.value))))} className="h-12 w-32 rounded-xl border border-zinc-800 bg-white pl-3.5 pr-8 text-[15px] text-zinc-100">
                   {[0, 15, 30, 45].map((m) => (
-                    <option key={m} value={m}>{m} {t("min")}</option>
+                    <option key={m} value={String(m)}>{m} {t("min")}</option>
                   ))}
-                </select>
-                <span className="text-sm text-zinc-400">= {t(durationLabel(f.durationMin))}</span>
+                </ThemedSelect>
+                <span className="text-sm font-medium text-[#6e4f12]">= {t(durationLabel(f.durationMin))}</span>
+              </div>
+            )}
+            {mode === "DAYS" && (
+              <div className="mt-3 grid grid-cols-1 gap-4 rounded-xl bg-white/70 p-3.5 ring-1 ring-inset ring-[#dcc590] sm:grid-cols-2">
+                <div>
+                  <span className={LABEL}>{t("Last day")}</span>
+                  <DateField value={until.date} min={dayAfter(f.date)} max={maxDate} onChange={(e) => setUntil((u) => ({ ...u, date: e.target.value }))} aria-label={t("Last day")} />
+                </div>
+                <div>
+                  <span className={LABEL}>{t("Leaves at")}</span>
+                  <Time12Input value={until.time} onChange={(v) => setUntil((u) => ({ ...u, time: v }))} required />
+                </div>
+                <p className={cn("text-sm font-medium sm:col-span-2", daysOk ? "text-[#6e4f12]" : "text-red-600")}>
+                  {daysOk ? `= ${t(durationLabel(daysMin))}` : t("The last day must be at least one day after the start (up to 30 days).")}
+                </p>
               </div>
             )}
           </div>

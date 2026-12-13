@@ -20,6 +20,13 @@ export function vipWhen(iso: string, t: (s: string) => string = (s) => s): strin
   return `${t(label)}, ${vipTime(iso)}`;
 }
 
+/** "Today, 10:00 AM – 11:00 AM", or with the end day when it ends on another day */
+export function vipRange(startIso: string, endMs: number, t: (s: string) => string = (s) => s): string {
+  const endIso = new Date(endMs).toISOString();
+  const same = DAY_KEY.format(new Date(startIso)) === DAY_KEY.format(new Date(endMs));
+  return `${vipWhen(startIso, t)} – ${same ? vipTime(endIso) : vipWhen(endIso, t)}`;
+}
+
 /** Now, moved on every minute (so "Expected" turns "Inside", "Inside" turns "Over time") */
 export function useMinuteNow(): number {
   const [now, setNow] = useState(() => Date.now());
