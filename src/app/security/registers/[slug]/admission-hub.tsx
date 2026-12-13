@@ -20,7 +20,7 @@ import { HUB_PAGE_TOP, HubQrButton, HubScreenHeader, HubTiles, useHubView } from
 import { Modal } from "@/components/ui/primitives";
 import { CheckInQrScreen } from "@/components/visits/checkin-qr-screen";
 import { ARRIVAL_COUNTS_QUERY } from "@/components/visits/arrival-alert";
-import { visitExitMessage } from "@/components/visits/visit-exit";
+import { visitExitMessage } from "@/components/visits/visit-code";
 import { EntryRegisterView } from "@/components/registers/entry-register-view";
 import { RegisterForm, clearRegisterDraft } from "@/components/registers/register-form";
 import { invalidateEntryLists } from "@/components/registers/entry-list-cache";

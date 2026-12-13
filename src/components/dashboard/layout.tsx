@@ -68,6 +68,7 @@ const ROLE_FALLBACK: Record<string, string> = {
   ESTATE_MANAGER: "Estate Manager",
   CIVIL_ENGINEER: "Civil Engineer",
   CIVIL_SUPERVISOR: "Civil Supervisor",
+  RECEPTION: "Reception",
   STUDENT: "Student",
 };
 
@@ -290,6 +291,7 @@ export function DashboardLayout({
   else if (role === "DIRECTOR") navItems = directorNavItems;
   else if (role === "DEAN") navItems = deanNavItems;
   else if (role === "SECURITY_SUPERVISOR") navItems = supervisorNavItems;
+  else if (role === "RECEPTION") navItems = receptionNavItems;
   else if (role === "CIVIL_SUPERVISOR") {
     // Home · Work vehicles · Registers (a count on Work vehicles: photos due + vehicles not started)
     const v = estateReminders?.vehicles;
@@ -335,7 +337,7 @@ export function DashboardLayout({
     setSidebarOpen(false);
   }, [pathname]);
 
-  const ROOT_PATHS = ["/admin", "/faculty", "/faculty-admin", "/director", "/dean", "/supervisor", "/warden", "/student", "/security", "/estate"];
+  const ROOT_PATHS = ["/admin", "/faculty", "/faculty-admin", "/director", "/dean", "/supervisor", "/warden", "/student", "/security", "/estate", "/reception"];
   // Marked only once running in the browser: the server's page address can differ
   // from the browser's (e.g. after a redirect), and a different highlight in the
   // first paint is a hydration error. The first paint has none; it follows at once.
@@ -974,6 +976,16 @@ export const estateNavItems: NavItem[] = [
   { label: "Work vehicles", href: "/estate/vehicles", icon: <Truck className="h-5 w-5" /> },
   { label: "Coolie payments", href: "/estate/coolies", icon: <HardHat className="h-5 w-5" /> },
   { label: "Settings", href: "/estate/settings", icon: <SettingsIcon className="h-5 w-5" /> },
+];
+
+/** Reception: visitors waiting (attend + exit code) first, then the lookups */
+export const receptionNavItems: NavItem[] = [
+  { label: "Inside now", href: "/reception", icon: <DoorOpen className="h-5 w-5" /> },
+  { label: "Attended", href: "/reception/attended", icon: <ClipboardCheck className="h-5 w-5" /> },
+  { label: "Faculty", href: "/reception/faculty", icon: <Briefcase className="h-5 w-5" /> },
+  { label: "Students", href: "/reception/students", icon: <GraduationCap className="h-5 w-5" /> },
+  { label: "Today's visitors", href: "/reception/visitors", icon: <UsersRound className="h-5 w-5" /> },
+  { label: "Settings", href: "/reception/settings", icon: <SettingsIcon className="h-5 w-5" /> },
 ];
 
 export const supervisorNavItems: NavItem[] = [

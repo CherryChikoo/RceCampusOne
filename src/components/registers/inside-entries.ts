@@ -22,6 +22,7 @@ export type InsideEntries = {
   /** The page returned (the last one when the page asked for is now past the end) */
   page: number;
   pageSize: number;
+  canOverrideVisit: boolean;
 };
 
 type Hit = { data: InsideEntries; at: number };
@@ -74,6 +75,7 @@ export function fetchInsideEntries(def: EntryRegister, useCache: boolean, page =
         total: res.total,
         page: res.page,
         pageSize: res.pageSize,
+        canOverrideVisit: !!res.canOverrideVisit,
       };
       keep(key, data, startedAt);
       // Asked past the end: the page returned is kept under its own number too

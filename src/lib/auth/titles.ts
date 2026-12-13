@@ -40,6 +40,7 @@ const ROLE_LINE: Record<string, string> = {
   ESTATE_MANAGER: "Estate Manager",
   CIVIL_ENGINEER: "Civil Engineer",
   CIVIL_SUPERVISOR: "Civil Supervisor",
+  RECEPTION: "Reception",
   STUDENT: "Student",
 };
 

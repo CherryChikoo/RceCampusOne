@@ -10,12 +10,38 @@ import { outsiderSchema } from "@/lib/validation/schemas";
 import { isSafeStoragePath } from "@/lib/storage/storage-admin";
 import type { Prisma } from "@prisma/client";
 import { parsePageParam } from "@/lib/time/ist";
-import { NO_CODE, checkVisitExit, closeVisitPass, notifyHost, resolveHost } from "@/lib/visits/passes";
+import { MAX_CODE_TRIES, PASS_EXIT_SELECT, canOverrideVisitExit, checkVisitExit, closeVisitPass, newVisitCode, notifyHost, resolveHost } from "@/lib/visits/passes";
 import { isVisitorCategory, missingVisitorDetail } from "@/lib/visits/visitor-categories";
 import { notifyVisitorForHost } from "@/lib/realtime/notify";
 
 /** What Security sees about a visitor's meeting */
-const MEETING_SELECT = { select: { hostName: true, status: true, metAt: true, exitMethod: true } } as const;
+const MEETING_SELECT = {
+  select: {
+    hostName: true, status: true, metAt: true, exitMethod: true, code: true, attempts: true, overrideReason: true, exitedByName: true,
+    receptionOutcome: true, receptionNote: true, receptionByName: true, receptionAt: true,
+  },
+} as const;
+
+type MeetingRow = Prisma.VisitPassGetPayload<typeof MEETING_SELECT>;
+
+/** The meeting as Security sees it: never the code itself, only whether one is needed / locked */
+function meetingForSecurity(p: MeetingRow | null) {
+  if (!p) return null;
+  return {
+    hostName: p.hostName,
+    status: p.status,
+    metAt: p.metAt,
+    exitMethod: p.exitMethod,
+    overrideReason: p.overrideReason,
+    exitedByName: p.exitedByName,
+    needsCode: p.status !== "EXITED" && !!p.code,
+    locked: p.attempts >= MAX_CODE_TRIES,
+    receptionOutcome: p.receptionOutcome,
+    receptionNote: p.receptionNote,
+    receptionByName: p.receptionByName,
+    receptionAt: p.receptionAt,
+  };
+}
 
 
 // No in-memory copies of these lists: several server instances run at once,
@@ -121,7 +147,7 @@ export async function registerOutsider(data: Record<string, unknown>) {
             visitorName: input.name!.trim(),
             visitorPhone: input.phone || null,
             purpose: input.purpose || null,
-            code: NO_CODE,
+            code: newVisitCode(),
           },
         });
       }
@@ -147,23 +173,24 @@ export async function registerOutsider(data: Record<string, unknown>) {
 }
 
 /**
- * Visitor leaves. If they came to meet a faculty / staff member who has not
- * marked the meeting completed, the answer is `needsConfirm` until Security
- * chooses "Mark exit anyway" (`withoutHost`); that exit is saved as made
- * without the host's confirmation.
+ * Visitor leaves. If they came to meet a faculty / staff member, only with the 4-digit exit code
+ * (from the host, or Reception when the host was busy / away). The answer is `needsCode` until
+ * then; 5 wrong codes lock it. Head Security / Admin can let them out with a reason instead.
  */
-export async function markOutsiderExited(id: string, opts?: { withoutHost?: boolean }) {
+export async function markOutsiderExited(id: string, opts?: { code?: string; overrideReason?: string }) {
   const user = await requireRole("SECURITY", "ADMIN");
   if (typeof id !== "string" || !id) return { success: false, error: "Invalid visitor" };
 
+  const canOverride = await canOverrideVisitExit(user);
   const result = await prisma.$transaction(async (tx) => {
     const visitor = await tx.outsider.findUnique({
       where: { id },
-      select: { status: true, visitPass: { select: { id: true, status: true, hostName: true, hostProfileId: true } } },
+      select: { status: true, visitPass: { select: PASS_EXIT_SELECT } },
     });
     if (!visitor || visitor.status !== "INSIDE") return { success: false as const, error: "Visitor not found or already marked as exited." };
-    const check = checkVisitExit(visitor.visitPass, opts?.withoutHost);
-    if (!check.ok) return { success: false as const, error: check.error, needsConfirm: true as const, hostName: check.hostName };
+    const check = await checkVisitExit(visitor.visitPass, opts ?? {}, canOverride, tx);
+    if (!check.ok)
+      return { success: false as const, error: check.error, needsCode: true as const, locked: check.locked, triesLeft: check.triesLeft, canOverride, hostName: check.hostName };
     const updated = await tx.outsider.updateMany({ where: { id, status: "INSIDE" }, data: { status: "EXITED", exitTime: new Date() } });
     if (updated.count !== 1) return { success: false as const, error: "Visitor not found or already marked as exited." };
     await closeVisitPass(tx, check, user);
@@ -231,7 +258,8 @@ export async function getOutsiders(params?: { q?: string; page?: number }) {
       }
     }
 
-    return { success: true, page, pageSize: INSIDE_PAGE_SIZE, total, inside };
+    const canOverride = await canOverrideVisitExit(user);
+    return { success: true, page, pageSize: INSIDE_PAGE_SIZE, total, inside: inside.map((v) => ({ ...v, visitPass: meetingForSecurity(v.visitPass) })), canOverride };
   } catch (error: any) {
     console.error("Failed to fetch outsiders:", error?.message);
     return { success: false, error: "Failed to fetch outsiders." };

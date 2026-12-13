@@ -4,7 +4,8 @@
  * Meetings (see src/lib/visits/passes.ts):
  * - the faculty / staff list Security picks "Meeting" from,
  * - "My visitors" for the person being met,
- * - "Meeting completed" for that person (Security sees it live).
+ * - the 4-digit exit code each of their open visits has (they tell it to the visitor),
+ * - "Meeting completed" for older passes made without a code (Security sees it live).
  */
 import { notifyLive } from "@/lib/realtime/notify";
 import { prisma } from "@/lib/db/prisma";
@@ -67,6 +68,13 @@ export type MyVisit = {
   metAt: string | null;
   exitedAt: string | null;
   exitMethod: string | null;
+  /** The 4-digit exit code, only for the host's OWN open visits (null once they left, and for older passes without one) */
+  code: string | null;
+  /** Set when the central Reception attended the visitor (host busy / away) */
+  receptionOutcome: string | null;
+  receptionNote: string | null;
+  receptionByName: string | null;
+  receptionAt: string | null;
 };
 
 const MY_VISITS_PAGE_SIZE = 15;
@@ -111,6 +119,8 @@ export async function listMyVisits(params?: { view?: "here" | "day"; date?: stri
       select: {
         id: true, register: true, visitorName: true, visitorPhone: true, purpose: true, status: true,
         createdAt: true, metAt: true, exitedAt: true, exitMethod: true,
+        // The code goes only to the host it belongs to (the query above is limited to hostProfileId = me)
+        code: true, receptionOutcome: true, receptionNote: true, receptionByName: true, receptionAt: true,
         outsider: { select: { category: true, vehicleNumber: true, photoUrl: true } },
       },
     }),
@@ -133,6 +143,11 @@ export async function listMyVisits(params?: { view?: "here" | "day"; date?: stri
       metAt: r.metAt?.toISOString() ?? null,
       exitedAt: r.exitedAt?.toISOString() ?? null,
       exitMethod: r.exitMethod,
+      code: r.status !== "EXITED" && r.code ? r.code : null,
+      receptionOutcome: r.receptionOutcome,
+      receptionNote: r.receptionNote,
+      receptionByName: r.receptionByName,
+      receptionAt: r.receptionAt?.toISOString() ?? null,
     })),
     total,
     page,

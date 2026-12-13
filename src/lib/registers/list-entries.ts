@@ -11,6 +11,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import type { AuthUser } from "@/lib/auth/helpers";
 import { getRegisterAccess } from "./access";
+import { MAX_CODE_TRIES, canOverrideVisitExit } from "@/lib/visits/passes";
 import { getEntryRegister } from "./catalog";
 import { hasInsideChoice } from "./inside-choice";
 import { MERGED_VIEWS, WORK_FOR_MAX, bookKeysOf, isMergedKey, pendingActions, type EntryRegister, type MergedKey } from "./definitions";
@@ -176,13 +177,20 @@ export async function queryRegisterEntries(user: AuthUser, params: RegisterListP
       select,
     });
   // Rows and total together: one wait (a busy day no longer waits for the count after the rows)
-  const [rows, total] = await Promise.all([findRows(), prisma.registerEntry.count({ where })]);
+  // The override check (Head Security / Admin) runs in the same wait
+  const [rows, total, canOverrideVisit] = await Promise.all([
+    findRows(),
+    prisma.registerEntry.count({ where }),
+    def.visitHost ? canOverrideVisitExit(user) : Promise.resolve(false),
+  ]);
 
   return {
     success: true as const,
     page,
     pageSize: PAGE_SIZE,
     total,
+    /** May this user let a visitor out without the exit code (Head Security / Main Admin) */
+    canOverrideVisit,
     entries: rows.map((r) => toListEntry(def, r)),
   };
 }
@@ -201,9 +209,16 @@ function entrySelect(def: EntryRegister) {
       orderBy: { createdAt: "asc" },
       select: { id: true, kind: true, data: true, reason: true, ...RECORDER },
     },
-    // Meeting a faculty / staff member
+    // Meeting a faculty / staff member (the code is read only to tell if one is needed; it is never sent on)
     ...(def.visitHost
-      ? { visitPass: { select: { hostName: true, status: true, metAt: true, exitMethod: true, exitedByName: true } } }
+      ? {
+          visitPass: {
+            select: {
+              hostName: true, status: true, metAt: true, code: true, attempts: true, exitMethod: true, overrideReason: true, exitedByName: true,
+              receptionOutcome: true, receptionNote: true, receptionByName: true, receptionAt: true,
+            },
+          },
+        }
       : {}),
   } satisfies Prisma.RegisterEntrySelect;
 }
@@ -215,7 +230,10 @@ type ListRow = Recorded & {
   data: Prisma.JsonValue;
   entryDate: Date;
   supplements: (Recorded & { id: string; kind: string; data: Prisma.JsonValue; reason: string | null })[];
-  visitPass?: { hostName: string; status: string; metAt: Date | null; exitMethod: string | null; exitedByName: string | null } | null;
+  visitPass?: {
+    hostName: string; status: string; metAt: Date | null; code: string; attempts: number; exitMethod: string | null; overrideReason: string | null; exitedByName: string | null;
+    receptionOutcome: string | null; receptionNote: string | null; receptionByName: string | null; receptionAt: Date | null;
+  } | null;
 };
 
 /** One record as the register screens show it */
@@ -234,7 +252,21 @@ function toListEntry(def: EntryRegister, r: ListRow) {
     recordedByPhone: r.recordedBy?.phone ?? null,
     original: r.data as RegisterData,
     visit: v
-      ? { hostName: v.hostName, open: v.status !== "EXITED", met: v.status === "MET", metAt: v.metAt?.toISOString() ?? null, exitMethod: v.exitMethod, exitedByName: v.exitedByName }
+      ? {
+          hostName: v.hostName,
+          open: v.status !== "EXITED",
+          met: v.status === "MET",
+          metAt: v.metAt?.toISOString() ?? null,
+          needsCode: v.status !== "EXITED" && !!v.code,
+          locked: v.attempts >= MAX_CODE_TRIES,
+          exitMethod: v.exitMethod,
+          overrideReason: v.overrideReason,
+          exitedByName: v.exitedByName,
+          receptionOutcome: v.receptionOutcome,
+          receptionNote: v.receptionNote,
+          receptionByName: v.receptionByName,
+          receptionAt: v.receptionAt?.toISOString() ?? null,
+        }
       : null,
     current: effectiveData(def, r.data as RegisterData, r.supplements),
     supplements: r.supplements.map((s) => ({
@@ -281,7 +313,7 @@ export async function queryInsideRegisterEntries(user: AuthUser, params: { regis
   const { def, books } = found;
   const m = def.movement;
   const requested = parsePageParam(String(params?.page ?? 1));
-  const empty = { success: true as const, page: 1, pageSize: INSIDE_PAGE_SIZE, total: 0, entries: [] as ReturnType<typeof toListEntry>[] };
+  const empty = { success: true as const, page: 1, pageSize: INSIDE_PAGE_SIZE, total: 0, canOverrideVisit: false, entries: [] as ReturnType<typeof toListEntry>[] };
   if (!m || m.single) return empty;
 
   const today = istDayRangeFromParam(istDateString());
@@ -289,7 +321,8 @@ export async function queryInsideRegisterEntries(user: AuthUser, params: { regis
   const days = def.key === "ADMISSION" ? 2 : OPEN_LOOKBACK_DAYS;
   // Step 1 (light): every record of those days that may still be inside —
   // records whose other side (or "close") was saved later are left out by the database
-  const candidates = await prisma.registerEntry.findMany({
+  const [candidates, canOverrideVisit] = await Promise.all([
+    prisma.registerEntry.findMany({
       where: {
         ...registerIn(books),
         kind: "ORIGINAL",
@@ -299,7 +332,9 @@ export async function queryInsideRegisterEntries(user: AuthUser, params: { regis
       orderBy: [{ entryDate: "desc" }, { createdAt: "desc" }],
       take: INSIDE_MAX_CHECKED,
       select: { id: true, data: true, supplements: { select: { kind: true, data: true, createdAt: true } } },
-    });
+    }),
+    def.visitHost ? canOverrideVisitExit(user) : Promise.resolve(false),
+  ]);
   // The exact rule, on what is left (corrections, Out typed in with the record…)
   const insideIds = candidates
     .filter((r) => isStillInside(def, effectiveData(def, r.data as RegisterData, r.supplements)))
@@ -309,7 +344,7 @@ export async function queryInsideRegisterEntries(user: AuthUser, params: { regis
   // A page past the end (its last records just went out): the last page instead
   const page = Math.min(requested, Math.max(1, Math.ceil(total / INSIDE_PAGE_SIZE)));
   const ids = insideIds.slice((page - 1) * INSIDE_PAGE_SIZE, page * INSIDE_PAGE_SIZE);
-  if (!ids.length) return empty;
+  if (!ids.length) return { ...empty, canOverrideVisit };
 
   // Step 2: the full records of this page only
   const rows = await prisma.registerEntry.findMany({ where: { id: { in: ids } }, select: entrySelect(def) });
@@ -320,6 +355,7 @@ export async function queryInsideRegisterEntries(user: AuthUser, params: { regis
     page,
     pageSize: INSIDE_PAGE_SIZE,
     total,
+    canOverrideVisit,
     entries: rows.map((r) => toListEntry(def, r)),
   };
 }

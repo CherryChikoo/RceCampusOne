@@ -63,6 +63,8 @@ import { generateLiveQrToken } from "@/server/actions/permissions";
 import { getUsers, getActivityData, getAccountSyncStatus } from "@/server/actions/admin";
 import { getPassFullDetails } from "@/server/actions/pass-details";
 import { getGuardFormLookups, getGuardPinBook, getGateTabletInfo } from "@/server/actions/gate-tablet";
+import { getReceptionFaculty, getReceptionStudents, getReceptionVisitorsToday } from "@/server/actions/reception-directory";
+import { getReceptionInside, getReceptionAttended, receptionAttend } from "@/server/actions/reception";
 import { listCourses, listStudentDepartments, getLastPromotion, listGraduates, listPromotionStudents, previewPromotion } from "@/server/actions/promotion";
 import { getCampusActivity, getExecutiveFaculty, getExecutiveStudents } from "@/server/actions/executive";
 import { getHodActivity } from "@/server/actions/hod-activity";
@@ -220,6 +222,14 @@ const GATE_FUNCTIONS = {
   getGuardFormLookups,
   getGuardPinBook,
   getGateTabletInfo,
+  // Reception: faculty, student and today's visitor lookups (read only)
+  getReceptionFaculty,
+  getReceptionStudents,
+  getReceptionVisitorsToday,
+  // Reception: visitors inside, attend (outcome + note, then the exit code), attended list
+  getReceptionInside,
+  getReceptionAttended,
+  receptionAttend,
 } as const;
 
 export type GateFunctions = typeof GATE_FUNCTIONS;

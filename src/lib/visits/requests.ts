@@ -9,7 +9,7 @@
  * it never asks the server again.
  *
  * Leaving: Security marks the exit in Inside now (Mark exit / Out). A visitor
- * who met a faculty / staff member says that person's meeting code and
+ * who met a faculty / staff member says the 4-digit exit code (from that person, or from Reception) and
  * Security types it, exactly as for a visitor typed in by hand.
  *
  * Parents may scan the QR too: they type the student's roll number, the phone

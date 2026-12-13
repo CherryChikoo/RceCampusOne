@@ -61,6 +61,8 @@ export async function GET(req: Request) {
       ESTATE_MANAGER: async () => ({}),
       CIVIL_ENGINEER: async () => ({}),
       CIVIL_SUPERVISOR: async () => ({}),
+      // Reception: its screens load their own data (visitors inside, faculty, students)
+      RECEPTION: async () => ({}),
     };
     const loader = loaders[user.role];
     if (!loader) {

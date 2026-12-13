@@ -78,7 +78,7 @@ import { coolieKey } from "@/lib/registers/inside-key";
 import { getEntryRegister } from "@/lib/registers/catalog";
 import { checkRateLimit } from "@/lib/auth/rate-limiter";
 import { notifyLive, notifyPassHolder, notifyVisitorForHost } from "@/lib/realtime/notify";
-import { NO_CODE, checkVisitExit, closeVisitPass, notifyHost, resolveHost } from "@/lib/visits/passes";
+import { MAX_CODE_TRIES, PASS_EXIT_SELECT, canOverrideVisitExit, checkVisitExit, closeVisitPass, newVisitCode, notifyHost, resolveHost } from "@/lib/visits/passes";
 import {
   REGISTER_PAGE_SIZE,
   REGISTER_VIEW_ROLES,
@@ -395,7 +395,7 @@ export async function createRegisterEntry(registerKey: string, payload: RawPaylo
             visitorName: text(v.visitorField) ?? "Visitor",
             visitorPhone: text(v.phoneField),
             purpose: text(v.purposeField),
-            code: NO_CODE,
+            code: newVisitCode(),
           },
         });
       }
@@ -428,7 +428,7 @@ export async function completeRegisterEntry(entryId: string, payload: Completion
   if (typeof entryId !== "string" || !entryId) return { error: "Record not found" };
   if (typeof clientToken !== "string" || !TOKEN_RE.test(clientToken)) return { error: "Invalid form. Reload the page." };
   if (await savedByToken(clientToken)) return { success: true as const, duplicate: true };
-  const access = await getRegisterAccess(user);
+  const [access, canOverride] = await Promise.all([getRegisterAccess(user), canOverrideVisitExit(user)]);
   let metHost: string | null = null;
 
   try {
@@ -450,18 +450,17 @@ export async function completeRegisterEntry(entryId: string, payload: Completion
       const checked = await validateCompletion(def, current, payload, new Date(), user.name);
       if ("error" in checked) return { error: checked.error };
 
-      // Leaving (Out, or closing the record) after meeting a faculty / staff member: the host's "Meeting completed" (or Security's "Mark exit anyway")
+      // Leaving (Out, or closing the record) after meeting a faculty / staff member: only with the
+      // exit code (host or Reception), or Head Security / Admin's reason
       const next = pendingActions(def, current).next;
       const leaving = (!!payload?.markMovement && next?.direction === "OUT") || !!payload?.close;
       let visitCheck: Awaited<ReturnType<typeof checkVisitExit>> | null = null;
       if (leaving) {
-        const pass = await tx.visitPass.findUnique({
-          where: { registerEntryId: original.id },
-          select: { id: true, status: true, hostName: true, hostProfileId: true },
-        });
-        visitCheck = checkVisitExit(pass, payload?.visitWithoutHost);
+        const pass = await tx.visitPass.findUnique({ where: { registerEntryId: original.id }, select: PASS_EXIT_SELECT });
+        visitCheck = await checkVisitExit(pass, { code: payload?.visitCode, overrideReason: payload?.visitOverride }, canOverride, tx);
         if (!visitCheck.ok) {
-          return { error: visitCheck.error, needsConfirm: true as const, hostName: visitCheck.hostName };
+          // (a wrong code is counted on tx: returning — not throwing — keeps that count)
+          return { error: visitCheck.error, needsCode: true as const, locked: visitCheck.locked, triesLeft: visitCheck.triesLeft, canOverride, hostName: visitCheck.hostName };
         }
         if (visitCheck.passId) metHost = pass?.hostProfileId ?? null;
       }
@@ -794,7 +793,21 @@ export async function getVisitorsBook(params: { date?: string; q?: string; page?
   };
 
   const [rows, total] = await Promise.all([
-    prisma.outsider.findMany({ where, orderBy: { entryTime: "desc" }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+    prisma.outsider.findMany({
+      where,
+      orderBy: { entryTime: "desc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      // The meeting (never its code): shown in the visitor's details
+      include: {
+        visitPass: {
+          select: {
+            hostName: true, status: true, code: true, attempts: true, exitMethod: true, overrideReason: true, exitedByName: true,
+            receptionOutcome: true, receptionNote: true, receptionByName: true, receptionAt: true,
+          },
+        },
+      },
+    }),
     prisma.outsider.count({ where }),
   ]);
 
@@ -820,6 +833,21 @@ export async function getVisitorsBook(params: { date?: string; q?: string; page?
       remarks: o.remarks,
       recordedByName: o.recordedByName,
       photoUrl: o.photoUrl,
+      visitPass: o.visitPass
+        ? {
+            hostName: o.visitPass.hostName,
+            status: o.visitPass.status,
+            exitMethod: o.visitPass.exitMethod,
+            overrideReason: o.visitPass.overrideReason,
+            exitedByName: o.visitPass.exitedByName,
+            needsCode: o.visitPass.status !== "EXITED" && !!o.visitPass.code,
+            locked: o.visitPass.attempts >= MAX_CODE_TRIES,
+            receptionOutcome: o.visitPass.receptionOutcome,
+            receptionNote: o.visitPass.receptionNote,
+            receptionByName: o.visitPass.receptionByName,
+            receptionAt: o.visitPass.receptionAt,
+          }
+        : null,
     })),
   };
 }

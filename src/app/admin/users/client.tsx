@@ -347,7 +347,7 @@ export function UserManagementClient({
     setAssigning(false);
   }
 
-  const ROLES = ["STUDENT", "FACULTY", "FACULTY_ADMIN", "DIRECTOR", "DEAN", "WARDEN", "SECURITY", "SECURITY_SUPERVISOR", "ESTATE_MANAGER", ...(CIVIL_ENGINEER_LIVE ? ["CIVIL_ENGINEER"] : []), ...(CIVIL_SUPERVISOR_LIVE ? ["CIVIL_SUPERVISOR"] : []), "ADMIN"];
+  const ROLES = ["STUDENT", "FACULTY", "FACULTY_ADMIN", "DIRECTOR", "DEAN", "WARDEN", "SECURITY", "SECURITY_SUPERVISOR", "ESTATE_MANAGER", ...(CIVIL_ENGINEER_LIVE ? ["CIVIL_ENGINEER"] : []), ...(CIVIL_SUPERVISOR_LIVE ? ["CIVIL_SUPERVISOR"] : []), "RECEPTION", "ADMIN"];
 
   // Saved / failed: a floating notice at the top (seen wherever the page is scrolled)
   useEffect(() => {
@@ -583,7 +583,7 @@ export function UserManagementClient({
     const roleName: Record<string, string> = {
       FACULTY: "Faculty", FACULTY_ADMIN: "Head of Department", DIRECTOR: "Director", DEAN: "Dean", WARDEN: "Warden",
       SECURITY: "Security", SECURITY_SUPERVISOR: "Security Supervisor", ESTATE_MANAGER: "Estate Manager",
-      CIVIL_ENGINEER: "Civil Engineer", CIVIL_SUPERVISOR: "Civil Supervisor", ADMIN: "Admin",
+      CIVIL_ENGINEER: "Civil Engineer", CIVIL_SUPERVISOR: "Civil Supervisor", RECEPTION: "Reception", ADMIN: "Admin",
     };
     const designation = u.designation || u.faculty?.designation || roleName[u.role] || u.role;
     const joined = u.createdAt ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(u.createdAt)) : "—";
@@ -732,7 +732,7 @@ export function UserManagementClient({
                       : "border border-zinc-800 bg-white text-zinc-300 hover:border-orange-500/40 hover:text-orange-600"
                   }`}
                 >
-                  {tabRole === "FACULTY" ? "Faculty" : tabRole === "FACULTY_ADMIN" ? "HOD" : tabRole === "SECURITY" ? "Security" : tabRole === "SECURITY_SUPERVISOR" ? "Security Supervisors" : tabRole === "ESTATE_MANAGER" ? "Estate Manager" : tabRole === "CIVIL_ENGINEER" ? "Civil Engineers" : tabRole === "CIVIL_SUPERVISOR" ? "Civil Supervisors" : tabRole === "DIRECTOR" ? "Director" : tabRole === "DEAN" ? "Dean" : `${tabRole.toLowerCase()}s`}
+                  {tabRole === "FACULTY" ? "Faculty" : tabRole === "FACULTY_ADMIN" ? "HOD" : tabRole === "SECURITY" ? "Security" : tabRole === "SECURITY_SUPERVISOR" ? "Security Supervisors" : tabRole === "ESTATE_MANAGER" ? "Estate Manager" : tabRole === "CIVIL_ENGINEER" ? "Civil Engineers" : tabRole === "CIVIL_SUPERVISOR" ? "Civil Supervisors" : tabRole === "RECEPTION" ? "Reception" : tabRole === "DIRECTOR" ? "Director" : tabRole === "DEAN" ? "Dean" : `${tabRole.toLowerCase()}s`}
                 </button>
               );
             })}
@@ -846,7 +846,7 @@ export function UserManagementClient({
                 <div className="flex items-center gap-2 px-5 sm:px-6 pt-5 pb-3">
                   <span className="h-2 w-2 rounded-full bg-orange-500" />
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-orange-400">
-                    {role === "FACULTY" ? "FACULTY" : role === "FACULTY_ADMIN" ? "HOD (HEAD OF DEPARTMENT)" : role === "SECURITY" ? "SECURITY" : role === "SECURITY_SUPERVISOR" ? "SECURITY SUPERVISOR" : role === "ESTATE_MANAGER" ? "ESTATE MANAGER" : role === "CIVIL_ENGINEER" ? "CIVIL ENGINEERS" : role === "CIVIL_SUPERVISOR" ? "CIVIL SUPERVISORS" : role === "DIRECTOR" ? "DIRECTOR" : role === "DEAN" ? "DEAN" : `${role}S`}
+                    {role === "FACULTY" ? "FACULTY" : role === "FACULTY_ADMIN" ? "HOD (HEAD OF DEPARTMENT)" : role === "SECURITY" ? "SECURITY" : role === "SECURITY_SUPERVISOR" ? "SECURITY SUPERVISOR" : role === "ESTATE_MANAGER" ? "ESTATE MANAGER" : role === "CIVIL_ENGINEER" ? "CIVIL ENGINEERS" : role === "CIVIL_SUPERVISOR" ? "CIVIL SUPERVISORS" : role === "RECEPTION" ? "RECEPTION" : role === "DIRECTOR" ? "DIRECTOR" : role === "DEAN" ? "DEAN" : `${role}S`}
                   </h2>
                 </div>
 

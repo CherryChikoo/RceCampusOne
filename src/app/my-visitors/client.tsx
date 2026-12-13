@@ -1,14 +1,16 @@
 "use client";
 
 /**
- * "My visitors": people Security registered as coming to meet me. When our
- * meeting is over I press "Meeting completed"; Security sees it and lets the
- * visitor out. Rows like the Students list; tap a row for the full details.
+ * "My visitors": people Security registered as coming to meet me. Each open
+ * visit has a 4-digit exit code shown here (only to me): when our meeting is
+ * over I tell the visitor the code, and Security lets them out only with it.
+ * (Older passes made without a code keep the "Meeting completed" button.)
+ * Rows like the Students list; tap a row for the full details.
  * Updates live when a visitor arrives or leaves.
  */
 import { Banner } from "@/components/ui/banner";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, Clock, Loader2, Phone, UserRound } from "lucide-react";
+import { CheckCircle2, ChevronDown, Clock, ConciergeBell, KeyRound, Loader2, Phone, UserRound } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { dt, RowActions, IconAction } from "@/components/ui/data-table";
 import { cn, formatDateTime, formatTime } from "@/lib/utils";
@@ -22,6 +24,7 @@ import { Collapse } from "@/components/ui/collapse";
 import { ViewingDay } from "@/components/ui/viewing-day";
 import { PagerBar } from "@/components/ui/pager-bar";
 import { istDateString } from "@/lib/time/ist";
+import { receptionOutcomeLabel } from "@/components/visits/visit-chips";
 
 const SOURCE: Record<string, string> = { VISITORS: "Visitor", ADMISSION: "Admission" };
 const CATEGORY: Record<string, string> = { GUEST: "Guest", PARENT: "Parent / Guardian", VENDOR: "Vendor / Delivery", WORKER: "Worker / Staff" };
@@ -49,6 +52,36 @@ function StatusChip({ v }: { v: MyVisit }) {
   return <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap", cls)}>{t(label)}</span>;
 }
 
+/** The visit's exit code, big and clear, with what to do with it */
+function CodeTile({ code, compact = false }: { code: string; compact?: boolean }) {
+  const t = useT();
+  return (
+    <div className="rounded-2xl border border-orange-500/30 bg-orange-500/5 p-4">
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-orange-500">
+        <KeyRound className="h-3.5 w-3.5" aria-hidden="true" /> {t("Exit code")}
+      </p>
+      <p
+        className={cn("mt-1 font-light tabular-nums leading-none tracking-[0.4em] text-orange-500", compact ? "text-4xl" : "text-5xl")}
+        aria-label={code.split("").join(" ")}
+      >
+        {code}
+      </p>
+      <p className="mt-2 text-sm text-zinc-300">{t("Tell the visitor this code when the meeting is over. Security lets them out only with it.")}</p>
+    </div>
+  );
+}
+
+/** Reception attended the visitor (host busy / away): who, when and what */
+function receptionLine(t: ReturnType<typeof useT>, v: MyVisit): string | null {
+  if (!v.receptionAt) return null;
+  return t("Attended at Reception by {name} · {time}: {outcome}{note}", {
+    name: v.receptionByName ?? "—",
+    time: formatTime(v.receptionAt),
+    outcome: t(receptionOutcomeLabel(v.receptionOutcome)),
+    note: v.receptionNote ? ` — ${v.receptionNote}` : "",
+  });
+}
+
 /** The big button: the meeting is over (shown while the visitor is still inside and it is not marked yet) */
 function CompleteButton({ busy, onClick, className }: { busy: boolean; onClick: () => void; className?: string }) {
   const t = useT();
@@ -65,6 +98,15 @@ function CompleteButton({ busy, onClick, className }: { busy: boolean; onClick: 
       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
       {t("Meeting completed")}
     </button>
+  );
+}
+
+function ReceptionChip() {
+  const t = useT();
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-teal-800">
+      <ConciergeBell className="h-3 w-3" aria-hidden="true" /> {t("Attended at Reception")}
+    </span>
   );
 }
 
@@ -167,11 +209,22 @@ export function MyVisitorsClient() {
           <p className={cn(tileLabel, v.status === "INSIDE" && "text-orange-500")}>
             <CheckCircle2 className="h-3.5 w-3.5" /> {t("Meeting")}
           </p>
-          {v.status === "INSIDE" ? (
+          {v.code ? (
+            <CodeTile code={v.code} />
+          ) : v.status === "INSIDE" ? (
             <CompleteButton busy={busyId === v.id} onClick={() => done(v.id)} className="w-full" />
-          ) : (
+          ) : v.status === "MET" ? (
             <p className="flex items-center gap-1.5 text-sm font-medium text-emerald-600">
               <CheckCircle2 className="h-4 w-4" /> {t("Meeting completed")}
+            </p>
+          ) : (
+            <p className="flex items-center gap-1.5 text-sm font-medium text-zinc-300">
+              <CheckCircle2 className="h-4 w-4" /> {t("Left")}
+            </p>
+          )}
+          {receptionLine(t, v) && (
+            <p className="flex items-start gap-1.5 text-sm font-medium text-teal-700">
+              <ConciergeBell className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> <span className="min-w-0 break-words">{receptionLine(t, v)}</span>
             </p>
           )}
         </section>
@@ -255,14 +308,21 @@ export function MyVisitorsClient() {
                           </span>
                           <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                             <StatusChip v={v} />
+                            {v.receptionAt && <ReceptionChip />}
                           </span>
                         </span>
                         <ChevronDown className={cn("h-5 w-5 shrink-0 text-zinc-500 transition-transform", open && "rotate-180")} />
                       </button>
-                      {v.status === "INSIDE" && (
+                      {v.code ? (
                         <div className="px-4 pb-3.5">
-                          <CompleteButton busy={busyId === v.id} onClick={() => done(v.id)} className="w-full" />
+                          <CodeTile code={v.code} compact />
                         </div>
+                      ) : (
+                        v.status === "INSIDE" && (
+                          <div className="px-4 pb-3.5">
+                            <CompleteButton busy={busyId === v.id} onClick={() => done(v.id)} className="w-full" />
+                          </div>
+                        )
                       )}
                       <Collapse open={open} lite>
                         <div className="px-4 pb-4">{details(v)}</div>
@@ -281,6 +341,7 @@ export function MyVisitorsClient() {
                       <th className={dt.th}>Purpose</th>
                       <th className={dt.th}>Arrived</th>
                       <th className={dt.th}>Status</th>
+                      <th className={dt.th}>{t("Exit code")}</th>
                       <th className={dt.th}>{t("Meeting completed")} / {t("Left")}</th>
                       <th className={dt.thRight}>
                         <span className="sr-only">Details</span>
@@ -318,10 +379,16 @@ export function MyVisitorsClient() {
                             <td className={cn(dt.td, "max-w-[220px] truncate")}>{v.purpose || <span className="text-zinc-600">—</span>}</td>
                             <td className={cn(dt.tdMuted, "whitespace-nowrap tabular-nums")}>{date ? formatTime(v.arrivedAt) : formatDateTime(v.arrivedAt)}</td>
                             <td className={dt.td}>
-                              <StatusChip v={v} />
+                              <span className="flex flex-wrap items-center gap-1.5">
+                                <StatusChip v={v} />
+                                {v.receptionAt && <ReceptionChip />}
+                              </span>
+                            </td>
+                            <td className={cn(dt.td, "whitespace-nowrap text-xl font-light tabular-nums tracking-[0.25em] text-orange-500")}>
+                              {v.code ?? <span className="text-sm tracking-normal text-zinc-600">—</span>}
                             </td>
                             <td className={dt.td} onClick={(e) => e.stopPropagation()}>
-                              {v.status === "INSIDE" ? (
+                              {v.status === "INSIDE" && !v.code ? (
                                 <CompleteButton busy={busyId === v.id} onClick={() => done(v.id)} className="h-10 px-4" />
                               ) : (
                                 <span className="text-xs text-zinc-500 tabular-nums">{v.exitedAt ? formatDateTime(v.exitedAt) : "—"}</span>
@@ -340,7 +407,7 @@ export function MyVisitorsClient() {
                           </tr>
                           {/* Always here: its details slide open and closed smoothly */}
                           <tr aria-hidden={!open}>
-                            <td colSpan={6} className="p-0">
+                            <td colSpan={7} className="p-0">
                               <Collapse open={open} lite>
                                 <div className="pb-3">
                                   <div className="rounded-b-2xl bg-zinc-950/70 px-4 pb-5 pt-1 sm:px-5">{details(v)}</div>

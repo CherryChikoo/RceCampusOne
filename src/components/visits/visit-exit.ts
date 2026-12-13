@@ -1,14 +1,13 @@
 /**
- * Meetings at the gate (client side). The host marks "Meeting completed";
- * Security sees it, and without it is warned before marking the exit.
+ * Exit codes at the gate (client side): how a finished meeting ended. The code entry itself
+ * is in visit-code.tsx; the chips and detail lines are in visit-chips.tsx.
  */
 
-/** A server message on screen in the guard's language */
-export function visitExitMessage(t: (s: string, v?: Record<string, string | number>) => string, res: { error?: string }): string {
-  return t(res.error ?? "Could not mark the exit");
-}
-
-/** How a finished meeting ended (exit_method also holds older CODE / OVERRIDE rows) */
+/**
+ * Left without the code / the host's confirmation, so it is flagged (amber). exit_method:
+ * OVERRIDE (Head Security / Admin with a reason) and the older NO_CONFIRMATION (Nov 30 - Dec 13).
+ * CODE and HOST_CONFIRMED are normal exits.
+ */
 export function exitedWithoutHost(exitMethod: string | null | undefined): boolean {
   return exitMethod === "NO_CONFIRMATION" || exitMethod === "OVERRIDE";
 }

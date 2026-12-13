@@ -34,7 +34,9 @@ export type CompletionPayload = {
   /** Coolie books: why the ticked coolies go out now (optional for Security, required for the Civil Engineer) */
   workerRemark?: unknown;
   /** Security chose "Mark exit anyway": the host has not marked the meeting completed (registers with a "Meeting" picker) */
-  visitWithoutHost?: unknown;
+  /** Leaving after a meeting: the 4-digit exit code, or Head Security / Admin's reason to let out without it */
+  visitCode?: unknown;
+  visitOverride?: unknown;
 };
 
 export type StaffSnapshot = { id: string; name: string; employeeId: string | null };

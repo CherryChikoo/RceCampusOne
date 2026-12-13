@@ -18,7 +18,9 @@ import type { EntryRegister, FieldDef } from "@/lib/registers/definitions";
 import { MERGED_VIEWS, bookKeysOf, isMergedKey, mergedKeyOfBook, mergedValueOf, isCoolieBook, coolieListOfBook, coolieListOfRow, type CoolieList, pendingActions, updatableFields, yesNoWords, ESTATE_BOOKS, detailEditFields, estateEditFields, ESTATE_CHANGE_HOURS, BILL_PAY_MODES, billStateOf } from "@/lib/registers/definitions";
 import { adminDeleteRegisterEntry, adminUpdateRegisterEntry, verifyRegisterEntry } from "@/server/actions/registers";
 import { fetchEntryList, invalidateEntryLists, markEntryListsStale, peekEntryList } from "./entry-list-cache";
-import { exitedWithoutHost, visitExitMessage } from "@/components/visits/visit-exit";
+import { exitedWithoutHost } from "@/components/visits/visit-exit";
+import { visitExitMessage } from "@/components/visits/visit-code";
+import { MeetingChips, meetingFact, receptionFact } from "@/components/visits/visit-chips";
 import { useLiveTopics } from "@/lib/realtime/live";
 import { actionErrorMessage } from "@/lib/deployment";
 import { AdminEditForm, CloseRecordForm, MovementForm, PhotoInput, RegisterForm, restoreRegisterDraft, takeRegisterDraft, wasFormOpen, type StaffOption, MultiPhotoInput, photoList, TypedRows } from "./register-form";
@@ -63,14 +65,21 @@ type Entry = {
   original: Record<string, any>;
   current: Record<string, any>;
   supplements: Supplement[];
-  /** Came to meet a faculty / staff member (the host marks the meeting completed) */
+  /** Came to meet a faculty / staff member (going out needs the 4-digit exit code while needsCode; never the code itself) */
   visit?: {
     hostName: string;
     open: boolean;
     met: boolean;
     metAt: string | null;
+    needsCode: boolean;
+    locked: boolean;
     exitMethod: string | null;
+    overrideReason: string | null;
     exitedByName: string | null;
+    receptionOutcome: string | null;
+    receptionNote: string | null;
+    receptionByName: string | null;
+    receptionAt: string | null;
   } | null;
 };
 
@@ -200,7 +209,7 @@ export function EntryRegisterView({
 }) {
   const t = useT();
   const filters = useRegisterFilters(single?.date);
-  const [data, setData] = useState<{ entries: Entry[]; total: number; pageSize: number } | null>(null);
+  const [data, setData] = useState<{ entries: Entry[]; total: number; pageSize: number; canOverrideVisit?: boolean } | null>(null);
   const insideTotal = insideOnly ? data?.total : undefined;
   useEffect(() => {
     if (insideTotal !== undefined) onInsideTotal?.(insideTotal);
@@ -305,7 +314,7 @@ export function EntryRegisterView({
       // A page seen before shows at once; the fresh copy replaces it quietly
       const kept = fresh || silent ? null : peekInsideEntries(def.key, filters.page);
       if (kept) {
-        setData({ entries: kept.entries, total: kept.total, pageSize: kept.pageSize });
+        setData({ entries: kept.entries, total: kept.total, pageSize: kept.pageSize, canOverrideVisit: kept.canOverrideVisit });
         setSwapNo((n) => n + 1);
       }
       if (!silent) {
@@ -317,7 +326,7 @@ export function EntryRegisterView({
         const res = await tries(() => withTimeout(fetchInsideEntries(def, !fresh && !silent, filters.page)));
         if (!current()) return;
         applied();
-        setData({ entries: res.entries, total: res.total, pageSize: res.pageSize });
+        setData({ entries: res.entries, total: res.total, pageSize: res.pageSize, canOverrideVisit: res.canOverrideVisit });
         if (!silent) setSwapNo((n) => n + 1);
         if (!silent) setSwapNo((n) => n + 1);
         // The page's last records just went out: its last page was sent instead
@@ -455,6 +464,9 @@ export function EntryRegisterView({
       if (res?.error) {
         setFormError(visitExitMessage(t, res));
         setErrorNo((n) => n + 1);
+        // The open form follows the answer at once: code box shown (an old list had no code yet), "Code locked" after five wrong codes
+        if (res.needsCode) setSelected((cur) => (cur?.visit ? { ...cur, visit: { ...cur.visit, needsCode: true, locked: !!res.locked } } : cur));
+        if (res.locked) void load(true);
       } else {
         setNotice(done);
         setTimeout(() => setNotice(null), 4000);
@@ -483,10 +495,10 @@ export function EntryRegisterView({
   async function quickRecord(e: Entry) {
     const next = pendingActions(def, e.current).next;
     if (!next || quickId) return;
-    // A reading, a missing host confirmation or counts to enter: the small form instead of one tap
+    // A reading, an exit code or counts to enter: the small form instead of one tap
     if (
       next.readingKey ||
-      (e.visit?.open && !e.visit.met && next.direction === "OUT") ||
+      (e.visit?.needsCode && next.direction === "OUT") ||
       ((def.movement?.exitCounts || def.movement?.outReasonKey) && next.direction === "OUT")
     ) {
       openMode("record", e);
@@ -499,7 +511,10 @@ export function EntryRegisterView({
       quickTokens.current.set(e.id, tok);
       const res: any = await callGate("completeRegisterEntry", [e.id, { markMovement: true }, tok]);
       if (!res?.error) quickTokens.current.delete(e.id);
-      if (res?.error) {
+      if (res?.error && res.needsCode && e.visit) {
+        // An old list (no code shown yet): the small form with the code box
+        openMode("record", { ...e, visit: { ...e.visit, needsCode: true, locked: !!res.locked } });
+      } else if (res?.error) {
         setError(res.error);
       } else {
         setNotice(t("{side} recorded.", { side: next.label }));
@@ -1269,6 +1284,8 @@ export function EntryRegisterView({
             key={formKey}
             def={def}
             current={selected.current}
+            visit={selected.visit ?? null}
+            canOverrideVisit={!!data?.canOverrideVisit}
             busy={busy}
             onSubmit={(payload) => run(() => callGate("completeRegisterEntry", [selected.id, payload, token]), t("Record closed."))}
           />
@@ -1279,6 +1296,7 @@ export function EntryRegisterView({
             def={def}
             current={selected.current}
             visit={selected.visit ?? null}
+            canOverrideVisit={!!data?.canOverrideVisit}
             busy={busy}
             onSubmit={(payload) => run(() => callGate("completeRegisterEntry", [selected.id, payload, token]), t("Saved."))}
           />
@@ -2595,50 +2613,51 @@ function UpdatableSection({
 
 type Visit = NonNullable<Entry["visit"]>;
 
-/** "Meeting: Dr X" with a green "Meeting completed" chip once the host marked it. */
+/** "Meeting: Dr X" with an amber "Exit code needed" chip (red when locked), Reception, or how they left. */
 function MeetingChip({ visit }: { visit: Visit }) {
   const t = useT();
-  const unconfirmed = !visit.open && exitedWithoutHost(visit.exitMethod);
+  const flagged = !visit.open && exitedWithoutHost(visit.exitMethod);
   return (
     <span className="mt-1 flex max-w-full flex-wrap items-center gap-1.5">
-      <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-zinc-900 px-2.5 py-0.5 text-[12px] font-semibold text-zinc-200">
-        <Users className="h-3 w-3 shrink-0 text-orange-500" aria-hidden="true" />
-        <span className="truncate">{t("Meeting: {name}", { name: visit.hostName })}</span>
-      </span>
-      {visit.met || (!visit.open && !unconfirmed) ? (
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[12px] font-semibold text-white">
-          <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-          {t("Meeting completed")}
-        </span>
-      ) : unconfirmed ? (
+      <MeetingChips meeting={visit} />
+      {flagged && (
         <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[12px] font-semibold text-amber-800">
           <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-          {t("Left without host confirmation")}
+          {visit.exitMethod === "OVERRIDE" ? t("Let out without the code") : t("Left without host confirmation")}
         </span>
-      ) : null}
+      )}
     </span>
   );
 }
 
-/** Who they came to meet, whether the host marked it completed, and how they left. */
+/** Who they came to meet, the exit code state (never the code), Reception, and how they left. */
 function MeetingSection({ visit }: { visit: Visit }) {
   const t = useT();
-  const unconfirmed = !visit.open && exitedWithoutHost(visit.exitMethod);
+  const flagged = !visit.open && exitedWithoutHost(visit.exitMethod);
+  const fact = meetingFact(t, {
+    hostName: visit.hostName,
+    status: visit.open ? (visit.met ? "MET" : "INSIDE") : "EXITED",
+    exitMethod: visit.exitMethod,
+    needsCode: visit.needsCode,
+    locked: visit.locked,
+    overrideReason: visit.overrideReason,
+    exitedByName: visit.exitedByName,
+  });
+  const reception = receptionFact(t, { ...visit, status: visit.open ? "INSIDE" : "EXITED" });
   return (
     <section className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4 space-y-1.5">
       <h3 className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-zinc-500">
         <Users className="h-3.5 w-3.5" /> {t("Meeting")}
       </h3>
       <p className="text-sm font-medium text-zinc-100">{visit.hostName}</p>
-      <p className={cn("text-sm font-medium", unconfirmed ? "text-amber-700" : visit.met || !visit.open ? "text-emerald-700" : "text-zinc-300")}>
-        {unconfirmed
-          ? t("Left without {name}'s confirmation. Exit marked by {by}.", { name: visit.hostName, by: visit.exitedByName ?? "—" })
-          : visit.met || !visit.open
-          ? visit.metAt
-            ? t("Meeting completed by {name} at {time}", { name: visit.hostName, time: formatTime(visit.metAt) })
-            : t("Meeting completed")
-          : t("{name} has not marked the meeting completed", { name: visit.hostName })}
+      <p className={cn("text-sm font-medium", flagged ? "text-amber-700" : visit.open && visit.needsCode ? (visit.locked ? "text-red-700" : "text-amber-700") : !visit.open || visit.met ? "text-emerald-700" : "text-zinc-300")}>
+        {String(fact.value ?? "").replace(`${visit.hostName} · `, "")}
       </p>
+      {reception.value != null && (
+        <p className="text-sm font-medium text-teal-700">
+          {reception.label}: {String(reception.value)}
+        </p>
+      )}
     </section>
   );
 }

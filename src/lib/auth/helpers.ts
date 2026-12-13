@@ -216,6 +216,8 @@ export function getRoleDashboardPath(role: Role): string {
     case "CIVIL_ENGINEER":
     case "CIVIL_SUPERVISOR":
       return "/estate";
+    case "RECEPTION":
+      return "/reception";
     default:
       return "/login";
   }

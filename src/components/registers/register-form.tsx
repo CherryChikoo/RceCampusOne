@@ -6,7 +6,10 @@ import { useT } from "@/components/providers/language-provider";
 import { useEffect, useRef, useState } from "react";
 import { useCamera } from "@/components/ui/camera-capture";
 import { HostPicker } from "@/components/visits/host-picker";
-import { ConfirmDialog } from "@/components/ui/alert-dialog";
+import { VisitCodeFields, visitInputReady, type VisitExitInput } from "@/components/visits/visit-code";
+
+/** Ready to send: a 4-digit code, or (once locked, or by choice) Head Security's reason */
+const visitCodeOk = (v: VisitExitInput, locked: boolean) => visitInputReady(v) && (!locked || v.visitOverride !== undefined);
 import { AlertCircle, Briefcase, FileText, CalendarDays, Camera, CheckCircle2, FileX, ChevronDown, Clock, GraduationCap, History, Info, KeyRound, ImagePlus, Loader2, LogIn, LogOut, Mic, Plus, PlusCircle, RotateCcw, Save, Search, Trash2, Undo2, User, X } from "lucide-react";
 import { callGate, warmGate } from "@/lib/gate-call";
 import { Time12Input } from "@/components/ui/time-field";
@@ -2368,15 +2371,17 @@ export function MovementForm({
   def,
   current,
   visit = null,
+  canOverrideVisit = false,
   busy,
   onSubmit,
 }: {
   def: EntryRegister;
   current: Record<string, any>;
-  /** Came to meet a faculty / staff member: going out before the host marked the meeting completed asks first */
-  visit?: { hostName: string; open: boolean; met: boolean } | null;
+  /** Came to meet a faculty / staff member: going out needs the 4-digit exit code */
+  visit?: { hostName: string; needsCode: boolean; locked: boolean } | null;
+  canOverrideVisit?: boolean;
   busy: boolean;
-  onSubmit: (payload: { markMovement: boolean; reading?: string; reason?: string; groupMarks: Record<string, number[]>; workerRemark?: string; exitCounts?: Record<string, number>; visitWithoutHost?: boolean }) => void;
+  onSubmit: (payload: { markMovement: boolean; reading?: string; reason?: string; groupMarks: Record<string, number[]>; workerRemark?: string; exitCounts?: Record<string, number> } & VisitExitInput) => void;
 }) {
   const t = useT();
   // Wake the server while the form is filled, so Save answers quickly
@@ -2398,7 +2403,13 @@ export function MovementForm({
   );
   const leavingNow = inside.reduce((sum, w) => sum + Math.min(w.inside, Number(exitCounts[w.type]) || 0), 0);
   const insideTotal = inside.reduce((sum, w) => sum + w.inside, 0);
-  const [askHost, setAskHost] = useState(false);
+  const [visitInput, setVisitInput] = useState<VisitExitInput>({ visitCode: "" });
+  // Locked after wrong codes: the hidden wrong code is dropped (only Head Security's reason is left)
+  const [lockSeen, setLockSeen] = useState(!!visit?.locked);
+  if (!!visit?.locked !== lockSeen) {
+    setLockSeen(!!visit?.locked);
+    setVisitInput({ visitCode: "" });
+  }
 
   if (!pending.any)
     return (
@@ -2407,16 +2418,12 @@ export function MovementForm({
       </p>
     );
   const next = pending.next;
-  const hostMissing = !!visit?.open && !visit.met && mark && next?.direction === "OUT";
+  const needsCode = !!visit?.needsCode && mark && next?.direction === "OUT";
 
-  const send = (withoutHost: boolean) => {
+  const send = () => {
     const askReason = !!def.movement?.outReasonKey && mark && next?.direction === "OUT";
     if (askReason && !reason.trim()) {
       setReasonMissing(true);
-      return;
-    }
-    if (hostMissing && !withoutHost) {
-      setAskHost(true);
       return;
     }
     onSubmit({
@@ -2425,7 +2432,7 @@ export function MovementForm({
       ...(askReason ? { reason: reason.trim() } : {}),
       groupMarks: marks,
       ...(coolieBook && outNote.trim() ? { workerRemark: outNote.trim() } : {}),
-      ...(hostMissing && withoutHost ? { visitWithoutHost: true } : {}),
+      ...(needsCode ? visitInput : {}),
       ...(countsGroup && next?.direction === "OUT" ? { exitCounts: Object.fromEntries(Object.entries(exitCounts).map(([k, v]) => [k, Number(v) || 0])) } : {}),
     });
   };
@@ -2437,21 +2444,10 @@ export function MovementForm({
       data-look="clear"
       onSubmit={(e) => {
         e.preventDefault();
-        send(false);
+        send();
       }}
       className="space-y-4"
     >
-      <ConfirmDialog
-        open={askHost}
-        onClose={() => setAskHost(false)}
-        title={t("{name} has not marked the meeting completed", { name: visit?.hostName ?? "" })}
-        confirmText={t("Mark exit anyway")}
-        cancelText={t("Cancel")}
-        onConfirm={() => {
-          setAskHost(false);
-          send(true);
-        }}
-      />
       <LiveDateTime />
       {next && (
         <div className="space-y-3">
@@ -2499,6 +2495,9 @@ export function MovementForm({
               </label>
               <input id="mv-reading" type="text" autoComplete="off" maxLength={100} value={reading} onChange={(e) => setReading(e.target.value)} className={inputCls} />
             </div>
+          )}
+          {needsCode && visit && (
+            <VisitCodeFields hostName={visit.hostName} canOverride={canOverrideVisit} locked={visit.locked} value={visitInput} onChange={setVisitInput} />
           )}
           {countsGroup && next.direction === "OUT" && mark && inside.length > 0 && (
             // How many are going out now (the rest can go out later, each group with its own time)
@@ -2623,7 +2622,7 @@ export function MovementForm({
         );
       })}
       <div className={stickyFooterCls}>
-        <button type="submit" data-big-btn="" disabled={busy} className={`${saveBtnCls} bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50`}>
+        <button type="submit" data-big-btn="" disabled={busy || (needsCode && !visitCodeOk(visitInput, !!visit?.locked))} className={`${saveBtnCls} bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50`}>
           {!busy && <Save className="h-5 w-5 sm:h-4 sm:w-4" />}
           {busy ? t("Saving…") : t("Save")}
         </button>
@@ -2636,16 +2635,28 @@ export function MovementForm({
 export function CloseRecordForm({
   def,
   current,
+  visit = null,
+  canOverrideVisit = false,
   busy,
   onSubmit,
 }: {
   def: EntryRegister;
   current: Values;
+  /** Came to meet a faculty / staff member: closing (the visitor leaves) needs the 4-digit exit code too */
+  visit?: { hostName: string; needsCode: boolean; locked: boolean } | null;
+  canOverrideVisit?: boolean;
   busy: boolean;
-  onSubmit: (payload: { close: true; note: string }) => void;
+  onSubmit: (payload: { close: true; note: string } & VisitExitInput) => void;
 }) {
   const t = useT();
   const [note, setNote] = useState("");
+  const [visitInput, setVisitInput] = useState<VisitExitInput>({ visitCode: "" });
+  const [lockSeen, setLockSeen] = useState(!!visit?.locked);
+  if (!!visit?.locked !== lockSeen) {
+    setLockSeen(!!visit?.locked);
+    setVisitInput({ visitCode: "" });
+  }
+  const needsCode = !!visit?.needsCode;
   const next = pendingActions(def, current).next;
   if (!next) return <p className="text-sm text-zinc-500">{t("This record is already complete.")}</p>;
   return (
@@ -2654,13 +2665,16 @@ export function CloseRecordForm({
       data-look="clear"
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit({ close: true, note });
+        onSubmit({ close: true, note, ...(needsCode ? visitInput : {}) });
       }}
       className="space-y-4"
     >
       <p className="text-sm leading-relaxed text-zinc-300">
         {t("No {side} will be recorded. The record is kept as it is and marked closed.", { side: next.label })}
       </p>
+      {needsCode && visit && (
+        <VisitCodeFields hostName={visit.hostName} canOverride={canOverrideVisit} locked={visit.locked} value={visitInput} onChange={setVisitInput} />
+      )}
       <div className="space-y-1.5">
         <label htmlFor="close-note" className="field-label block text-sm font-medium text-zinc-200">
           {t("Note (optional)")}
@@ -2675,7 +2689,7 @@ export function CloseRecordForm({
         />
       </div>
       <div className={stickyFooterCls}>
-        <button type="submit" data-big-btn="" disabled={busy} className={`${saveBtnCls} bg-orange-600 hover:bg-orange-700`}>
+        <button type="submit" data-big-btn="" disabled={busy || (needsCode && !visitCodeOk(visitInput, !!visit?.locked))} className={`${saveBtnCls} bg-orange-600 hover:bg-orange-700 disabled:opacity-50`}>
           {!busy && <CheckCircle2 className="h-5 w-5 sm:h-4 sm:w-4" />}
           {busy ? t("Saving…") : t("Close record")}
         </button>

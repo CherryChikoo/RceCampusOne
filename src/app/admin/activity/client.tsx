@@ -47,8 +47,9 @@ import {
   LogOut,
 } from "lucide-react";
 import { PagerBar } from "@/components/ui/pager-bar";
-import { ConfirmDialog } from "@/components/ui/alert-dialog";
-import { exitedWithoutHost } from "@/components/visits/visit-exit";
+import { useT } from "@/components/providers/language-provider";
+import { VisitExitDialog } from "@/components/visits/visit-code";
+import { meetingFact, receptionFact } from "@/components/visits/visit-chips";
 import { dt, PersonCell, RowActions, IconAction } from "@/components/ui/data-table";
 
 interface Props {
@@ -244,21 +245,26 @@ export function ActivityClient({ user }: Props) {
     }
   }
 
-  // Mark outsider as exited (persisted). A visitor whose host has not marked the meeting completed: a warning first
+  // Mark outsider as exited (persisted). A visitor who came to meet someone needs the exit code (Main Admin may give a reason instead)
   const [exitFor, setExitFor] = useState<any | null>(null);
   // The visitor being marked exited: the buttons wait, so a double tap sends one request
   const [exitingId, setExitingId] = useState<string | null>(null);
-  async function handleMarkExited(id: string, withoutHost = false) {
+  async function handleMarkExited(id: string) {
     if (exitingId) return;
     setActionError(null);
     const person: any = (outsiders || []).find((o) => o.id === id);
-    if (!withoutHost && person?.visitPass?.status === "INSIDE") {
+    if (person?.visitPass?.needsCode) {
       setExitFor(person);
       return;
     }
     setExitingId(id);
     try {
-      const res = await markOutsiderExited(id, withoutHost ? { withoutHost: true } : {});
+      const res: any = await markOutsiderExited(id);
+      if (!res?.success && res?.needsCode && person) {
+        // The list was old (no code shown yet): ask for the code now
+        setExitFor({ ...person, visitPass: { ...(person.visitPass ?? {}), hostName: res.hostName ?? person.visitPass?.hostName, needsCode: true, locked: !!res.locked } });
+        return;
+      }
       if (!res?.success) {
         setActionError(res?.error || "Failed to mark visitor as exited.");
         return;
@@ -269,6 +275,13 @@ export function ActivityClient({ user }: Props) {
     } finally {
       setExitingId(null);
     }
+  }
+
+  /** The code (or Main Admin's reason) from the pop-up; the server's answer goes back to it */
+  async function markExitWithCode(id: string, input: { code?: string; overrideReason?: string }) {
+    const res = await markOutsiderExited(id, input);
+    if (res?.success) await reloadData(date);
+    return res;
   }
 
   // ── Shared presentational bits (markup only) ──
@@ -1091,15 +1104,19 @@ export function ActivityClient({ user }: Props) {
         {selectedRecord && !selectedRecord.permissionId && <RecordDetails r={selectedRecord} photoUrl={signedPhotoUrl} />}
       </Modal>
 
-      {/* The host has not marked the meeting completed: Main Admin may still mark the exit */}
-      <ConfirmDialog
-        open={!!exitFor}
-        onClose={() => setExitFor(null)}
-        title={`${exitFor?.visitPass?.hostName ?? "The host"} has not marked the meeting completed`}
-        description={exitFor?.name || ""}
-        confirmText="Mark exit anyway"
-        onConfirm={() => exitFor && void handleMarkExited(exitFor.id, true)}
-      />
+      {/* Came to meet someone: the 4-digit exit code, or Main Admin's reason */}
+      {exitFor && (
+        <VisitExitDialog
+          key={exitFor.id}
+          open
+          onClose={() => setExitFor(null)}
+          visitorName={exitFor.name || "—"}
+          hostName={exitFor.visitPass?.hostName ?? ""}
+          canOverride
+          locked={!!exitFor.visitPass?.locked}
+          onSubmit={(input) => markExitWithCode(exitFor.id, input)}
+        />
+      )}
     </>
   );
 }
@@ -1114,15 +1131,9 @@ function RecordDetails({ r, photoUrl }: { r: any; photoUrl: string | null | unde
   const isVisitor = !!r.entryTime || !!r.category;
   const inside = r.status === "INSIDE";
   const onFoot = !r.vehicleNumber || /on foot/i.test(r.vehicleNumber);
-  const meeting = r.visitPass?.hostName
-    ? `${r.visitPass.hostName} · ${
-        r.visitPass.status === "EXITED" && exitedWithoutHost(r.visitPass.exitMethod)
-          ? `Left without host confirmation${r.visitPass.exitedByName ? ` (exit marked by ${r.visitPass.exitedByName})` : ""}`
-          : r.visitPass.status === "INSIDE"
-          ? "Meeting not marked completed"
-          : `Meeting completed by host${r.visitPass.metAt ? ` at ${formatDateTime(r.visitPass.metAt)}` : ""}`
-      }`
-    : null;
+  const t = useT();
+  const meeting = meetingFact(t, r.visitPass).value as string | null;
+  const reception = receptionFact(t, r.visitPass).value as string | null;
   const rows: [string, React.ReactNode][] = (
     [
       ["Email", r.student?.profile?.email],
@@ -1130,6 +1141,7 @@ function RecordDetails({ r, photoUrl }: { r: any; photoUrl: string | null | unde
       ["Destination", r.permission?.destination],
       ["Visiting", r.visitingStudent],
       ["Meeting", meeting],
+      ["Attended at Reception", reception],
       [
         "Came by",
         isVisitor || r.vehicleNumber ? (

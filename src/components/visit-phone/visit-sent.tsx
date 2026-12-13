@@ -57,9 +57,17 @@ export function VisitSent({ sent, onAnother }: { sent: SentVisit; onAnother: () 
       {sent.hostName ? (
         <div className="flex items-start gap-3 rounded-3xl border border-orange-500/30 bg-orange-500/5 p-5">
           <KeyRound className="mt-0.5 h-6 w-6 shrink-0 text-orange-500" aria-hidden="true" />
-          <p className="text-base font-medium leading-relaxed text-zinc-200">
-            {t("The security officer will mark your exit.")}
-          </p>
+          {/* Leaving needs the 4-digit exit code: from the person met, or from Reception */}
+          <div className="min-w-0 space-y-2">
+            <p className="text-lg font-semibold leading-snug text-zinc-100">{t("You need an exit code to leave")}</p>
+            <p className="text-base leading-relaxed text-zinc-200">
+              {t("After the meeting, ask {name} for the 4-digit exit code.", { name: sent.hostName })}
+            </p>
+            <p className="text-base leading-relaxed text-zinc-200">
+              {t("If {name} is busy or not in college, go to Reception. They will give you the code.", { name: sent.hostName })}
+            </p>
+            <p className="text-base leading-relaxed text-zinc-400">{t("Tell this code to the security officer when you leave.")}</p>
+          </div>
         </div>
       ) : (
         <div className="flex items-start gap-3 rounded-3xl border border-zinc-800 bg-zinc-900 p-5">

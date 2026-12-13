@@ -36,6 +36,7 @@ import { deanTitle } from "@/lib/auth/titles";
 import { getDepartmentVariants, listedDepartmentCode } from "@/lib/constants";
 import { createClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
+import { MAX_CODE_TRIES } from "@/lib/visits/passes";
 import { notifyApprovers } from "@/lib/realtime/notify";
 import { DEAN_APPROVES_WHERE, PRINCIPAL_APPROVES, PRINCIPAL_APPROVES_WHERE, deanCanApprove, principalCanApprove } from "@/server/approvable-scope";
 import { studyProblem } from "@/server/actions/promotion";
@@ -1649,16 +1650,34 @@ export async function getActivityData(
     };
     const total = q || (category && category !== "ALL") ? await prisma.outsider.count({ where }) : outsidersTotal;
     const current = Math.min(page, Math.max(1, Math.ceil(total / pageSize)));
-    const rows = total
+    const found = total
       ? await prisma.outsider.findMany({
           where,
           orderBy: [{ entryTime: "desc" }, { id: "desc" }],
           skip: (current - 1) * pageSize,
           take: pageSize,
-          // Meeting a faculty / staff member (host, completed time, how they left)
-          include: { visitPass: { select: { hostName: true, status: true, metAt: true, exitMethod: true, exitedByName: true } } },
+          // Meeting a faculty / staff member (host, exit code state, how they left, Reception)
+          include: {
+            visitPass: {
+              select: {
+                hostName: true, status: true, metAt: true, code: true, attempts: true, exitMethod: true, overrideReason: true, exitedByName: true,
+                receptionOutcome: true, receptionNote: true, receptionByName: true, receptionAt: true,
+              },
+            },
+          },
         })
       : [];
+    // The code itself is not sent: only whether one is needed / locked
+    const rows = found.map(({ visitPass: p, ...o }) => ({
+      ...o,
+      visitPass: p
+        ? {
+            hostName: p.hostName, status: p.status, metAt: p.metAt, exitMethod: p.exitMethod, overrideReason: p.overrideReason, exitedByName: p.exitedByName,
+            needsCode: p.status !== "EXITED" && !!p.code, locked: p.attempts >= MAX_CODE_TRIES,
+            receptionOutcome: p.receptionOutcome, receptionNote: p.receptionNote, receptionByName: p.receptionByName, receptionAt: p.receptionAt,
+          }
+        : null,
+    }));
     return { stats, counts, tab, rows, total, page: current, pageSize };
   }
 

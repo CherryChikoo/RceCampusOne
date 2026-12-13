@@ -531,6 +531,8 @@ enum Role {
   /// Checks the Siros stock bills (Civil Supervisor when the engineer is not there)
   CIVIL_ENGINEER
   CIVIL_SUPERVISOR
+  /// Central Reception: visitors whose faculty is busy / away are attended here (they give the exit code)
+  RECEPTION
 }
 
 enum StudentType {
@@ -587,18 +589,24 @@ model VisitPass {
   visitorName     String         @map("visitor_name")
   visitorPhone    String?        @map("visitor_phone")
   purpose         String?
-  /// No longer used (meeting codes were removed); always empty, kept because the column is NOT NULL
+  /// 4-digit exit code (shown to the host and to Reception; Security marks the exit with it).
+  /// Empty on passes made between Nov 30 and Dec 13 2026 (no codes then)
   code            String
   /// INSIDE -> MET (host pressed "Meeting completed"; met_at = when) -> EXITED
   status          String         @default("INSIDE")
-  /// No longer used (wrong-code counter)
+  /// Wrong exit codes tried at the gate (5 locks it; Head Security / Admin can let out with a reason)
   attempts        Int            @default(0)
   metAt           DateTime?      @map("met_at")
   exitedAt        DateTime?      @map("exited_at")
-  /// HOST_CONFIRMED | NO_CONFIRMATION (Security chose "Mark exit anyway"); older rows: CODE | OVERRIDE
+  /// CODE | OVERRIDE (Head Security / Admin, with override_reason); Nov 30 - Dec 13 rows: HOST_CONFIRMED | NO_CONFIRMATION
   exitMethod      String?        @map("exit_method")
   overrideReason  String?        @map("override_reason")
   exitedByName    String?        @map("exited_by_name")
+  /// Reception attended the visitor (host busy / away): what happened, a note, who and when
+  receptionOutcome String?       @map("reception_outcome")
+  receptionNote    String?       @map("reception_note")
+  receptionByName  String?       @map("reception_by_name")
+  receptionAt      DateTime?     @map("reception_at")
   createdAt       DateTime       @default(now()) @map("created_at")
 
   @@index([hostProfileId, createdAt(sort: Desc)])

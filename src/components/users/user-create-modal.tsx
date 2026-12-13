@@ -28,6 +28,7 @@ const ROLES: { value: string; label: string; hint: string }[] = [
   { value: "ESTATE_MANAGER", label: "Estate Manager", hint: "Checks the stock, labour and work-vehicle books and marks entries verified." },
   { value: "CIVIL_ENGINEER", label: "Civil Engineer", hint: "Checks every estate book, fills in details, attaches bills and marks them paid." },
   { value: "CIVIL_SUPERVISOR", label: "Civil Supervisor", hint: "Runs the work-vehicle clock (Start, Break, End) and checks the estate books, on simple screens." },
+  { value: "RECEPTION", label: "Reception", hint: "Central reception: attends visitors whose faculty is busy or away and gives them the exit code; looks up faculty and students." },
   { value: "ADMIN", label: "Admin", hint: "Full access: users, records and settings." },
 ];
 
