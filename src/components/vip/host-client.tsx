@@ -21,7 +21,7 @@ import { SlideTabs } from "@/components/ui/slide-tabs";
 import { Time12Input } from "@/components/ui/time-field";
 import { ThemedSelect } from "@/components/ui/themed-select";
 import { useDebounced } from "@/hooks/use-paged-list";
-import { forgetGateData, useGateData } from "@/lib/gate-cache";
+import { forgetGateData, prefetchGateData, useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import { istDateString } from "@/lib/time/ist";
 import { cn } from "@/lib/utils";
@@ -174,6 +174,31 @@ function GuestCard({
           )}
         </div>
       )}
+    </Card>
+  );
+}
+
+/** A white card in the shape of a guest card, with soft shimmer lines (visible on the grey page) */
+function GuestCardSkeleton() {
+  const bar = "animate-pulse rounded-full bg-zinc-950";
+  return (
+    <Card className="p-4 sm:p-5">
+      <div className="flex items-start gap-3.5">
+        <div className="h-12 w-12 shrink-0 animate-pulse rounded-2xl bg-[#f6ecd2]" />
+        <div className="min-w-0 flex-1 space-y-2.5">
+          <div className="flex items-center gap-2">
+            <div className={cn(bar, "h-3 w-16")} />
+            <div className={cn(bar, "h-6 w-20")} />
+          </div>
+          <div className={cn(bar, "h-5 w-3/5")} />
+          <div className={cn(bar, "h-3.5 w-2/5")} />
+          <div className="grid grid-cols-1 gap-2 pt-2 sm:grid-cols-2">
+            <div className={cn(bar, "h-3.5 w-4/5")} />
+            <div className={cn(bar, "h-3.5 w-1/3")} />
+            <div className={cn(bar, "h-3.5 w-2/3")} />
+          </div>
+        </div>
+      </div>
     </Card>
   );
 }
@@ -604,6 +629,11 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
   );
   const res = data && "success" in data ? data : null;
   const problem = error ?? (data && "error" in data ? data.error : null);
+  // The other list loads in the background, so switching tabs is instant
+  useEffect(() => {
+    prefetchGateData("vip-mine|HISTORY|1", () => callGate("getMyVipGuests", ["HISTORY", 1], 15_000), []);
+    prefetchGateData("vip-mine|OPEN|1", () => callGate("getMyVipGuests", ["OPEN", 1], 15_000), []);
+  }, []);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<VipGuest | null>(null);
   const [ask, setAsk] = useState<{ g: VipGuest; kind: "left" | "cancel" } | null>(null);
@@ -678,9 +708,9 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
       {tab === "ACCESS" ? (
         <AccessCard />
       ) : loading && !res ? (
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2" aria-busy="true" aria-label={t("Loading")}>
           {[0, 1].map((i) => (
-            <div key={i} className="h-40 animate-pulse rounded-3xl bg-zinc-950" />
+            <GuestCardSkeleton key={i} />
           ))}
         </div>
       ) : problem && !res ? (
@@ -691,7 +721,7 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
           </Button>
         </Card>
       ) : res && res.guests.length === 0 ? (
-        <Card className="flex flex-col items-center px-6 py-12 text-center">
+        <Card className="flex flex-col items-center px-6 py-12 text-center animate-in fade-in-0 duration-300">
           <CrownBadge className="h-14 w-14" />
           <p className="mt-4 text-lg font-semibold text-zinc-100">{tab === "OPEN" ? t("No VIP guests now") : t("No past VIP guests")}</p>
           <p className="mt-1 max-w-sm text-sm text-zinc-400">
@@ -699,7 +729,7 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
           </p>
         </Card>
       ) : res ? (
-        <div className={cn("grid grid-cols-1 items-start gap-3 transition-opacity xl:grid-cols-2", loading && "opacity-60")}>
+        <div className={cn("grid grid-cols-1 items-start gap-3 transition-opacity animate-in fade-in-0 duration-300 xl:grid-cols-2", loading && "opacity-60")}>
           {res.guests.map((g) => (
             <GuestCard
               key={g.id}

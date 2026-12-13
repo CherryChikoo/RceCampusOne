@@ -203,9 +203,20 @@ export function VipRegister() {
       </div>
 
       {loading && !guests ? (
-        <div className="space-y-3">
+        <div className="space-y-3" aria-busy="true">
           {[0, 1].map((i) => (
-            <div key={i} className="h-48 animate-pulse rounded-[22px] bg-zinc-950" />
+            <div key={i} className="space-y-3 rounded-[22px] border border-zinc-800 bg-white p-5 shadow-card">
+              <div className="flex justify-between">
+                <div className="h-4 w-20 animate-pulse rounded-full bg-[#f6ecd2]" />
+                <div className="h-8 w-24 animate-pulse rounded-full bg-zinc-950" />
+              </div>
+              <div className="h-6 w-3/5 animate-pulse rounded-full bg-zinc-950" />
+              <div className="h-4 w-2/5 animate-pulse rounded-full bg-zinc-950" />
+              <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2">
+                <div className="h-10 animate-pulse rounded-xl bg-zinc-950" />
+                <div className="h-10 animate-pulse rounded-xl bg-zinc-950" />
+              </div>
+            </div>
           ))}
         </div>
       ) : problem && !guests ? (
@@ -216,7 +227,7 @@ export function VipRegister() {
           </button>
         </div>
       ) : guests && guests.length === 0 ? (
-        <div className="flex flex-col items-center rounded-[22px] border border-dashed border-[#e1c77f] bg-white px-6 py-12 text-center shadow-card">
+        <div className="flex flex-col items-center rounded-[22px] border border-dashed border-[#e1c77f] bg-white px-6 py-12 text-center shadow-card animate-in fade-in-0 duration-300">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-b from-[#fbf1d6] to-[#f1dfae] text-[#9a6b00] ring-1 ring-inset ring-[#d9b45a]/50">
             <Crown className="h-7 w-7" strokeWidth={1.8} />
           </span>
@@ -224,7 +235,7 @@ export function VipRegister() {
           <p className="mt-1 max-w-sm text-[15px] text-zinc-400">{t("When a host adds a VIP guest, the details appear here at once.")}</p>
         </div>
       ) : guests ? (
-        <>
+        <div className="space-y-6 animate-in fade-in-0 duration-300">
           <Section title={t("Inside now")} count={inside.length}>
             {inside.length ? inside.map((g) => <GuestCard key={g.id} g={g} now={now} />) : <p className="text-[15px] text-zinc-400">{t("No VIP guests inside.")}</p>}
           </Section>
@@ -242,7 +253,7 @@ export function VipRegister() {
               ))}
             </Section>
           )}
-        </>
+        </div>
       ) : null}
     </div>
   );
