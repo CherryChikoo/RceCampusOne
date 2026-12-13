@@ -253,7 +253,7 @@ export function CarBoard({ registerKey = "CAR_BOOK", canAct }: { registerKey?: "
       {!data && <div className="h-40 animate-pulse rounded-3xl bg-zinc-900" aria-hidden="true" />}
       {/* In and Out side by side (one above the other on phones): each column lists only its vehicles */}
       {cars.length > 0 && (
-        <div role="tablist" aria-label={t(auto ? "Autos" : "Cars")} className="grid grid-cols-2 gap-2 rounded-full border border-zinc-800 bg-zinc-900 p-1.5 shadow-card md:hidden">
+        <div role="tablist" aria-label={t(auto ? "Autos" : "Cars")} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 rounded-full border border-zinc-800 bg-zinc-900 p-1.5 shadow-card md:hidden">
           {(["in", "out"] as const).map((col) => {
             const on = tab === col;
             const isOut = col === "out";
@@ -266,7 +266,7 @@ export function CarBoard({ registerKey = "CAR_BOOK", canAct }: { registerKey?: "
                 aria-selected={on}
                 onClick={() => setTab(col)}
                 className={cn(
-                  "flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full text-lg font-bold transition-[background-color,color,transform] active:scale-[0.98]",
+                  "flex h-12 min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-1 text-lg font-bold transition-[background-color,color,transform] active:scale-[0.98]",
                   on ? (isOut ? "bg-sky-600 text-white shadow-card" : "bg-emerald-600 text-white shadow-card") : isOut ? "text-sky-700" : "text-emerald-700"
                 )}
               >

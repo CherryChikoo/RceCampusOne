@@ -507,7 +507,7 @@ function CellPicker({
                   )}
                 >
                   <MarkGlyph status={m.status} />
-                  <span className="text-xs font-medium text-zinc-400">{t(m.label)}</span>
+                  <span className="min-w-0 px-1 text-center text-xs font-medium leading-tight text-zinc-400">{t(m.label)}</span>
                 </button>
               );
             })}

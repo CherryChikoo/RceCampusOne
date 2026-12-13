@@ -1935,6 +1935,7 @@ export const te: Record<string, string> = {
   "Hostel Home Outing Counts": "హాస్టల్ హోమ్ ఔటింగ్ కౌంట్స్",
   // Security bottom tabs
   "Daily labours": "రోజువారీ కూలీలు",
+  "Labours": "కూలీలు",
   Siros: "సిరోస్",
   "to verify": "వెరిఫై చేయాలి",
   View: "చూడండి",

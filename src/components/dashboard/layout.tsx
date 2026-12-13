@@ -76,6 +76,8 @@ const ROLE_FALLBACK: Record<string, string> = {
 
 export type NavItem = {
   label: string;
+  /** Shorter name for the narrow phone bottom bar */
+  short?: string;
   href: string;
   icon: React.ReactNode;
   badge?: number;
@@ -784,6 +786,8 @@ export function DashboardLayout({
           style={{
             // Before the first measurement: the usual bar sizes
             paddingTop: "calc(var(--bar-top, 4.75rem) + 1.25rem)",
+            // Anything scrolled into view (a heading, a field) stops below the floating top bar
+            scrollPaddingTop: "calc(var(--bar-top, 4.75rem) + 0.75rem)",
             paddingBottom: `calc(var(--bar-bottom, ${role === "SECURITY" ? "8.5rem" : isMobileNavRole ? "6rem" : "0px"}) + 1.5rem)`,
           }}
         >
@@ -846,7 +850,7 @@ export function DashboardLayout({
                 >
                   {item.icon}
                 </span>
-                <span className="nav-label text-[10px] font-medium tracking-tight truncate max-w-full text-center">{t(item.label)}</span>
+                <span className="nav-label text-[10px] font-medium tracking-tight truncate max-w-full text-center">{t(item.short ?? item.label)}</span>
                 {item.badge !== undefined && item.badge > 0 && (
                   <span className="absolute top-1 right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ff634a] text-[9px] font-semibold text-white px-1">
                     {item.badge > 99 ? "99+" : item.badge}
@@ -952,7 +956,7 @@ export const securityNavItems: NavItem[] = [
   { label: "Registers", href: "/security", icon: <BookOpen className="h-5 w-5" /> },
   { label: "Scan QR", href: "/security/scan", icon: <ScanLine className="h-5 w-5" /> },
   // Bar: Registers · Daily labours · (Scan) · Passes · Siros — each of the other three shows only its books
-  { label: "Daily labours", href: "/security/labours", icon: <HardHat className="h-5 w-5" /> },
+  { label: "Daily labours", short: "Labours", href: "/security/labours", icon: <HardHat className="h-5 w-5" /> },
   { label: "Passes", href: "/security/passes", icon: <Ticket className="h-5 w-5" /> },
   { label: "Siros", href: "/security/siros", icon: <Warehouse className="h-5 w-5" /> },
   { label: "Settings", href: "/settings", icon: <SettingsIcon className="h-5 w-5" /> },

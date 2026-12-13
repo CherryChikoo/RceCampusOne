@@ -77,7 +77,7 @@ export function SetPinButton({ staffId, name, hasPin, onDone }: { staffId: strin
   return (
     <>
       {/* Solid blue: never mistaken for the red Disable beside it */}
-      <button type="button" className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-sky-700 px-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-sky-800 active:scale-[0.98]" onClick={() => { setOpen(true); setError(null); }}>
+      <button type="button" className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-sky-700 px-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-sky-800 active:scale-[0.98]" onClick={() => { setOpen(true); setError(null); }}>
         <KeyRound className="h-4 w-4" />
         {hasPin || saved ? t("Change PIN") : t("Set PIN")}
       </button>

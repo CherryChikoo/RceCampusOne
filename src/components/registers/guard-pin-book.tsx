@@ -91,14 +91,14 @@ export function GuardPinBook() {
               aria-pressed={tab === "pins"}
               onClick={() => setView((v) => (v === "pins" ? "active" : "pins"))}
               className={cn(
-                "flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full border-[1.5px] px-4 text-base font-bold shadow-card transition-[background-color,color,transform] active:scale-[0.98]",
+                "flex h-14 w-full min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border-[1.5px] px-3 text-[15px] sm:px-4 sm:text-base font-bold shadow-card transition-[background-color,color,transform] active:scale-[0.98]",
                 tab === "pins" ? "border-sky-700 bg-sky-700 text-white" : "border-sky-600/60 bg-sky-50 text-sky-800 hover:bg-sky-100"
               )}
             >
-              <KeyRound className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" /> {t("PIN changed details")}
+              <KeyRound className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" /> <span className="min-w-0 truncate">{t("PIN changed details")}</span>
               <span className={cn("rounded-full px-1.5 text-xs tabular-nums sm:px-2 sm:text-sm", tab === "pins" ? "bg-white/25 text-white" : "bg-sky-700 text-white")}>{book.history.length}</span>
             </button>
-            <div role="tablist" aria-label={t("Guards")} className="grid w-full grid-cols-2 gap-1.5 rounded-full border border-zinc-800 bg-white p-1.5 shadow-card">
+            <div role="tablist" aria-label={t("Guards")} className="grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-1.5 rounded-full border border-zinc-800 bg-white p-1.5 shadow-card">
               {(["active", "off"] as const).map((v) => {
                 const on = tab === v;
                 const n = book.guards.filter((g) => (v === "active" ? g.active : !g.active)).length;
@@ -112,13 +112,13 @@ export function GuardPinBook() {
                     disabled={v === "off" && n === 0}
                     onClick={() => setView(v)}
                     className={cn(
-                      "flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-1 text-sm font-bold transition-[background-color,color,transform] active:scale-[0.98] disabled:opacity-40 sm:text-base",
+                      "flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[13px] font-bold transition-[background-color,color,transform] active:scale-[0.98] disabled:opacity-40 sm:text-base",
                       on ? cn(v === "active" ? "bg-emerald-600" : "bg-zinc-300", "text-white shadow-card") : v === "active" ? "text-emerald-700" : "text-zinc-400"
                     )}
                   >
-                    <Icon className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" />
-                    {v === "active" ? t("Active") : t("Disabled")}
-                    <span className={cn("rounded-full px-1.5 text-xs tabular-nums sm:px-2 sm:text-sm", on ? "bg-white/25 text-white" : v === "active" ? "bg-emerald-600 text-white" : "bg-zinc-400 text-white")}>{n}</span>
+                    <Icon className="h-4 w-4 shrink-0 max-[420px]:hidden sm:h-5 sm:w-5" aria-hidden="true" />
+                    <span className="min-w-0 truncate">{v === "active" ? t("Active") : t("Disabled")}</span>
+                    <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] tabular-nums sm:px-2 sm:text-sm", on ? "bg-white/25 text-white" : v === "active" ? "bg-emerald-600 text-white" : "bg-zinc-400 text-white")}>{n}</span>
                   </button>
                 );
               })}
@@ -146,7 +146,7 @@ export function GuardPinBook() {
                         {g.isHead && <span className="shrink-0 rounded-full bg-orange-500/10 px-2 py-0.5 text-xs font-bold text-[#b4321f]">{t("Head")}</span>}
                         <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
                       </button>
-                      <div className="flex items-center gap-2 max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center sm:shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center sm:shrink-0 sm:flex-nowrap">
                         <SetPinButton staffId={g.id} name={g.name} hasPin={g.hasPin} onDone={() => void reload()} />
                         {g.canSwitch && <GuardSwitchButton staffId={g.id} name={g.name} active onDone={() => void reload()} />}
                       </div>
@@ -213,7 +213,7 @@ export function GuardPinBook() {
                         <button
                           type="button"
                           onClick={() => setShown(g)}
-                          className="inline-flex h-11 items-center gap-1.5 rounded-full border-[1.5px] border-zinc-700 bg-white px-4 text-sm font-bold text-zinc-200 hover:bg-zinc-950"
+                          className="inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-zinc-700 bg-white px-4 text-sm font-bold text-zinc-200 hover:bg-zinc-950"
                         >
                           {t("All details")} <ChevronRight className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -295,8 +295,8 @@ function GuardSwitchButton({ staffId, name, active, onDone }: { staffId: string;
         }}
         className={
           active
-            ? "inline-flex h-11 items-center gap-1.5 rounded-full bg-red-700 px-3.5 text-sm font-bold text-white shadow-sm hover:bg-red-800"
-            : "inline-flex h-11 items-center gap-1.5 rounded-full bg-emerald-700 px-3.5 text-sm font-bold text-white hover:bg-emerald-800"
+            ? "inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-red-700 px-3.5 text-sm font-bold text-white shadow-sm hover:bg-red-800"
+            : "inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-700 px-3.5 text-sm font-bold text-white hover:bg-emerald-800"
         }
       >
         {active ? <UserX className="h-4 w-4" aria-hidden="true" /> : <UserCheck className="h-4 w-4" aria-hidden="true" />}

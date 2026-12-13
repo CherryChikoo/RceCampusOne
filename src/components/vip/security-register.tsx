@@ -172,7 +172,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-2xl border border-zinc-800 bg-white px-3 py-3 text-center shadow-card">
       <p className={cn("text-3xl font-normal tabular-nums", value ? GOLD_INK : "text-zinc-100")}>{value}</p>
-      <p className="mt-0.5 truncate text-xs font-semibold uppercase tracking-[0.12em] text-zinc-400">{label}</p>
+      <p className="mt-0.5 break-words text-xs font-semibold uppercase leading-tight tracking-[0.08em] text-zinc-400">{label}</p>
     </div>
   );
 }
