@@ -11,13 +11,13 @@ const DAY_KEY = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-di
 export const vipTime = (iso: string) => TIME.format(new Date(iso)).toUpperCase();
 
 /** "Today, 10:30 AM" · "Tomorrow, 9:00 AM" · "Yesterday, 4:15 PM" · "14 Dec, 11:00 AM" */
-export function vipWhen(iso: string): string {
+export function vipWhen(iso: string, t: (s: string) => string = (s) => s): string {
   const d = new Date(iso);
   const key = DAY_KEY.format(d);
   const now = Date.now();
   const label =
     key === DAY_KEY.format(now) ? "Today" : key === DAY_KEY.format(now + 86_400_000) ? "Tomorrow" : key === DAY_KEY.format(now - 86_400_000) ? "Yesterday" : DAY.format(d);
-  return `${label}, ${vipTime(iso)}`;
+  return `${t(label)}, ${vipTime(iso)}`;
 }
 
 /** Now, moved on every minute (so "Expected" turns "Inside", "Inside" turns "Over time") */

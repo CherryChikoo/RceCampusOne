@@ -13,7 +13,7 @@ import { useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import { useLiveTopics } from "@/lib/realtime/live";
 import { cn } from "@/lib/utils";
-import { VIP_TOPIC, durationLabel, vipEndsAt, vipRef, vipStatus, type VipGuest } from "@/lib/vip/shared";
+import { VIP_TOPIC, vipEndsAt, vipRef, vipStatus, type VipGuest } from "@/lib/vip/shared";
 import { useMinuteNow, vipTime, vipWhen } from "./time";
 
 type Result = { error: string } | { success: true; guests: VipGuest[] };
@@ -37,34 +37,45 @@ function useRegister() {
   return { ...q, guests, inside, expected, done, now };
 }
 
-// Charcoal & gold
+/** "1 గం 30 నిమి" / "సగం రోజు" in Telugu, "1 hr 30 min" / "Half day" in English */
+function durationText(min: number, t: (s: string) => string): string {
+  if (min === 240) return t("Half day");
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return [h ? `${h} ${t("hr")}` : "", m ? `${m} ${t("min")}` : ""].filter(Boolean).join(" ");
+}
+
+// Charcoal & gold (the header band and the Registers tile)
 const GOLD = "text-[#e3c46a]";
 const CREAM = "text-[#f6efdc]";
 const MUTED = "text-[#b3a88f]";
+// Inside the register: the portal's normal light colours with a deep-gold touch
+const GOLD_INK = "text-[#9a6b00]";
+const GOLD_ICON = "text-[#b08a2e]";
 
 function Chip({ g, now }: { g: VipGuest; now: number }) {
   const t = useT();
   const s = vipStatus(g, now);
   const [label, cls] =
     s === "INSIDE"
-      ? [t("Inside"), "bg-gradient-to-b from-[#f0d27a] to-[#c9a23f] text-[#1d1606]"]
+      ? [t("Inside"), "bg-[#f6e7bd] text-[#6b4c00]"]
       : s === "OVERTIME"
-      ? [t("Over time"), "bg-[#4a1a12] text-[#ffb8a8] ring-1 ring-inset ring-[#ff8a70]/40"]
+      ? [t("Over time"), "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200"]
       : s === "EXPECTED"
-      ? [`${t("Expected")} · ${vipTime(g.visitAt)}`, "ring-1 ring-inset ring-[#e3c46a]/45 text-[#e3c46a]"]
+      ? [`${t("Expected")} · ${vipTime(g.visitAt)}`, "bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200"]
       : s === "LEFT"
-      ? [`${t("Left")} · ${vipTime(g.leftAt!)}`, "bg-[#2b2925] text-[#b3a88f]"]
-      : [t("Cancelled"), "bg-[#2b2925] text-[#8f877a] line-through"];
+      ? [`${t("Left")} · ${vipTime(g.leftAt!)}`, "bg-zinc-950 text-zinc-400"]
+      : [t("Cancelled"), "bg-zinc-950 text-zinc-500 line-through"];
   return <span className={cn("inline-flex h-8 items-center rounded-full px-3.5 text-sm font-semibold whitespace-nowrap", cls)}>{label}</span>;
 }
 
 function Fact({ icon, label, children, wide }: { icon: React.ReactNode; label: string; children: React.ReactNode; wide?: boolean }) {
   return (
     <div className={cn("flex min-w-0 items-start gap-3 py-2.5", wide && "sm:col-span-2")}>
-      <span className={cn("mt-0.5 shrink-0", GOLD)}>{icon}</span>
+      <span className={cn("mt-0.5 shrink-0", GOLD_ICON)}>{icon}</span>
       <div className="min-w-0">
-        <p className={cn("text-[11px] font-semibold uppercase tracking-[0.12em]", MUTED)}>{label}</p>
-        <div className={cn("text-base font-medium leading-snug break-words", CREAM)}>{children}</div>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-500">{label}</p>
+        <div className="text-base font-medium leading-snug break-words text-zinc-100">{children}</div>
       </div>
     </div>
   );
@@ -76,28 +87,25 @@ function GuestCard({ g, now }: { g: VipGuest; now: number }) {
   const closed = s === "LEFT" || s === "CANCELLED";
   const end = new Date(vipEndsAt(g)).toISOString();
   return (
-    <article
-      className={cn(
-        "rounded-[22px] border p-4 sm:p-5",
-        closed ? "border-[#2e2b26] bg-[#1d1c1a]" : "border-[#4a3f29] bg-gradient-to-b from-[#26231d] to-[#1b1a17] shadow-[inset_0_1px_0_rgba(227,196,106,0.12)]"
-      )}
-    >
+    <article className={cn("relative overflow-hidden rounded-[22px] border border-zinc-800 bg-white p-4 shadow-card sm:p-5", closed && "bg-zinc-950/40")}>
+      {/* A thin gold edge marks a guest who is still expected or inside */}
+      {!closed && <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-[#f0d27a] to-[#c9a23f]" />}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={cn("text-sm font-semibold tracking-[0.14em]", GOLD)}>{vipRef(g.ref)}</span>
+        <span className={cn("text-sm font-semibold tracking-[0.14em]", GOLD_INK)}>{vipRef(g.ref)}</span>
         <Chip g={g} now={now} />
       </div>
-      <p className={cn("mt-2 truncate text-2xl font-semibold", closed ? MUTED : CREAM)}>{g.guestName}</p>
-      <p className={cn("truncate text-base", MUTED)}>{[g.designation, g.organisation].filter(Boolean).join(" · ")}</p>
+      <p className={cn("mt-2 truncate text-2xl font-semibold", closed ? "text-zinc-400" : "text-zinc-100")}>{g.guestName}</p>
+      <p className="truncate text-base text-zinc-400">{[g.designation, g.organisation].filter(Boolean).join(" · ")}</p>
 
-      <div className="mt-3 grid grid-cols-1 gap-x-6 border-t border-[#3a3428] pt-1 sm:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-x-6 border-t border-zinc-800 pt-1 sm:grid-cols-2">
         <Fact icon={<UserRound className="h-5 w-5" />} label={t("Meeting")}>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>{g.host.name}</span>
-            {g.host.title && <span className={cn("text-sm", MUTED)}>{g.host.title}</span>}
+            {g.host.title && <span className="text-sm text-zinc-400">{g.host.title}</span>}
           </span>
         </Fact>
         <Fact icon={<CalendarClock className="h-5 w-5" />} label={t("Time")}>
-          {vipWhen(g.visitAt)} – {vipTime(end)} <span className={cn("text-sm", MUTED)}>· {t(durationLabel(g.durationMin))}</span>
+          {vipWhen(g.visitAt, t)} – {vipTime(end)} <span className="text-sm text-zinc-400">· {durationText(g.durationMin, t)}</span>
         </Fact>
         <Fact icon={<Users className="h-5 w-5" />} label={t("People")}>
           {g.people}
@@ -122,7 +130,7 @@ function GuestCard({ g, now }: { g: VipGuest; now: number }) {
           {g.host.phone && (
             <a
               href={`tel:${g.host.phone}`}
-              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#f0d27a] to-[#c9a23f] px-5 text-base font-semibold text-[#1d1606] active:scale-[0.98] sm:flex-none"
+              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#f0d27a] to-[#c9a23f] px-5 text-base font-semibold text-[#1d1606] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_10px_20px_-14px_rgba(154,107,0,0.8)] active:scale-[0.98] sm:flex-none"
             >
               <Phone className="h-5 w-5" />
               {t("Call host")}
@@ -131,7 +139,7 @@ function GuestCard({ g, now }: { g: VipGuest; now: number }) {
           {g.phone && (
             <a
               href={`tel:${g.phone}`}
-              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full px-5 text-base font-semibold text-[#e3c46a] ring-1 ring-inset ring-[#e3c46a]/45 active:scale-[0.98] sm:flex-none"
+              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full border border-[#d9b45a] bg-white px-5 text-base font-semibold text-[#7a5600] active:scale-[0.98] sm:flex-none"
             >
               <Phone className="h-5 w-5" />
               {t("Call guest")}
@@ -146,9 +154,9 @@ function GuestCard({ g, now }: { g: VipGuest; now: number }) {
 function Section({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
-      <h2 className={cn("flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.16em]", GOLD)}>
+      <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.14em] text-zinc-300">
         {title}
-        <span className="rounded-full bg-[#2f2a20] px-2.5 py-0.5 text-xs tabular-nums text-[#e3c46a]">{count}</span>
+        <span className="rounded-full bg-[#f6e7bd] px-2.5 py-0.5 text-xs tabular-nums text-[#6b4c00]">{count}</span>
       </h2>
       {children}
     </section>
@@ -157,9 +165,9 @@ function Section({ title, count, children }: { title: string; count: number; chi
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-2xl border border-[#3a3428] bg-[#1b1a17] px-3 py-3 text-center">
-      <p className="text-3xl font-normal tabular-nums text-[#f0d27a]">{value}</p>
-      <p className={cn("mt-0.5 truncate text-xs font-semibold uppercase tracking-[0.12em]", MUTED)}>{label}</p>
+    <div className="rounded-2xl border border-zinc-800 bg-white px-3 py-3 text-center shadow-card">
+      <p className={cn("text-3xl font-normal tabular-nums", value ? GOLD_INK : "text-zinc-100")}>{value}</p>
+      <p className="mt-0.5 truncate text-xs font-semibold uppercase tracking-[0.12em] text-zinc-400">{label}</p>
     </div>
   );
 }
@@ -170,66 +178,67 @@ export function VipRegister() {
   const problem = error ?? null;
 
   return (
-    <div className="mx-auto max-w-3xl pb-10">
-      <GoBackButton href="/security" className="mb-3" />
-      <div className="space-y-6 rounded-[28px] border border-[#3a3428] bg-gradient-to-b from-[#1f1e1b] via-[#191816] to-[#141312] p-4 text-[#f6efdc] shadow-[0_24px_60px_-30px_rgba(0,0,0,0.7)] sm:p-6">
-        <header className="flex items-center gap-4">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-[#f0d27a] to-[#b8902f] text-[#1d1606] shadow-[0_10px_24px_-12px_rgba(227,196,106,0.7)]">
-            <Crown className="h-7 w-7" strokeWidth={1.9} />
-          </span>
-          <div className="min-w-0">
-            <h1 className={cn("text-2xl font-semibold tracking-tight sm:text-3xl", CREAM)}>{t("VIP guests")}</h1>
-            <p className={cn("text-[15px] leading-snug", MUTED)}>{t("Let VIP guests in at once. Their host adds the details and marks them out.")}</p>
-          </div>
-        </header>
-
-        <div className="grid grid-cols-3 gap-2 sm:gap-3">
-          <Stat label={t("Inside")} value={inside.length} />
-          <Stat label={t("Expected")} value={expected.length} />
-          <Stat label={t("Left today")} value={done.filter((g) => g.leftAt).length} />
+    <div className="mx-auto max-w-3xl space-y-5 pb-10">
+      <GoBackButton href="/security" />
+      {/* Charcoal & gold band: the VIP register's own look */}
+      <header className="flex items-center gap-4 rounded-[26px] border border-[#3a3428] bg-gradient-to-b from-[#24221e] to-[#161513] p-4 shadow-[0_20px_44px_-28px_rgba(0,0,0,0.7)] sm:p-5">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-[#f0d27a] to-[#b8902f] text-[#1d1606] shadow-[0_10px_24px_-12px_rgba(227,196,106,0.7)]">
+          <Crown className="h-7 w-7" strokeWidth={1.9} />
+        </span>
+        <div className="min-w-0">
+          <h1 className={cn("text-2xl font-semibold tracking-tight sm:text-3xl", CREAM)}>{t("VIP guests")}</h1>
+          <p className={cn("text-[15px] leading-snug", MUTED)}>{t("Let VIP guests in at once. Their host adds the details and marks them out.")}</p>
         </div>
+      </header>
 
-        {loading && !guests ? (
-          <div className="space-y-3">
-            {[0, 1].map((i) => (
-              <div key={i} className="h-48 animate-pulse rounded-[22px] bg-[#25231f]" />
-            ))}
-          </div>
-        ) : problem && !guests ? (
-          <div className="rounded-[22px] border border-[#3a3428] p-6 text-center">
-            <p className={cn("text-base", MUTED)}>{problem}</p>
-            <button type="button" onClick={() => void reload()} className="mt-3 h-12 rounded-full px-6 text-base font-semibold text-[#e3c46a] ring-1 ring-inset ring-[#e3c46a]/45">
-              {t("Try again")}
-            </button>
-          </div>
-        ) : guests && guests.length === 0 ? (
-          <div className="flex flex-col items-center rounded-[22px] border border-dashed border-[#4a3f29] px-6 py-12 text-center">
-            <Crown className="h-10 w-10 text-[#e3c46a]" strokeWidth={1.5} />
-            <p className={cn("mt-3 text-xl font-semibold", CREAM)}>{t("No VIP guests now")}</p>
-            <p className={cn("mt-1 max-w-sm text-[15px]", MUTED)}>{t("When a host adds a VIP guest, the details appear here at once.")}</p>
-          </div>
-        ) : guests ? (
-          <>
-            <Section title={t("Inside now")} count={inside.length}>
-              {inside.length ? inside.map((g) => <GuestCard key={g.id} g={g} now={now} />) : <p className={cn("text-[15px]", MUTED)}>{t("No VIP guests inside.")}</p>}
-            </Section>
-            {expected.length > 0 && (
-              <Section title={t("Expected")} count={expected.length}>
-                {expected.map((g) => (
-                  <GuestCard key={g.id} g={g} now={now} />
-                ))}
-              </Section>
-            )}
-            {done.length > 0 && (
-              <Section title={t("Left or cancelled today")} count={done.length}>
-                {done.map((g) => (
-                  <GuestCard key={g.id} g={g} now={now} />
-                ))}
-              </Section>
-            )}
-          </>
-        ) : null}
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <Stat label={t("Inside")} value={inside.length} />
+        <Stat label={t("Expected")} value={expected.length} />
+        <Stat label={t("Left today")} value={done.filter((g) => g.leftAt).length} />
       </div>
+
+      {loading && !guests ? (
+        <div className="space-y-3">
+          {[0, 1].map((i) => (
+            <div key={i} className="h-48 animate-pulse rounded-[22px] bg-zinc-950" />
+          ))}
+        </div>
+      ) : problem && !guests ? (
+        <div className="rounded-[22px] border border-zinc-800 bg-white p-6 text-center shadow-card">
+          <p className="text-base text-zinc-400">{problem}</p>
+          <button type="button" onClick={() => void reload()} className="mt-3 h-12 rounded-full border border-[#d9b45a] bg-white px-6 text-base font-semibold text-[#7a5600]">
+            {t("Try again")}
+          </button>
+        </div>
+      ) : guests && guests.length === 0 ? (
+        <div className="flex flex-col items-center rounded-[22px] border border-dashed border-[#e1c77f] bg-white px-6 py-12 text-center shadow-card">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-b from-[#fbf1d6] to-[#f1dfae] text-[#9a6b00] ring-1 ring-inset ring-[#d9b45a]/50">
+            <Crown className="h-7 w-7" strokeWidth={1.8} />
+          </span>
+          <p className="mt-4 text-xl font-semibold text-zinc-100">{t("No VIP guests now")}</p>
+          <p className="mt-1 max-w-sm text-[15px] text-zinc-400">{t("When a host adds a VIP guest, the details appear here at once.")}</p>
+        </div>
+      ) : guests ? (
+        <>
+          <Section title={t("Inside now")} count={inside.length}>
+            {inside.length ? inside.map((g) => <GuestCard key={g.id} g={g} now={now} />) : <p className="text-[15px] text-zinc-400">{t("No VIP guests inside.")}</p>}
+          </Section>
+          {expected.length > 0 && (
+            <Section title={t("Expected")} count={expected.length}>
+              {expected.map((g) => (
+                <GuestCard key={g.id} g={g} now={now} />
+              ))}
+            </Section>
+          )}
+          {done.length > 0 && (
+            <Section title={t("Left or cancelled today")} count={done.length}>
+              {done.map((g) => (
+                <GuestCard key={g.id} g={g} now={now} />
+              ))}
+            </Section>
+          )}
+        </>
+      ) : null}
     </div>
   );
 }
@@ -241,7 +250,7 @@ export function VipRegisterTile() {
   const line = !guests
     ? t("Guests of the Directors, Deans and Admin")
     : inside.length || expected.length
-    ? [inside.length ? `${inside.length} ${t("inside")}` : "", expected.length ? `${expected.length} ${t("expected")}` : ""].filter(Boolean).join(" · ")
+    ? [inside.length ? t("{n} inside").replace("{n}", String(inside.length)) : "", expected.length ? t("{n} expected").replace("{n}", String(expected.length)) : ""].filter(Boolean).join(" · ")
     : t("No VIP guests now");
   return (
     <Link
