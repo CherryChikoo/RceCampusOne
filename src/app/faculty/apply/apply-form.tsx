@@ -18,6 +18,12 @@ import { useAppStore } from "@/stores/app-store";
 import { cn } from "@/lib/utils";
 import { Cell, type FacultyApproverOptions } from "./parts";
 
+/** "HH:mm" moved by n minutes, kept inside the day */
+function addHm(hm: string, n: number): string {
+  const m = Math.max(0, Math.min(23 * 60 + 59, Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3)) + n));
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+}
+
 const LABEL = "mb-1.5 block text-[14px] font-semibold text-zinc-200";
 const INPUT = "h-12 sm:h-12 w-full rounded-2xl! text-[15px] font-semibold text-zinc-100";
 
@@ -617,6 +623,8 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
                     <Time12Input
                       id="customStart"
                       value={customStart}
+                      min={collegeOpen}
+                      max={addHm(collegeClose, -5)}
                       onChange={(v) => {
                         setCustomStart(v);
                         // Leaving later than Back by: move Back by to an hour after (not past college close)
@@ -634,7 +642,15 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
                   <label htmlFor="customEnd" className={LABEL}>
                     {type === "EXIT" ? t("Back by") : t("Coming in at")} *
                   </label>
-                  <Time12Input id="customEnd" value={customEnd} onChange={setCustomEnd} required />
+                  <Time12Input
+                    id="customEnd"
+                    value={customEnd}
+                    onChange={setCustomEnd}
+                    // Going out: after Leave at, up to college close · Coming in: inside college hours
+                    min={type === "EXIT" ? addHm(customStart || collegeOpen, 5) : addHm(collegeOpen, 5)}
+                    max={type === "EXIT" ? collegeClose : addHm(collegeClose, -5)}
+                    required
+                  />
                   <input type="hidden" name="customEnd" value={customEnd} />
                 </div>
               </div>

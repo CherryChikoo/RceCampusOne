@@ -33,6 +33,7 @@ export function Time12Input({
   required,
   className = "",
   min,
+  max,
 }: {
   id?: string;
   value: string;
@@ -41,6 +42,8 @@ export function Time12Input({
   className?: string;
   /** Earliest time allowed ("HH:mm", 24-hour): earlier hours / minutes / AM can't be picked */
   min?: string;
+  /** Latest time allowed ("HH:mm", 24-hour): later hours / minutes / PM can't be picked */
+  max?: string;
 }) {
   // Parts kept while only some are chosen (the value is "" until all three are)
   const [parts, setParts] = useState(() => toParts(value));
@@ -58,6 +61,10 @@ export function Time12Input({
       const ok = MINUTES.find((m) => fromParts(next.h, m, next.ap) >= min);
       if (ok) next.m = ok;
     }
+    if (max && next.h && next.m && next.ap && fromParts(next.h, next.m, next.ap) > max) {
+      const ok = [...MINUTES].reverse().find((m) => fromParts(next.h, m, next.ap) <= max);
+      if (ok) next.m = ok;
+    }
     setParts(next);
     const v = fromParts(next.h, next.m, next.ap);
     setSeen(v);
@@ -67,13 +74,16 @@ export function Time12Input({
   const minutes = parts.m && !MINUTES.includes(parts.m) ? [...MINUTES, parts.m].sort() : MINUTES;
   const wrap = useRef<HTMLDivElement | null>(null);
   // Past times (before min) are greyed out and can't be picked
+  // ...and so are times after max
   const before = (v: string) => !!min && !!v && v < min;
+  const after = (v: string) => !!max && !!v && v > max;
   const hourPast = (h: string) => {
-    const ap = parts.ap || "AM";
-    return before(fromParts(h, "55", ap));
+    const ap = parts.ap || (min && min >= "12:00" ? "PM" : "AM");
+    return before(fromParts(h, "55", ap)) || after(fromParts(h, "00", ap));
   };
-  const minutePast = (m: string) => !!parts.h && !!parts.ap && before(fromParts(parts.h, m, parts.ap));
+  const minutePast = (m: string) => !!parts.h && !!parts.ap && (before(fromParts(parts.h, m, parts.ap)) || after(fromParts(parts.h, m, parts.ap)));
   const amPast = !!min && min >= "12:00";
+  const pmPast = !!max && max < "12:00";
   const blank = required ? [] : [{ value: "", label: "--" }];
   const full = fromParts(parts.h, parts.m, parts.ap);
   return (
@@ -102,7 +112,7 @@ export function Time12Input({
         ariaLabel="AM or PM"
         value={parts.ap}
         onChange={(ap) => set({ ap: ap as "AM" | "PM" | "" })}
-        options={[...blank, { value: "AM", label: "AM", disabled: amPast }, { value: "PM", label: "PM" }]}
+        options={[...blank, { value: "AM", label: "AM", disabled: amPast }, { value: "PM", label: "PM", disabled: pmPast }]}
         columns={2}
         className={className}
       />
