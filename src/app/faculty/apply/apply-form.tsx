@@ -294,34 +294,6 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
       <section className="glass-card space-y-5 rounded-3xl p-4 sm:p-6 lg:col-span-3 lg:row-span-2">
         <SectionTitle icon={<ClipboardList />}>{t("Request details")}</SectionTitle>
 
-        {/* Exit / Entry: the coral pill slides under the chosen side */}
-        {!isLeave && (
-        <div role="group" aria-label={t("Pass type")} className="relative isolate grid grid-cols-2 gap-1.5 rounded-full border border-orange-500/15 bg-white p-1.5 shadow-[inset_0_1px_2px_rgba(16,24,40,0.06)]">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 -z-10 w-[calc((100%-18px)/2)] rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_18px_-10px_rgba(210,52,32,0.7)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-            style={{ transform: type === "EXIT" ? "translateX(0)" : "translateX(calc(100% + 6px))" }}
-          />
-          {(
-            [
-              ["EXIT", t("Exit"), <LogOut key="o" className="h-4 w-4" />],
-              ["ENTRY", t("Entry"), <LogIn key="i" className="h-4 w-4" />],
-            ] as const
-          ).map(([key, label, icon]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={type === key}
-              onClick={() => setType(key)}
-              className={cn("flex h-11 items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition-colors", type === key ? "text-white" : "text-zinc-400 hover:text-zinc-100")}
-            >
-              {icon}
-              {label}
-            </button>
-          ))}
-        </div>
-        )}
-
         <div>
           <label htmlFor="requestType" className={LABEL}>
             {t("Request Type")} *
@@ -334,6 +306,61 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
             ))}
           </ThemedSelect>
         </div>
+
+        {/* After the type: going out or coming in late (only where both make sense) */}
+        {isLeave ? (
+          <div className="flex items-start gap-3 rounded-2xl bg-sky-50 p-4 ring-1 ring-inset ring-sky-200">
+            <CalendarDays className="mt-0.5 h-5 w-5 shrink-0 text-sky-600" />
+            <p className="text-sm leading-relaxed text-sky-800">
+              <span className="font-semibold">{t("Leave for the whole day.")}</span> {t("No going out or coming in to choose. If you leave from college that day, one exit scan at the gate.")}
+            </p>
+          </div>
+        ) : (
+          <div role="radiogroup" aria-label={t("Going out or coming in late")}>
+            <p className={LABEL}>{t("Going out or coming in late?")} *</p>
+            <div className="grid grid-cols-2 gap-2 sm:gap-3">
+              {(
+                [
+                  {
+                    key: "EXIT",
+                    title: t("Going out"),
+                    sub: requestType === "HALF_DAY_CL" ? t("Leave college for part of the day") : isOd ? t("Leave college for the duty") : t("Leave college and come back"),
+                    icon: <LogOut className="h-5 w-5" />,
+                  },
+                  {
+                    key: "ENTRY",
+                    title: t("Coming in late"),
+                    sub: requestType === "HALF_DAY_CL" ? t("Morning off, come in later") : isOd ? t("On duty first, then come in") : t("Arrive up to an hour late"),
+                    icon: <LogIn className="h-5 w-5" />,
+                  },
+                ] as const
+              ).map((o) => {
+                const on = type === o.key;
+                return (
+                  <button
+                    key={o.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => setType(o.key)}
+                    className={cn(
+                      "flex min-h-[5.5rem] flex-col items-start justify-center gap-1 rounded-2xl p-3.5 text-left transition-[background-color,color,box-shadow] sm:p-4",
+                      on
+                        ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_10px_20px_-12px_rgba(210,52,32,0.8)]"
+                        : "bg-white text-zinc-100 ring-1 ring-inset ring-zinc-800 hover:ring-orange-500/40"
+                    )}
+                  >
+                    <span className={cn("flex items-center gap-2 text-[15px] font-semibold", !on && "text-zinc-100")}>
+                      <span className={on ? "text-white" : "text-orange-500"}>{o.icon}</span>
+                      {o.title}
+                    </span>
+                    <span className={cn("text-[13px] leading-snug", on ? "text-white/85" : "text-zinc-400")}>{o.sub}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {isOd && (
           <div role="group" aria-label={t("Duration")} className="grid grid-cols-2 gap-1.5 rounded-full border border-orange-500/15 bg-white p-1.5 shadow-[inset_0_1px_2px_rgba(16,24,40,0.06)]">
