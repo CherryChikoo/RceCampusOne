@@ -290,7 +290,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
     setStartTime(startDate === istDateString() && late <= nextIstTime(1) ? nextIstTime(15) : late);
     // Only when the request / direction changes, not on every date edit
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPermission, type]);
+  }, [isPermission, type, startDate]);
 
   // Step 2 recap of step 1, as small labelled cells
   const shortDate = (d: string) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "");
@@ -319,8 +319,28 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
       : { key: "dir", icon: type === "EXIT" ? <LogOut /> : <LogIn />, label: t("Direction"), value: type === "EXIT" ? t("Going out") : t("Coming in late") },
   ].filter((x) => x.value);
 
+  // Problems the server would refuse, caught on step 1 (so nobody finds out only after step 2)
+  const nowHm = nextIstTime(1);
+  const odOrder = isOd && !isMultiDay && !!startTime && !!endTime && endTime <= startTime;
+  const permPast = isPermission && startDate === today && !!startTime && startTime < addHm(nowHm, -6);
+  const permLate = isPermission && type === "EXIT" && !!startTime && startTime > "23:00";
+  const step1Hint =
+    askWhere && !whereNow
+      ? t("Choose where you are now to continue.")
+      : isMultiDay && !endDate
+        ? t("Choose the end date to continue.")
+        : odOrder
+          ? t("The end time must be after the start time.")
+          : permPast
+            ? t("That time has already passed. Choose a later time.")
+            : permLate
+              ? t("The hour must end within the day. Choose 11:00 PM or earlier.")
+              : "";
   // Step 1 filled: only then can they go to step 2 (Back is always open)
   const step1Ready =
+    !odOrder &&
+    !permPast &&
+    !permLate &&
     !!requestType &&
     !!startDate &&
     (!isPermission || !!startTime) &&
@@ -546,7 +566,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
             <p className={LABEL}>{t("Number of Days")}</p>
             <div className="flex h-12 items-center gap-2 rounded-2xl bg-zinc-950 px-4 text-[15px] font-semibold text-zinc-100">
               <CalendarDays className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
-              {days === null ? "—" : days}
+              {days === null || (isMultiDay && !endDate) ? "—" : days}
             </div>
           </div>
           )}
@@ -557,7 +577,15 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
                 <label htmlFor="startTime" className={LABEL}>
                   {type === "EXIT" ? t("Going out at") : t("Will arrive at")} *
                 </label>
-                <Time12Input id="startTime" value={startTime} onChange={setStartTime} required />
+                <Time12Input
+                  id="startTime"
+                  value={startTime}
+                  onChange={setStartTime}
+                  // Today: not a time that has passed · going out: the hour must end within the day
+                  min={startDate === today ? nowHm : undefined}
+                  max={type === "EXIT" ? "23:00" : undefined}
+                  required
+                />
                 <input type="hidden" name="startTime" value={startTime} />
               </div>
               {type === "EXIT" && (
@@ -588,14 +616,14 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
               <label htmlFor="startTime" className={LABEL}>
                 {t("Start time")} *
               </label>
-              <Time12Input id="startTime" value={startTime} onChange={setStartTime} required />
+              <Time12Input id="startTime" value={startTime} onChange={setStartTime} min={startDate === today ? nowHm : undefined} required />
               <input type="hidden" name="startTime" value={startTime} />
             </div>
             <div className="min-w-0">
               <label htmlFor="endTime" className={LABEL}>
                 {type === "ENTRY" ? t("Coming in at") : t("End time")} *
               </label>
-              <Time12Input id="endTime" value={endTime} onChange={setEndTime} required />
+              <Time12Input id="endTime" value={endTime} onChange={setEndTime} min={!isMultiDay && startTime ? addHm(startTime, 5) : undefined} required />
               <input type="hidden" name="endTime" value={endTime} />
             </div>
           </div>
@@ -651,7 +679,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
                       id="customStart"
                       value={customStart}
                       min={collegeOpen}
-                      max={addHm(collegeClose, -5)}
+                      max={addHm(collegeClose, -10)}
                       onChange={(v) => {
                         setCustomStart(v);
                         // Back by follows: a full half day from Leave at; past college close = not coming back
@@ -669,14 +697,15 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
                     <div className="flex h-12 items-center gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-50 px-4 text-[15px] font-semibold text-emerald-800">
                       <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
                       <span className="min-w-0 flex-1 truncate">{t("Not needed")}</span>
-                      <button
-                        type="button"
-                        onClick={() => setCustomEnd(addHm(collegeClose, -5) > addHm(customStart, 60) ? addHm(customStart, 60) : addHm(collegeClose, -5))}
-                        className="shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold text-[#d23420] transition-colors hover:bg-orange-500/10"
-                      >
-                        {t("Coming back? Set time")}
-                      </button>
                     </div>
+                    {/* Under the box: never squeezed on a small phone */}
+                    <button
+                      type="button"
+                      onClick={() => setCustomEnd(addHm(collegeClose, -5) > addHm(customStart, 60) ? addHm(customStart, 60) : addHm(collegeClose, -5))}
+                      className="mt-1.5 whitespace-nowrap rounded-full px-2 py-1 text-sm font-semibold text-[#d23420] transition-colors hover:bg-orange-500/10"
+                    >
+                      {t("Coming back? Set time")}
+                    </button>
                     <input type="hidden" name="customEnd" value={customEnd} />
                   </div>
                 ) : (
@@ -724,7 +753,9 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
           <ScanPlanCard plan={scanPlan} />
         </div>
 
-        <div className="flex justify-end border-t border-zinc-800 pt-5">
+        <div className="flex flex-col gap-3 border-t border-zinc-800 pt-5 sm:flex-row sm:items-center sm:justify-end">
+          {/* Why Next is not ready yet */}
+          {!step1Ready && step1Hint && <p className="text-sm font-semibold text-amber-700 sm:mr-auto">{step1Hint}</p>}
           <Button type="button" size="lg" onClick={() => goStep(2)} disabled={!step1Ready} className="h-14 w-full text-base font-semibold sm:w-auto sm:min-w-[260px]">
             {t("Next")} <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>

@@ -116,7 +116,7 @@ export function GuardPinBook() {
                       on ? cn(v === "active" ? "bg-emerald-600" : "bg-zinc-300", "text-white shadow-card") : v === "active" ? "text-emerald-700" : "text-zinc-400"
                     )}
                   >
-                    <Icon className="h-4 w-4 shrink-0 max-[420px]:hidden sm:h-5 sm:w-5" aria-hidden="true" />
+                    <Icon className="h-4 w-4 shrink-0 max-[419px]:hidden sm:h-5 sm:w-5" aria-hidden="true" />
                     <span className="min-w-0 truncate">{v === "active" ? t("Active") : t("Disabled")}</span>
                     <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] tabular-nums sm:px-2 sm:text-sm", on ? "bg-white/25 text-white" : v === "active" ? "bg-emerald-600 text-white" : "bg-zinc-400 text-white")}>{n}</span>
                   </button>

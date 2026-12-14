@@ -477,7 +477,7 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
             <input id="vip-org" maxLength={100} value={f.organisation} onChange={(e) => set("organisation", e.target.value)} className={FIELD} autoComplete="off" />
           </Field>
           <Field id="vip-phone" label={t("Mobile")} optional icon={<Phone className="h-[18px] w-[18px]" />} wide error={errorAt("vip-phone")}>
-            <input id="vip-phone" inputMode="tel" maxLength={14} value={f.phone} onChange={(e) => set("phone", e.target.value)} className={FIELD} autoComplete="off" />
+            <input id="vip-phone" inputMode="tel" maxLength={17} value={f.phone} onChange={(e) => set("phone", e.target.value)} className={FIELD} autoComplete="off" />
           </Field>
         </FormCard>
 
@@ -585,7 +585,7 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
             {custom && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <ThemedSelect aria-label={t("Hours")} value={String(hours)} onChange={(e) => set("durationMin", Math.min(720, Math.max(15, Number(e.target.value) * 60 + mins)))} className="h-12 w-32 rounded-xl border border-zinc-800 bg-white pl-3.5 pr-8 text-[15px] text-zinc-100">
-                  {Array.from({ length: 13 }, (_, h) => (
+                  {Array.from({ length: 24 }, (_, h) => (
                     <option key={h} value={String(h)}>{h} {t("hr")}</option>
                   ))}
                 </ThemedSelect>
@@ -762,11 +762,13 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
   const [tab, setTab] = useState<"OPEN" | "HISTORY" | "ACCESS">("OPEN");
   const [page, setPage] = useState(1);
   const { data, error, loading, reload } = useGateData<ListResult>(
-    tab === "ACCESS" ? null : `vip-mine|${tab}|${tab === "HISTORY" ? page : 1}`,
+    tab === "ACCESS" ? null : `vip-mine|${tab}|${page}`,
     () => callGate("getMyVipGuests", [tab === "HISTORY" ? "HISTORY" : "OPEN", page], 15_000) as Promise<ListResult>,
     []
   );
   const res = data && "success" in data ? data : null;
+  // A page emptied by a change (its last guest closed): back to the first page
+  if (res && res.guests.length === 0 && res.total > 0 && page > 1) setPage(1);
   const problem = error ?? (data && "error" in data ? data.error : null);
   // The other list loads in the background, so switching tabs is instant
   useEffect(() => {
@@ -890,9 +892,11 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
             const others = openList.guests.filter((x) => x.id !== guest.id);
             const isNew = others.length === openList.guests.length;
             const keep = !guest.leftAt && !guest.cancelledAt;
-            const guests = (keep ? [...others, guest] : others).sort((x, y) => x.visitAt.localeCompare(y.visitAt)).slice(0, openList.pageSize || 20);
+            const size = openList.pageSize || 20;
+            const guests = (keep ? [...others, guest] : others).sort((x, y) => x.visitAt.localeCompare(y.visitAt)).slice(0, size);
             const total = openList.total + (keep && isNew ? 1 : 0) - (!keep && !isNew ? 1 : 0);
-            seedGateData("vip-mine|OPEN|1", { ...openList, guests, total }, Date.now());
+            // Only when page 1 is still complete (rows from page 2 are not loaded here): else a fresh load
+            if (guests.length >= Math.min(size, total)) seedGateData("vip-mine|OPEN|1", { ...openList, guests, total }, Date.now());
           }
           setTab("OPEN");
           setPage(1);

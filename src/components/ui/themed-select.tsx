@@ -82,6 +82,8 @@ export function ThemedSelect({
   const [active, setActive] = React.useState(0);
   const [pos, setPos] = React.useState<{ top: number; left: number; width: number; up: boolean; maxH: number } | null>(null);
   const [sheet, setSheet] = React.useState(false);
+  // Mouse / trackpad: the search box gets the cursor at once (touch: no keyboard over the list)
+  const [finePointer, setFinePointer] = React.useState(false);
   // Lists open right under their box on phones too, everywhere (no bottom sheet): the box moves
   // up first so the options fit below it. InlineSelectContext is kept for the pages that set it.
   const inlineOnly = true;
@@ -104,11 +106,13 @@ export function ThemedSelect({
     const below = window.innerHeight - r.bottom - 12;
     const above = r.top - 12;
     const up = below < 240 && above > below;
+    // Long lists have a search box above the options: it takes room too
+    const search = items.length >= SEARCH_FROM ? 56 : 0;
     // Kept on screen: never wider than the screen, and moved left if it would run off the right edge
     const width = Math.min(Math.max(r.width, 220), window.innerWidth - 16);
     const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
-    setPos({ top: up ? r.top - 6 : r.bottom + 6, left, width, up, maxH: Math.min(360, Math.max(160, up ? above : below)) });
-  }, []);
+    setPos({ top: up ? r.top - 6 : r.bottom + 6, left, width, up, maxH: Math.max(120, Math.min(360, (up ? above : below) - search)) });
+  }, [items.length]);
 
   const openList = () => {
     if (disabled) return;
@@ -117,6 +121,7 @@ export function ThemedSelect({
     // A keyboard left open from the last box would hide the sheet's options
     if (useSheet) (document.activeElement as HTMLElement | null)?.blur?.();
     setSheet(useSheet);
+    setFinePointer(window.matchMedia("(pointer: fine)").matches);
     setQuery("");
     setActive(Math.max(0, items.findIndex((i) => i.value === current)));
     // Visitor's phone (lists under the box): a box low on the screen moves up first, so its list
@@ -294,7 +299,7 @@ export function ThemedSelect({
         <input
           value={query}
           // Phones: no keyboard popping up over the list until they tap the search box
-          autoFocus={!sheet && typeof window !== "undefined" && window.innerWidth >= 640}
+          autoFocus={!sheet && finePointer}
           onChange={(e) => {
             setQuery(e.target.value);
             setActive(0);

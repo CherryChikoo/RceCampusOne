@@ -214,6 +214,12 @@ function readInput(input: VipGuestInput, wasAt?: Date): { data: Omit<Prisma.VipG
   };
 }
 
+/** Met and gone: closed at the visit's end (not "now", so an old visit isn't shown as left today) */
+function metLeftAt(d: { visitAt: Date | string; durationMin: number }): Date {
+  const end = new Date(d.visitAt).getTime() + d.durationMin * 60_000;
+  return new Date(Math.min(Date.now(), end));
+}
+
 /** Adds a VIP guest (no id) or changes one of mine that has not left yet */
 export async function saveVipGuest(input: VipGuestInput, id?: string) {
   const user = await requireAuth();
@@ -225,7 +231,11 @@ export async function saveVipGuest(input: VipGuestInput, id?: string) {
       if (found.leftAt || found.cancelledAt) return { error: "This visit is already closed." } as Fail;
       const read = readInput(input, found.visitAt);
       if ("error" in read) return read;
-      const row = await prisma.vipGuest.update({ where: { id: String(id) }, data: { ...read.data, ...(input?.stage === "MET" ? { leftAt: new Date() } : {}) } });
+      // Already inside: the visit can't move to a later start (the gate would stop showing them as in)
+      if (found.visitAt.getTime() <= Date.now() && (read.data.visitAt as Date).getTime() > Date.now() + 5 * 60_000) {
+        return { error: "This guest is already inside. Their start time can't move to later.", field: "vip-card-when" } as Fail;
+      }
+      const row = await prisma.vipGuest.update({ where: { id: String(id) }, data: { ...read.data, ...(input?.stage === "MET" ? { leftAt: metLeftAt(read.data) } : {}) } });
       notifyLive(VIP_TOPIC);
       // The saved guest goes back, so the host's list shows it at once (no second load)
       return { success: true as const, id: String(id), guest: (await shape([row], { id: user.profileId, name: user.name }))[0] };
@@ -233,7 +243,7 @@ export async function saveVipGuest(input: VipGuestInput, id?: string) {
     const read = readInput(input);
     if ("error" in read) return read;
     const met = input?.stage === "MET";
-    const made = await prisma.vipGuest.create({ data: { ...read.data, hostId: user.profileId, ...(met ? { leftAt: new Date() } : {}) } });
+    const made = await prisma.vipGuest.create({ data: { ...read.data, hostId: user.profileId, ...(met ? { leftAt: metLeftAt(read.data) } : {}) } });
     notifyLive(VIP_TOPIC);
     // Already met and gone: kept on record, no alert for the guards
     if (!met) notifyGuardsVipGuest({ id: made.id, guestName: read.data.guestName, hostName: user.name, visitAt: read.data.visitAt as Date });

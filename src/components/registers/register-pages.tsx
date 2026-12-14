@@ -964,7 +964,7 @@ export function RegisterPage({
                     on ? (tab.inside ? "bg-amber-500 text-white shadow-sm" : "bg-sky-700 text-white shadow-sm") : tab.inside ? "text-amber-800 hover:bg-zinc-900" : "text-sky-800 hover:bg-zinc-900"
                   )}
                 >
-                  {tab.inside ? <LogIn className="h-5 w-5 shrink-0 max-[420px]:hidden" aria-hidden="true" /> : <FileText className="h-5 w-5 shrink-0 max-[420px]:hidden" aria-hidden="true" />}
+                  {tab.inside ? <LogIn className="h-5 w-5 shrink-0 max-[419px]:hidden" aria-hidden="true" /> : <FileText className="h-5 w-5 shrink-0 max-[419px]:hidden" aria-hidden="true" />}
                   <span className="min-w-0 truncate">{tab.label}</span>
                 </button>
               );
