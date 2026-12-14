@@ -23,7 +23,8 @@ import {
   type VipGuestInput,
 } from "@/lib/vip/shared";
 
-type Fail = { error: string };
+/** field: the form box to jump to and highlight (its element id) */
+type Fail = { error: string; field?: string };
 const FAILED: Fail = { error: "Could not load VIP guests. Please try again." };
 
 const always = (role: string) => (VIP_ALWAYS_ROLES as readonly string[]).includes(role);
@@ -160,7 +161,8 @@ function phoneOf(v: unknown): string | null | false {
   const digits = typeof v === "string" ? v.replace(/\D/g, "") : "";
   if (!digits) return null;
   const local = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits.length === 11 && digits.startsWith("0") ? digits.slice(1) : digits;
-  return /^[6-9]\d{9}$/.test(local) ? local : false;
+  // Any 10-digit number (guests may give an office or out-of-state number)
+  return /^\d{10}$/.test(local) ? local : false;
 }
 
 /** Checks the form; the clean values, or what to fix */
@@ -168,32 +170,32 @@ function readInput(input: VipGuestInput, wasAt?: Date): { data: Omit<Prisma.VipG
   const guestName = text(input?.guestName, 80);
   const designation = text(input?.designation, 80);
   const purpose = text(input?.purpose, 200);
-  if (guestName.length < 2) return { error: "Enter the guest's name." };
-  if (designation.length < 2) return { error: "Enter the guest's designation." };
-  if (purpose.length < 2) return { error: "Enter the purpose of the visit." };
+  if (guestName.length < 2) return { error: "Enter the guest's name.", field: "vip-name" };
+  if (designation.length < 2) return { error: "Enter the guest's designation.", field: "vip-desig" };
+  if (purpose.length < 2) return { error: "Enter the purpose of the visit.", field: "vip-purpose" };
   const phone = phoneOf(input?.phone);
-  if (phone === false) return { error: "Enter a 10-digit mobile number, or leave it empty." };
+  if (phone === false) return { error: "Enter a 10-digit mobile number, or leave it empty.", field: "vip-phone" };
   const people = Math.floor(Number(input?.people));
-  if (!Number.isFinite(people) || people < 1 || people > 50) return { error: "Number of people must be between 1 and 50." };
+  if (!Number.isFinite(people) || people < 1 || people > 50) return { error: "Number of people must be between 1 and 50.", field: "vip-card-visit" };
   const durationMin = Math.floor(Number(input?.durationMin));
-  if (!Number.isFinite(durationMin) || durationMin < 15 || durationMin > VIP_MAX_MINUTES) return { error: "Duration must be between 15 minutes and 30 days." };
+  if (!Number.isFinite(durationMin) || durationMin < 15 || durationMin > VIP_MAX_MINUTES) return { error: "Duration must be between 15 minutes and 30 days.", field: "vip-card-when" };
   const date = typeof input?.date === "string" ? input.date : "";
   const time = typeof input?.time === "string" ? input.time : "";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isValidTime(time)) return { error: "Choose the date and time of the visit." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isValidTime(time)) return { error: "Choose the date and time of the visit.", field: "vip-card-when" };
   const visitAt = istDateTime(date, time);
-  if (!visitAt) return { error: "Choose the date and time of the visit." };
+  if (!visitAt) return { error: "Choose the date and time of the visit.", field: "vip-card-when" };
   const weekAgo = istDateString(new Date(Date.now() - 7 * 86_400_000));
   // Editing: the visit’s own (older) date stays allowed
   const was = wasAt ? istDateString(wasAt) : null;
   const earliest = was && was < weekAgo ? was : weekAgo;
   const latest = istDateString(new Date(Date.now() + 90 * 86_400_000));
-  if (date < earliest) return { error: "The visit can be at most 7 days ago." };
-  if (date > latest) return { error: "The visit can be at most 90 days ahead." };
+  if (date < earliest) return { error: "The visit can be at most 7 days ago.", field: "vip-card-when" };
+  if (date > latest) return { error: "The visit can be at most 90 days ahead.", field: "vip-card-when" };
   // The chosen status must agree with the time (a few minutes of slack for the clock)
   const stage = input?.stage === "COMING" || input?.stage === "INSIDE" || input?.stage === "MET" ? input.stage : null;
   const slack = 5 * 60_000;
-  if (stage === "COMING" && visitAt.getTime() <= Date.now() - slack) return { error: "A guest who is coming needs a time later than now." };
-  if (stage && stage !== "COMING" && visitAt.getTime() > Date.now() + slack) return { error: "A guest who already came needs a time that has passed." };
+  if (stage === "COMING" && visitAt.getTime() <= Date.now() - slack) return { error: "A guest who is coming needs a time later than now.", field: "vip-card-status" };
+  if (stage && stage !== "COMING" && visitAt.getTime() > Date.now() + slack) return { error: "A guest who already came needs a time that has passed.", field: "vip-card-status" };
   const vehicle = text(input?.vehicleNo, 20).toUpperCase();
   return {
     data: {

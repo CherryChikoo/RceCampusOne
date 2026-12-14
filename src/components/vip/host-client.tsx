@@ -7,7 +7,7 @@
  * that has not started. Admin also chooses who else can add VIP guests.
  */
 import { useEffect, useState } from "react";
-import { BadgeCheck, Ban, Building2, CalendarClock, Car, CheckCircle2, CircleDot, DoorOpen, Clock, Crown, LogOut, MessageSquareText, Minus, Pencil, Phone, Plus, Target, UserPlus, UserRound, Users, X } from "lucide-react";
+import { AlertCircle, BadgeCheck, Ban, Building2, CalendarClock, Car, CheckCircle2, CircleDot, DoorOpen, Clock, Crown, LogOut, MessageSquareText, Minus, Pencil, Phone, Plus, Target, UserPlus, UserRound, Users, X } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,7 @@ import type { VipAccessPerson } from "@/server/actions/vip";
 import { useMinuteNow, vipRange, vipTime, vipWhen } from "./time";
 
 type ListResult = { error: string } | { success: true; guests: VipGuest[]; total: number; page: number; pageSize: number };
-type Done = { error: string } | { success: true };
+type Done = { error: string; field?: string } | { success: true };
 
 const LABEL = "field-label mb-1.5 flex items-center gap-2 text-[13px] font-semibold text-zinc-300";
 /** Premium field: soft inset well, white with a coral ring when typing (room on the left for its icon) */
@@ -43,27 +43,40 @@ function OptionalTag() {
 }
 
 /** A labelled field with its icon inside the box (an icon, never hint text) */
-function Field({ id, label, icon, optional, wide, children }: { id: string; label: string; icon: React.ReactNode; optional?: boolean; wide?: boolean; children: React.ReactNode }) {
+function Field({ id, label, icon, optional, wide, error, children }: { id: string; label: string; icon: React.ReactNode; optional?: boolean; wide?: boolean; error?: string; children: React.ReactNode }) {
   return (
     <div className={cn(wide && "sm:col-span-2")}>
-      <label htmlFor={id} className={LABEL}>
+      <label htmlFor={id} className={cn(LABEL, error && "text-red-700")}>
         {label}
         {optional && <OptionalTag />}
       </label>
-      <div className="group relative">
+      <div className={cn("group relative", error && "rounded-xl [&_input]:border-red-500! [&_input]:bg-red-50! [&_input]:ring-4 [&_input]:ring-red-500/15")}>
         <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 transition-colors group-focus-within:text-orange-500">{icon}</span>
         {children}
       </div>
+      {error && <FieldError text={error} />}
     </div>
   );
 }
 
+/** What to fix, right under the box it is about */
+function FieldError({ text }: { text: string }) {
+  return (
+    <p role="alert" className="mt-2 flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold leading-snug text-red-700 ring-1 ring-inset ring-red-200">
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      {text}
+    </p>
+  );
+}
+
 /** One part of the form: a white card with a small icon heading */
-function FormCard({ icon, title, gold, optional, children }: { icon: React.ReactNode; title: string; gold?: boolean; optional?: boolean; children: React.ReactNode }) {
+function FormCard({ id, icon, title, gold, optional, error, children }: { id?: string; icon: React.ReactNode; title: string; gold?: boolean; optional?: boolean; error?: string; children: React.ReactNode }) {
   return (
     <section
+      id={id}
       className={cn(
-        "rounded-2xl p-4 sm:p-5",
+        "scroll-mt-4 rounded-2xl p-4 sm:p-5",
+        error && "outline-2 outline-offset-2 outline-red-500",
         gold ? "bg-gradient-to-br from-[#fdf9f1] via-[#f8eedb] to-[#f1e1c1] ring-1 ring-inset ring-[#d6b97a]/70" : "border border-zinc-800/70 bg-white shadow-card"
       )}
     >
@@ -72,6 +85,11 @@ function FormCard({ icon, title, gold, optional, children }: { icon: React.React
         {title}
         {optional && <OptionalTag />}
       </h3>
+      {error && (
+        <div className="mb-4">
+          <FieldError text={error} />
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
     </section>
   );
@@ -256,6 +274,8 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
   const [until, setUntil] = useState({ date: "", time: "17:00" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The box the problem is in: jumped to, highlighted, the message under it
+  const [bad, setBad] = useState<{ field: string; text: string } | null>(null);
   const [seen, setSeen] = useState<{ open: boolean; id: string | null }>({ open: false, id: null });
   // Each time the form opens: fresh, or this guest's details
   if (seen.open !== open || seen.id !== (editing?.id ?? null)) {
@@ -270,9 +290,21 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
         setUntil({ date: istDateString(new Date(end)), time: istHm(end) });
       } else setUntil({ date: dayAfter(start.date), time: "17:00" });
       setError(null);
+      setBad(null);
     }
   }
-  const set = <K extends keyof VipGuestInput>(k: K, v: VipGuestInput[K]) => setF((cur) => ({ ...cur, [k]: v }));
+  const set = <K extends keyof VipGuestInput>(k: K, v: VipGuestInput[K]) => {
+    setF((cur) => ({ ...cur, [k]: v }));
+    setBad(null);
+  };
+  const errorAt = (field: string) => (bad?.field === field ? bad.text : undefined);
+  // A problem found: scroll its box into the middle of the screen and put the cursor in it
+  useEffect(() => {
+    if (!bad) return;
+    const el = document.getElementById(bad.field);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.focus({ preventScroll: true });
+  }, [bad]);
   /** Status chosen: the time follows it (coming = later today, came / met = now) */
   const pickStage = (stage: VipStage) => {
     const later = `${f.date} ${f.time}` > `${istDateString()} ${nowHm()}`;
@@ -290,17 +322,35 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
   const mins = f.durationMin % 60;
 
   const save = async () => {
-    setBusy(true);
     setError(null);
+    setBad(null);
+    // Quick checks here first, so the box with the problem is shown at once
+    const digits = (f.phone || "").replace(/\D/g, "");
+    const local = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits.length === 11 && digits.startsWith("0") ? digits.slice(1) : digits;
+    const first =
+      f.guestName.trim().length < 2
+        ? { field: "vip-name", text: t("Enter the guest's name.") }
+        : f.designation.trim().length < 2
+          ? { field: "vip-desig", text: t("Enter the guest's designation.") }
+          : digits && local.length !== 10
+            ? { field: "vip-phone", text: t("Enter a 10-digit mobile number, or leave it empty.") }
+            : f.purpose.trim().length < 2
+              ? { field: "vip-purpose", text: t("Enter the purpose of the visit.") }
+              : mode === "DAYS" && !daysOk
+                ? { field: "vip-card-when", text: t("For Multiple days, the last day must be at least one day after the start (up to 30 days).") }
+                : null;
+    if (first) {
+      setBad(first);
+      return;
+    }
+    setBusy(true);
     try {
-      if (mode === "DAYS" && !daysOk) {
-        setError(t("For Multiple days, the last day must be at least one day after the start (up to 30 days)."));
-        return;
-      }
       const data = mode === "DAYS" ? { ...f, durationMin: daysMin } : f;
       const res = (await callGate("saveVipGuest", editing ? [data, editing.id] : [data], 15_000)) as Done;
-      if ("error" in res) setError(res.error);
-      else onSaved(editing ? t("Changes saved. Security sees them now.") : t("VIP guest added. Security sees the details now."));
+      if ("error" in res) {
+        if (res.field) setBad({ field: res.field, text: t(res.error) });
+        else setError(t(res.error));
+      } else onSaved(editing ? t("Changes saved. Security sees them now.") : t("VIP guest added. Security sees the details now."));
     } catch {
       setError(t("Could not save. Check the connection and try again."));
     } finally {
@@ -314,6 +364,8 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
   return (
     <Modal open={open} onClose={() => !busy && onClose()} title={editing ? t("Edit VIP guest") : t("Add VIP guest")} className="max-w-2xl" scrollTopKey={error ?? ""} frosted>
       <form
+        // Our own checks show the message under the box (not the browser's small bubble)
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
           void save();
@@ -328,22 +380,22 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
         {error && <Banner tone="error" onClose={() => setError(null)}>{error}</Banner>}
 
         <FormCard icon={<UserRound className="h-4 w-4" />} title={t("Guest")}>
-          <Field id="vip-name" label={t("Guest name")} icon={<UserRound className="h-[18px] w-[18px]" />} wide>
+          <Field id="vip-name" label={t("Guest name")} icon={<UserRound className="h-[18px] w-[18px]" />} wide error={errorAt("vip-name")}>
             <input id="vip-name" required maxLength={80} value={f.guestName} onChange={(e) => set("guestName", e.target.value)} className={FIELD} autoComplete="off" />
           </Field>
-          <Field id="vip-desig" label={t("Designation")} icon={<BadgeCheck className="h-[18px] w-[18px]" />}>
+          <Field id="vip-desig" label={t("Designation")} icon={<BadgeCheck className="h-[18px] w-[18px]" />} error={errorAt("vip-desig")}>
             <input id="vip-desig" required maxLength={80} value={f.designation} onChange={(e) => set("designation", e.target.value)} className={FIELD} autoComplete="off" />
           </Field>
           <Field id="vip-org" label={t("Organisation")} optional icon={<Building2 className="h-[18px] w-[18px]" />}>
             <input id="vip-org" maxLength={100} value={f.organisation} onChange={(e) => set("organisation", e.target.value)} className={FIELD} autoComplete="off" />
           </Field>
-          <Field id="vip-phone" label={t("Mobile")} optional icon={<Phone className="h-[18px] w-[18px]" />} wide>
+          <Field id="vip-phone" label={t("Mobile")} optional icon={<Phone className="h-[18px] w-[18px]" />} wide error={errorAt("vip-phone")}>
             <input id="vip-phone" inputMode="tel" maxLength={14} value={f.phone} onChange={(e) => set("phone", e.target.value)} className={FIELD} autoComplete="off" />
           </Field>
         </FormCard>
 
-        <FormCard icon={<Target className="h-4 w-4" />} title={t("Visit")}>
-          <Field id="vip-purpose" label={t("Purpose of visit")} icon={<Target className="h-[18px] w-[18px]" />} wide>
+        <FormCard id="vip-card-visit" icon={<Target className="h-4 w-4" />} title={t("Visit")} error={errorAt("vip-card-visit")}>
+          <Field id="vip-purpose" label={t("Purpose of visit")} icon={<Target className="h-[18px] w-[18px]" />} wide error={errorAt("vip-purpose")}>
             <input id="vip-purpose" required maxLength={200} value={f.purpose} onChange={(e) => set("purpose", e.target.value)} className={FIELD} autoComplete="off" />
           </Field>
           <div>
@@ -378,7 +430,7 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
           </Field>
         </FormCard>
 
-        <FormCard icon={<CircleDot className="h-4 w-4" />} title={t("Status")}>
+        <FormCard id="vip-card-status" icon={<CircleDot className="h-4 w-4" />} title={t("Status")} error={errorAt("vip-card-status")}>
           <div className="sm:col-span-2">
             <div className="grid grid-cols-3 gap-2">
               {(
@@ -412,7 +464,7 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
           </div>
         </FormCard>
 
-        <FormCard icon={<Clock className="h-4 w-4" />} title={t("When and how long")} gold>
+        <FormCard id="vip-card-when" icon={<Clock className="h-4 w-4" />} title={t("When and how long")} gold error={errorAt("vip-card-when")}>
           <div>
             <span className={LABEL}>{t("Date")}</span>
             <DateField value={f.date} min={minDate} max={maxDate} onChange={(e) => set("date", e.target.value)} aria-label={t("Date")} />
