@@ -58,7 +58,10 @@ export async function getVipAccess(): Promise<{ allowed: boolean; manage: boolea
 
 type Row = Prisma.VipGuestGetPayload<object>;
 
-async function shape(rows: Row[]): Promise<VipGuest[]> {
+/** For the guards: each guest with their host's name, title and phone. mine = the host's own list
+ *  (the host is the signed-in person: no lookups needed, so it loads faster) */
+async function shape(rows: Row[], mine?: { id: string; name: string }): Promise<VipGuest[]> {
+  if (mine) return rows.map((r) => toGuest(r, { id: mine.id, name: mine.name, title: "", phone: null }));
   const hostIds = [...new Set(rows.map((r) => r.hostId))];
   const hosts = hostIds.length
     ? await prisma.profile.findMany({ where: { id: { in: hostIds } }, select: { id: true, name: true, role: true, phone: true } })
@@ -67,6 +70,11 @@ async function shape(rows: Row[]): Promise<VipGuest[]> {
   const byId = new Map(hosts.map((h) => [h.id, h]));
   return rows.map((r) => {
     const h = byId.get(r.hostId);
+    return toGuest(r, { id: r.hostId, name: h?.name ?? "—", title: titles.get(r.hostId) || "", phone: h?.phone ?? null });
+  });
+}
+
+function toGuest(r: Row, host: VipGuest["host"]): VipGuest {
     return {
       id: r.id,
       ref: r.ref,
@@ -82,38 +90,31 @@ async function shape(rows: Row[]): Promise<VipGuest[]> {
       durationMin: r.durationMin,
       leftAt: r.leftAt?.toISOString() ?? null,
       cancelledAt: r.cancelledAt?.toISOString() ?? null,
-      host: { id: r.hostId, name: h?.name ?? "—", title: titles.get(r.hostId) || "", phone: h?.phone ?? null },
+      host,
     };
-  });
 }
 
-const HISTORY_PAGE = 20;
+const PAGE = 20;
 
 /**
- * The host's own guests. OPEN = expected or still inside (soonest first);
- * HISTORY = left or cancelled (newest first, 20 a page).
+ * The host's own guests, 20 a page. OPEN = expected or still inside (soonest first);
+ * HISTORY = left or cancelled (newest first).
  */
 export async function getMyVipGuests(view: "OPEN" | "HISTORY", page = 1) {
   const user = await requireAuth();
   try {
     // Only this person’s own guests (none for anyone who never added one)
     await ensureVipTables();
-    if (view === "HISTORY") {
-      const pg = Math.max(1, Math.min(500, Math.floor(Number(page) || 1)));
-      const where: Prisma.VipGuestWhereInput = { hostId: user.profileId, OR: [{ leftAt: { not: null } }, { cancelledAt: { not: null } }] };
-      const [rows, total] = await Promise.all([
-        prisma.vipGuest.findMany({ where, orderBy: { visitAt: "desc" }, skip: (pg - 1) * HISTORY_PAGE, take: HISTORY_PAGE }),
-        prisma.vipGuest.count({ where }),
-      ]);
-      return { success: true as const, guests: await shape(rows), total, page: pg, pageSize: HISTORY_PAGE };
-    }
-    const rows = await prisma.vipGuest.findMany({
-      where: { hostId: user.profileId, leftAt: null, cancelledAt: null },
-      orderBy: { visitAt: "asc" },
-      take: 100,
-    });
-    const guests = await shape(rows);
-    return { success: true as const, guests, total: guests.length, page: 1, pageSize: guests.length };
+    const pg = Math.max(1, Math.min(500, Math.floor(Number(page) || 1)));
+    const where: Prisma.VipGuestWhereInput =
+      view === "HISTORY"
+        ? { hostId: user.profileId, OR: [{ leftAt: { not: null } }, { cancelledAt: { not: null } }] }
+        : { hostId: user.profileId, leftAt: null, cancelledAt: null };
+    const [rows, total] = await Promise.all([
+      prisma.vipGuest.findMany({ where, orderBy: { visitAt: view === "HISTORY" ? "desc" : "asc" }, skip: (pg - 1) * PAGE, take: PAGE }),
+      prisma.vipGuest.count({ where }),
+    ]);
+    return { success: true as const, guests: await shape(rows, { id: user.profileId, name: user.name }), total, page: pg, pageSize: PAGE };
   } catch (err) {
     console.error("[vip] my guests failed:", (err as Error)?.message);
     return FAILED;
@@ -224,18 +225,19 @@ export async function saveVipGuest(input: VipGuestInput, id?: string) {
       if (found.leftAt || found.cancelledAt) return { error: "This visit is already closed." } as Fail;
       const read = readInput(input, found.visitAt);
       if ("error" in read) return read;
-      await prisma.vipGuest.update({ where: { id: String(id) }, data: { ...read.data, ...(input?.stage === "MET" ? { leftAt: new Date() } : {}) } });
+      const row = await prisma.vipGuest.update({ where: { id: String(id) }, data: { ...read.data, ...(input?.stage === "MET" ? { leftAt: new Date() } : {}) } });
       notifyLive(VIP_TOPIC);
-      return { success: true as const, id: String(id) };
+      // The saved guest goes back, so the host's list shows it at once (no second load)
+      return { success: true as const, id: String(id), guest: (await shape([row], { id: user.profileId, name: user.name }))[0] };
     }
     const read = readInput(input);
     if ("error" in read) return read;
     const met = input?.stage === "MET";
-    const made = await prisma.vipGuest.create({ data: { ...read.data, hostId: user.profileId, ...(met ? { leftAt: new Date() } : {}) }, select: { id: true, ref: true } });
+    const made = await prisma.vipGuest.create({ data: { ...read.data, hostId: user.profileId, ...(met ? { leftAt: new Date() } : {}) } });
     notifyLive(VIP_TOPIC);
     // Already met and gone: kept on record, no alert for the guards
     if (!met) notifyGuardsVipGuest({ id: made.id, guestName: read.data.guestName, hostName: user.name, visitAt: read.data.visitAt as Date });
-    return { success: true as const, id: made.id };
+    return { success: true as const, id: made.id, guest: (await shape([made], { id: user.profileId, name: user.name }))[0] };
   } catch (err) {
     console.error("[vip] save failed:", (err as Error)?.message);
     return { error: "Could not save. Please try again." } as Fail;

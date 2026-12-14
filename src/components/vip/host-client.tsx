@@ -7,7 +7,7 @@
  * that has not started. Admin also chooses who else can add VIP guests.
  */
 import { useEffect, useState } from "react";
-import { AlertCircle, BadgeCheck, Ban, Building2, CalendarClock, Car, CheckCircle2, CircleDot, DoorOpen, Clock, Crown, LogOut, MessageSquareText, Minus, Pencil, Phone, Plus, Target, UserPlus, UserRound, Users, X } from "lucide-react";
+import { AlertCircle, BadgeCheck, Ban, Building2, CalendarClock, Car, CheckCircle2, ChevronRight, CircleDot, DoorOpen, Clock, Crown, LogOut, MessageSquareText, Minus, Pencil, Phone, Plus, Target, UserPlus, UserRound, Users, X } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,8 @@ import { SlideTabs } from "@/components/ui/slide-tabs";
 import { Time12Input } from "@/components/ui/time-field";
 import { ThemedSelect } from "@/components/ui/themed-select";
 import { useDebounced } from "@/hooks/use-paged-list";
-import { forgetGateData, prefetchGateData, useGateData } from "@/lib/gate-cache";
+import { forgetGateData, prefetchGateData, seedGateData, useGateData } from "@/lib/gate-cache";
+import { dt } from "@/components/ui/data-table";
 import { callGate } from "@/lib/gate-call";
 import { istDateString } from "@/lib/time/ist";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,7 @@ import type { VipAccessPerson } from "@/server/actions/vip";
 import { useMinuteNow, vipRange, vipTime, vipWhen } from "./time";
 
 type ListResult = { error: string } | { success: true; guests: VipGuest[]; total: number; page: number; pageSize: number };
-type Done = { error: string; field?: string } | { success: true };
+type Done = { error: string; field?: string } | { success: true; guest?: VipGuest };
 
 const LABEL = "field-label mb-1.5 flex items-center gap-2 text-[13px] font-semibold text-zinc-300";
 /** Premium field: soft inset well, white with a coral ring when typing (room on the left for its icon) */
@@ -146,7 +147,7 @@ function GuestCard({
   const s = vipStatus(g, now);
   const open = s !== "LEFT" && s !== "CANCELLED";
   return (
-    <Card className="p-4 sm:p-5">
+    <div>
       <div className="flex items-start gap-3.5">
         <CrownBadge className="h-12 w-12" />
         <div className="min-w-0 flex-1">
@@ -192,6 +193,81 @@ function GuestCard({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The guests as a table (tablets and up) or tappable rows (phones); a tap opens the details */
+function GuestTable({ guests, now, onOpen }: { guests: VipGuest[]; now: number; onOpen: (g: VipGuest) => void }) {
+  const t = useT();
+  return (
+    <Card className="overflow-hidden">
+      <div className={cn(dt.wrap, "hidden md:block")}>
+        <table className={dt.table}>
+          <thead>
+            <tr>
+              <th className={dt.th}>{t("Guest")}</th>
+              <th className={dt.th}>{t("When")}</th>
+              <th className={dt.th}>{t("Purpose")}</th>
+              <th className={dt.th}>{t("People")}</th>
+              <th className={dt.th}>{t("Status")}</th>
+              <th className={dt.thRight}>
+                <span className="sr-only">{t("Open")}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {guests.map((g) => (
+              <tr key={g.id} className={dt.trClickable} onClick={() => onOpen(g)}>
+                <td className={dt.td}>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <CrownBadge className="h-9 w-9 shrink-0 rounded-xl" />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-zinc-100">{g.guestName}</p>
+                      <p className="truncate text-[13px] text-zinc-500">
+                        <span className="font-semibold text-[#9a6b00]">{vipRef(g.ref)}</span>
+                        {[g.designation, g.organisation].filter(Boolean).length > 0 && <> · {[g.designation, g.organisation].filter(Boolean).join(" · ")}</>}
+                      </p>
+                    </div>
+                  </div>
+                </td>
+                <td className={dt.td}>
+                  <p className="whitespace-nowrap text-sm text-zinc-100">{vipRange(g.visitAt, vipEndsAt(g), t)}</p>
+                  <p className="text-[13px] text-zinc-500">{t(durationLabel(g.durationMin))}</p>
+                </td>
+                <td className={cn(dt.td, "max-w-[16rem]")}>
+                  <p className="truncate">{g.purpose}</p>
+                </td>
+                <td className={cn(dt.td, "tabular-nums")}>{g.people}</td>
+                <td className={dt.td}>
+                  <HostStatusChip g={g} now={now} />
+                </td>
+                <td className={dt.tdActions}>
+                  <ChevronRight className="ml-auto h-4 w-4 text-zinc-500" aria-hidden="true" />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className={cn(dt.mobileList, "md:hidden")}>
+        {guests.map((g) => (
+          <li key={g.id}>
+            <button type="button" onClick={() => onOpen(g)} className={cn(dt.mobileRow, "w-full text-left")}>
+              <CrownBadge className="h-10 w-10 shrink-0 rounded-xl" />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="min-w-0 truncate text-[15px] font-semibold text-zinc-100">{g.guestName}</span>
+                  <HostStatusChip g={g} now={now} />
+                </span>
+                <span className="mt-0.5 block text-[13px] text-zinc-500">{vipRange(g.visitAt, vipEndsAt(g), t)}</span>
+                <span className="block truncate text-[13px] text-zinc-500">{g.purpose}</span>
+              </span>
+              <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }
@@ -266,7 +342,7 @@ function fromGuest(g: VipGuest): VipGuestInput {
   };
 }
 
-function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | null; open: boolean; onClose: () => void; onSaved: (msg: string) => void }) {
+function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | null; open: boolean; onClose: () => void; onSaved: (msg: string, guest?: VipGuest) => void }) {
   const t = useT();
   const [f, setF] = useState<VipGuestInput>(blank);
   // How the length is chosen: a quick button, Custom (hours + minutes) or Multiple days (last day + leaving time)
@@ -350,7 +426,7 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
       if ("error" in res) {
         if (res.field) setBad({ field: res.field, text: t(res.error) });
         else setError(t(res.error));
-      } else onSaved(editing ? t("Changes saved. Security sees them now.") : t("VIP guest added. Security sees the details now."));
+      } else onSaved(editing ? t("Changes saved. Security sees them now.") : t("VIP guest added. Security sees the details now."), res.guest);
     } catch {
       setError(t("Could not save. Check the connection and try again."));
     } finally {
@@ -689,6 +765,8 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<VipGuest | null>(null);
   const [ask, setAsk] = useState<{ g: VipGuest; kind: "left" | "cancel" } | null>(null);
+  // The guest whose details are open (a tap on a row)
+  const [shown, setShown] = useState<VipGuest | null>(null);
   const [note, setNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   useEffect(() => {
@@ -781,23 +859,9 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
           </p>
         </Card>
       ) : res ? (
-        <div className={cn("grid grid-cols-1 items-start gap-3 transition-opacity animate-in fade-in-0 duration-300 xl:grid-cols-2", loading && "opacity-60")}>
-          {res.guests.map((g) => (
-            <GuestCard
-              key={g.id}
-              g={g}
-              now={now}
-              onEdit={() => {
-                setEditing(g);
-                setFormOpen(true);
-              }}
-              onLeft={() => setAsk({ g, kind: "left" })}
-              onCancel={() => setAsk({ g, kind: "cancel" })}
-            />
-          ))}
-          {tab === "HISTORY" && res.total > res.pageSize && (
-            <PagerBar className="xl:col-span-2" page={res.page} pageSize={res.pageSize} total={res.total} onPageChange={setPage} itemLabel={t("guests")} />
-          )}
+        <div className={cn("space-y-3 transition-opacity animate-in fade-in-0 duration-300", loading && "opacity-60")}>
+          <GuestTable guests={res.guests} now={now} onOpen={setShown} />
+          {res.total > res.pageSize && <PagerBar page={res.page} pageSize={res.pageSize} total={res.total} onPageChange={setPage} itemLabel={t("guests")} />}
         </div>
       ) : null}
 
@@ -805,13 +869,46 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
         open={formOpen}
         editing={editing}
         onClose={() => setFormOpen(false)}
-        onSaved={(msg) => {
+        onSaved={(msg, guest) => {
           setFormOpen(false);
           setNote({ tone: "success", text: msg });
-          setTab("OPEN");
+          // The saved guest shows in the list at once (no waiting for a second load)
+          const openList = tab === "OPEN" && page === 1 && res ? res : null;
           forgetGateData("vip-mine|");
+          if (openList && guest) {
+            const others = openList.guests.filter((x) => x.id !== guest.id);
+            const isNew = others.length === openList.guests.length;
+            const keep = !guest.leftAt && !guest.cancelledAt;
+            const guests = (keep ? [...others, guest] : others).sort((x, y) => x.visitAt.localeCompare(y.visitAt)).slice(0, openList.pageSize || 20);
+            const total = openList.total + (keep && isNew ? 1 : 0) - (!keep && !isNew ? 1 : 0);
+            seedGateData("vip-mine|OPEN|1", { ...openList, guests, total }, Date.now());
+          }
+          setTab("OPEN");
+          setPage(1);
+          if (shown && guest && shown.id === guest.id) setShown(guest.leftAt || guest.cancelledAt ? null : guest);
         }}
       />
+      {/* A guest's full details, with what can be done next */}
+      <Modal open={!!shown} onClose={() => setShown(null)} title={shown ? shown.guestName : ""} className="max-w-xl" frosted>
+        {shown && (
+          <GuestCard
+            g={shown}
+            now={now}
+            onEdit={() => {
+              setEditing(shown);
+              setFormOpen(true);
+            }}
+            onLeft={() => {
+              setAsk({ g: shown, kind: "left" });
+              setShown(null);
+            }}
+            onCancel={() => {
+              setAsk({ g: shown, kind: "cancel" });
+              setShown(null);
+            }}
+          />
+        )}
+      </Modal>
       <ConfirmDialog
         open={!!ask}
         onClose={() => setAsk(null)}
