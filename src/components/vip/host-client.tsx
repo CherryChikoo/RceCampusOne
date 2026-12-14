@@ -23,7 +23,6 @@ import { ThemedSelect } from "@/components/ui/themed-select";
 import { useDebounced } from "@/hooks/use-paged-list";
 import { forgetGateData, prefetchGateData, seedGateData, useGateData } from "@/lib/gate-cache";
 import { dt } from "@/components/ui/data-table";
-import { FactList, type Fact } from "@/components/registers/record-layout";
 import { callGate } from "@/lib/gate-call";
 import { istDateString } from "@/lib/time/ist";
 import { cn } from "@/lib/utils";
@@ -147,28 +146,16 @@ function GuestCard({
   const t = useT();
   const s = vipStatus(g, now);
   const open = s !== "LEFT" && s !== "CANCELLED";
-  const facts: Fact[] = [
-    { label: t("Ref. no."), value: vipRef(g.ref), tone: "pill" },
-    { label: t("When"), value: vipRange(g.visitAt, vipEndsAt(g), t), tone: "key" },
-    { label: t("Duration"), value: t(durationLabel(g.durationMin)) },
-    { label: t("Number of people"), value: `${g.people} ${t(g.people === 1 ? "person" : "people")}` },
-    { label: t("Purpose of visit"), value: g.purpose, wide: true },
-    { label: t("Designation"), value: g.designation },
-    { label: t("Organisation"), value: g.organisation || "" },
-    {
-      label: t("Mobile"),
-      value: g.phone ? (
-        <a href={`tel:${g.phone}`} className="inline-flex items-center gap-1.5 font-bold text-sky-700 hover:underline">
-          <Phone className="h-4 w-4" aria-hidden="true" /> {g.phone}
-        </a>
-      ) : (
-        ""
-      ),
-    },
-    { label: t("Vehicle number"), value: g.vehicleNo || "" },
-    { label: t("Notes for Security"), value: g.notes || "", wide: true },
-    ...(g.leftAt ? [{ label: t("Left at"), value: vipWhen(g.leftAt, t), tone: "good" as const }] : []),
-    ...(g.cancelledAt ? [{ label: t("Cancelled at"), value: vipWhen(g.cancelledAt, t), tone: "warn" as const }] : []),
+  // Only what was filled, as small premium tiles (the big-row layout is for Security's screens)
+  const tiles: { key: string; icon: React.ReactNode; label: string; value: React.ReactNode; wide?: boolean }[] = [
+    { key: "ref", icon: <Crown className="h-3.5 w-3.5" />, label: t("Ref. no."), value: <span className="tracking-wide text-[#8a5d00]">{vipRef(g.ref)}</span> },
+    { key: "people", icon: <Users className="h-3.5 w-3.5" />, label: t("Number of people"), value: `${g.people} ${t(g.people === 1 ? "person" : "people")}` },
+    ...(g.phone
+      ? [{ key: "phone", icon: <Phone className="h-3.5 w-3.5" />, label: t("Mobile"), value: <a href={`tel:${g.phone}`} className="text-sky-700 hover:underline">{g.phone}</a> }]
+      : []),
+    ...(g.vehicleNo ? [{ key: "car", icon: <Car className="h-3.5 w-3.5" />, label: t("Vehicle number"), value: g.vehicleNo }] : []),
+    { key: "purpose", icon: <Target className="h-3.5 w-3.5" />, label: t("Purpose of visit"), value: g.purpose, wide: true },
+    ...(g.notes ? [{ key: "notes", icon: <MessageSquareText className="h-3.5 w-3.5" />, label: t("Notes for Security"), value: g.notes, wide: true }] : []),
   ];
   return (
     <div className="space-y-4">
@@ -181,7 +168,38 @@ function GuestCard({
         </div>
         <HostStatusChip g={g} now={now} />
       </div>
-      <FactList facts={facts} />
+
+      {/* When: the main fact, in its own card */}
+      <div className="flex items-center gap-3.5 rounded-2xl border border-zinc-800/70 bg-white p-4 shadow-card">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#e6c46e] to-[#b8862e] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]">
+          <CalendarClock className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">{t("When")}</p>
+          <p className="mt-0.5 break-words text-[15px] font-semibold leading-snug text-zinc-100">{vipRange(g.visitAt, vipEndsAt(g), t)}</p>
+        </div>
+        <span className="shrink-0 rounded-full bg-[#f6ead2] px-3 py-1 text-xs font-semibold text-[#6e4f12] ring-1 ring-inset ring-[#d6b97a]/70">{t(durationLabel(g.durationMin))}</span>
+      </div>
+
+      {/* The rest: two tiles a row, long text full width */}
+      <dl className="grid grid-cols-2 gap-2.5 sm:gap-3">
+        {tiles.map((x) => (
+          <div key={x.key} className={cn("min-w-0 rounded-2xl border border-zinc-800/70 bg-white px-4 py-3 shadow-card", x.wide && "col-span-2")}>
+            <dt className="flex items-center gap-1.5 text-xs font-medium text-zinc-500 [&>svg]:text-[#b8862e]">
+              {x.icon}
+              {x.label}
+            </dt>
+            <dd className="mt-1 break-words text-[15px] font-semibold leading-snug text-zinc-100">{x.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {(g.leftAt || g.cancelledAt) && (
+        <p className={cn("flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold ring-1 ring-inset", g.leftAt ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-red-50 text-red-700 ring-red-200")}>
+          {g.leftAt ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <Ban className="h-4 w-4 shrink-0" />}
+          {g.leftAt ? `${t("Left at")} · ${vipWhen(g.leftAt, t)}` : `${t("Cancelled at")} · ${vipWhen(g.cancelledAt!, t)}`}
+        </p>
+      )}
       {open && (onLeft || onEdit || onCancel) && (
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-900 pt-4">
           {s !== "EXPECTED" && onLeft && (
