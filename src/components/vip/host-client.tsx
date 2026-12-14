@@ -23,6 +23,7 @@ import { ThemedSelect } from "@/components/ui/themed-select";
 import { useDebounced } from "@/hooks/use-paged-list";
 import { forgetGateData, prefetchGateData, seedGateData, useGateData } from "@/lib/gate-cache";
 import { dt } from "@/components/ui/data-table";
+import { FactList, type Fact } from "@/components/registers/record-layout";
 import { callGate } from "@/lib/gate-call";
 import { istDateString } from "@/lib/time/ist";
 import { cn } from "@/lib/utils";
@@ -146,31 +147,41 @@ function GuestCard({
   const t = useT();
   const s = vipStatus(g, now);
   const open = s !== "LEFT" && s !== "CANCELLED";
+  const facts: Fact[] = [
+    { label: t("Ref. no."), value: vipRef(g.ref), tone: "pill" },
+    { label: t("When"), value: vipRange(g.visitAt, vipEndsAt(g), t), tone: "key" },
+    { label: t("Duration"), value: t(durationLabel(g.durationMin)) },
+    { label: t("Number of people"), value: `${g.people} ${t(g.people === 1 ? "person" : "people")}` },
+    { label: t("Purpose of visit"), value: g.purpose, wide: true },
+    { label: t("Designation"), value: g.designation },
+    { label: t("Organisation"), value: g.organisation || "" },
+    {
+      label: t("Mobile"),
+      value: g.phone ? (
+        <a href={`tel:${g.phone}`} className="inline-flex items-center gap-1.5 font-bold text-sky-700 hover:underline">
+          <Phone className="h-4 w-4" aria-hidden="true" /> {g.phone}
+        </a>
+      ) : (
+        ""
+      ),
+    },
+    { label: t("Vehicle number"), value: g.vehicleNo || "" },
+    { label: t("Notes for Security"), value: g.notes || "", wide: true },
+    ...(g.leftAt ? [{ label: t("Left at"), value: vipWhen(g.leftAt, t), tone: "good" as const }] : []),
+    ...(g.cancelledAt ? [{ label: t("Cancelled at"), value: vipWhen(g.cancelledAt, t), tone: "warn" as const }] : []),
+  ];
   return (
-    <div>
-      <div className="flex items-start gap-3.5">
-        <CrownBadge className="h-12 w-12" />
+    <div className="space-y-4">
+      {/* Who: the crown, the name and where they stand now */}
+      <div className="flex items-center gap-3.5 rounded-2xl bg-gradient-to-r from-[#f6ead2] to-[#fdf9f1] p-3.5 ring-1 ring-inset ring-[#d6b97a]/70">
+        <CrownBadge className="h-12 w-12 shrink-0" />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-semibold tracking-wider text-[#9a6b00]">{vipRef(g.ref)}</span>
-            <HostStatusChip g={g} now={now} />
-          </div>
-          <p className="mt-1 truncate text-lg font-semibold text-zinc-100">{g.guestName}</p>
-          <p className="truncate text-sm text-zinc-400">{[g.designation, g.organisation].filter(Boolean).join(" · ")}</p>
-          <div className="mt-3 grid grid-cols-1 gap-x-5 gap-y-1.5 sm:grid-cols-2">
-            <Fact icon={<CalendarClock className="h-4 w-4" />}>
-              {vipRange(g.visitAt, vipEndsAt(g), t)} · {t(durationLabel(g.durationMin))}
-            </Fact>
-            <Fact icon={<Users className="h-4 w-4" />}>
-              {g.people} {t(g.people === 1 ? "person" : "people")}
-            </Fact>
-            <Fact icon={<Target className="h-4 w-4" />}>{g.purpose}</Fact>
-            {g.vehicleNo && <Fact icon={<Car className="h-4 w-4" />}>{g.vehicleNo}</Fact>}
-            {g.phone && <Fact icon={<Phone className="h-4 w-4" />}>{g.phone}</Fact>}
-          </div>
-          {g.notes && <p className="mt-2 text-sm text-zinc-500">{g.notes}</p>}
+          <p className="break-words text-lg font-semibold leading-snug text-zinc-100">{g.guestName}</p>
+          {(g.designation || g.organisation) && <p className="break-words text-sm text-[#6e4f12]">{[g.designation, g.organisation].filter(Boolean).join(" · ")}</p>}
         </div>
+        <HostStatusChip g={g} now={now} />
       </div>
+      <FactList facts={facts} />
       {open && (onLeft || onEdit || onCancel) && (
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-900 pt-4">
           {s !== "EXPECTED" && onLeft && (
