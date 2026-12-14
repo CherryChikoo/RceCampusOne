@@ -41,11 +41,15 @@ export async function setAccountsActive(profileIds: string[], active: boolean, r
       (p) => p.userId !== user.userId && UUID.test(p.userId) && (user.role === "ADMIN" ? p.role !== "ADMIN" : LEADER_CAN.includes(p.role))
     );
     const targets = allowed.filter((p) => p.active !== on);
-    const result = { success: true as const, changed: targets.length, already: allowed.length - targets.length, skipped: ids.length - allowed.length };
+    const result = { success: true as const, changed: targets.length, already: allowed.length - targets.length, skipped: ids.length - allowed.length, failed: 0 };
     if (!targets.length) return result;
 
+    // Each 500 is saved on its own: if one part fails, the parts already saved are still
+    // finished properly below (caches, sign-out, Admin notice) and the rest is reported
+    const saved: typeof targets = [];
     for (let i = 0; i < targets.length; i += CHUNK) {
       const part = targets.slice(i, i + CHUNK);
+      try {
       const pids = part.map((p) => p.id);
       const uids = part.map((p) => p.userId);
       if (on) {
@@ -80,11 +84,18 @@ export async function setAccountsActive(profileIds: string[], active: boolean, r
           prisma.$executeRaw`delete from auth.refresh_tokens where user_id = any(${uids}::text[])`,
         ]);
       }
+        saved.push(...part);
+      } catch (err) {
+        console.error("[accounts-bulk] part failed:", (err as Error)?.message);
+        break;
+      }
     }
+    if (!saved.length) return { error: "Could not change the accounts. Please try again." };
+    const failed = targets.length - saved.length;
 
-    for (const p of targets) invalidateProfileCache(p.userId);
-    const userIds = targets.map((p) => p.userId);
-    const facultyIds = targets.map((p) => p.faculty?.id).filter((x): x is string => !!x);
+    for (const p of saved) invalidateProfileCache(p.userId);
+    const userIds = saved.map((p) => p.userId);
+    const facultyIds = saved.map((p) => p.faculty?.id).filter((x): x is string => !!x);
     after(async () => {
       try {
         // Open screens of the disabled people sign out at once
@@ -102,9 +113,9 @@ export async function setAccountsActive(profileIds: string[], active: boolean, r
         console.warn("[accounts-bulk] follow-up failed:", (err as Error)?.message);
       }
     });
-    notifyAccountsBulkChanged({ count: targets.length, disabled: !on, reason: why, label, by: { profileId: user.profileId, name: user.name } });
+    notifyAccountsBulkChanged({ count: saved.length, failed, disabled: !on, reason: why, label, by: { profileId: user.profileId, name: user.name } });
     for (const p of ["/admin/users", "/director/students", "/dean/students", "/director/faculty", "/dean/faculty"]) revalidatePath(p);
-    return result;
+    return { ...result, changed: saved.length, failed };
   } catch (err) {
     console.error("[accounts-bulk] failed:", (err as Error)?.message);
     return { error: "Could not change the accounts. Please try again." };

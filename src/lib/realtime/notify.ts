@@ -338,7 +338,8 @@ export function notifyGuardsVipGuest(g: { id: string; guestName: string; hostNam
           kind: "visitor" as const,
           level: "IMPORTANT" as const,
           title: future ? "VIP guest expected" : "VIP guest inside",
-          body: `${g.guestName} · meeting ${g.hostName} · ${day === today ? when : `${day}, ${when}`}`,
+          // No English words in the body (names and time only), so it reads the same in Telugu
+          body: `${g.guestName} → ${g.hostName} · ${day === today ? when : `${day}, ${when}`}`,
           link: "/security/vip",
           dedupeKey: `vip:${g.id}`,
         })),

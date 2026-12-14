@@ -1895,6 +1895,8 @@ export const te: Record<string, string> = {
   "Back on campus": "క్యాంపస్‌కి తిరిగి వచ్చారు",
   "Entry recorded": "లోపలికి రావడం నమోదైంది",
   "Visitor at the gate": "గేట్ వద్ద సందర్శకుడు",
+  "VIP guest expected": "VIP అతిథి రాబోతున్నారు",
+  "VIP guest inside": "VIP అతిథి లోపల ఉన్నారు",
   "Visitor still inside": "సందర్శకుడు ఇంకా లోపల ఉన్నారు",
   "You are overdue": "మీరు ఆలస్యంగా ఉన్నారు",
   "Return in 30 min": "30 నిమిషాల్లో తిరిగి రావాలి",

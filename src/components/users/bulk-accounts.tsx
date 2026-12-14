@@ -100,8 +100,11 @@ export function SelectAllMatching({
 }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // The group last fetched for these filters: Admins and your own login can't be selected, so the
+  // group can be smaller than the list count (it still counts as everyone selected)
+  const [group, setGroup] = useState<{ total: number; size: number } | null>(null);
   if (total <= pageCount || selectedCount < pageCount || pageCount === 0) return null;
-  const allPicked = selectedCount >= total;
+  const allPicked = selectedCount >= total || (!!group && group.total === total && selectedCount >= group.size);
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-zinc-800 bg-orange-500/[0.05] px-4 py-2.5 text-sm text-zinc-300">
       {allPicked ? (
@@ -120,6 +123,8 @@ export function SelectAllMatching({
                 if ("error" in res) setNote(res.error);
                 else {
                   onPick(res.ids);
+                  setGroup({ total, size: res.ids.length });
+                  if (!res.capped && res.ids.length < total) setNote(`${(total - res.ids.length).toLocaleString("en-IN")} can't be selected (Admins and your own login).`);
                   if (res.capped) setNote(`The first ${res.ids.length.toLocaleString("en-IN")} were selected (at most that many at a time).`);
                 }
               } catch {
@@ -165,7 +170,7 @@ export function BulkAccountsBar({ count, onDisable, onEnable, onClear }: { count
   );
 }
 
-type Done = { changed: number; already: number; skipped: number };
+type Done = { changed: number; already: number; skipped: number; failed: number };
 
 /** The remark and confirmation; calls the server once for the whole group */
 export function BulkAccountsDialog({
@@ -211,7 +216,7 @@ export function BulkAccountsDialog({
       const res = await setAccountsActive(ids, !disabling, clean, groupLabel);
       if ("error" in res) setError(res.error ?? "Could not change the accounts.");
       else {
-        setDone({ changed: res.changed, already: res.already, skipped: res.skipped });
+        setDone({ changed: res.changed, already: res.already, skipped: res.skipped, failed: res.failed ?? 0 });
         onDone();
       }
     } catch {
@@ -240,6 +245,11 @@ export function BulkAccountsDialog({
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {done.failed > 0 && (
+            <p role="alert" className="mt-3 max-w-sm rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+              {done.failed.toLocaleString("en-IN")} could not be changed (connection problem). Select the same group and try again: the ones already changed are skipped.
+            </p>
+          )}
           <Button onClick={onClose} className="mt-5 h-11 min-w-32">
             Done
           </Button>

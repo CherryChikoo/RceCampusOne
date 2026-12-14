@@ -306,7 +306,7 @@ export function notifyDepartmentHods(args: { person: { id: string; name: string 
 }
 
 /** A group of accounts was disabled / enabled at once: every Admin gets ONE summary (never the person who did it) */
-export function notifyAccountsBulkChanged(args: { count: number; disabled: boolean; reason: string; label: string; by: { profileId: string; name: string } }) {
+export function notifyAccountsBulkChanged(args: { count: number; failed?: number; disabled: boolean; reason: string; label: string; by: { profileId: string; name: string } }) {
   later(async () => {
     try {
       const admins = (await activeAdmins()).filter((a) => a.id !== args.by.profileId);
@@ -319,7 +319,7 @@ export function notifyAccountsBulkChanged(args: { count: number; disabled: boole
           kind: "system" as const,
           level: "IMPORTANT" as const,
           title: args.disabled ? "Accounts disabled" : "Accounts enabled",
-          body: `${args.by.name} ${args.disabled ? "disabled" : "enabled"} ${what}${args.reason ? `: ${args.reason}` : ""}`,
+          body: `${args.by.name} ${args.disabled ? "disabled" : "enabled"} ${what}${args.reason ? `: ${args.reason}` : ""}${args.failed ? ` · ${args.failed} could not be changed (try again)` : ""}`,
           link: null,
           dedupeKey: key,
         }))
