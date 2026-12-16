@@ -1190,11 +1190,11 @@ function PermissionFormView({
               </Part>
             )}
 
-            <Part no={3} title="Contact" hint="If we need to reach you" oneColumn>
+            <Part no={3} title="Emergency contact" hint="Someone we can call in an emergency" oneColumn>
               <Input
                 id="contactNumber"
                 name="contactNumber"
-                label="Contact number"
+                label="Emergency contact number"
                 type="tel"
                 inputMode="tel"
                 maxLength={15}

@@ -245,7 +245,7 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
             [t("Time window"), facultyWindowText(p)],
             [t("Expected exit"), dt(p.expectedExit)],
             [t("Expected return"), dt(p.expectedReturn)],
-            [t("Contact number"), p.contactNumber],
+            [t("Emergency contact"), p.contactNumber],
             [t("Remarks"), p.remarks],
             [t("Requested on"), dt(p.requestedAt)],
           ]}
