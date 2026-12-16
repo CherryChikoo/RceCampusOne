@@ -459,7 +459,7 @@ export function OutsidersClient() {
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-600 text-white">
                 <Users className="h-5 w-5" />
               </span>
-              <h1 className="min-w-0 truncate text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">{t("Visitors")}</h1>
+              <h1 className="min-w-0 flex-1 break-words text-2xl font-bold leading-tight tracking-tight text-zinc-100 sm:text-3xl">{t("Visitors")}</h1>
               {/* The check-in QR, as a pop-up (like the registers list's QR button) */}
               <HubQrButton register="VISITORS" label={`${t("Show QR")} — ${t("Visitors Book")}`} onClick={() => openView("qr")} />
             </div>

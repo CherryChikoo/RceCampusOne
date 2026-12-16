@@ -164,12 +164,14 @@ export function HubQrButton({ onClick, label, register }: { onClick: () => void;
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="ml-auto inline-flex h-14 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full border-2 border-zinc-700 bg-zinc-900 pl-2 pr-5 text-lg font-bold text-zinc-100 shadow-card transition-[background-color,transform] hover:bg-zinc-950 active:scale-95"
+      className="ml-auto inline-flex h-14 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border-2 border-zinc-700 bg-zinc-900 pl-2 pr-4 text-lg font-bold min-[420px]:gap-2.5 min-[420px]:pr-5 text-zinc-100 shadow-card transition-[background-color,transform] hover:bg-zinc-950 active:scale-95"
     >
       <span className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-100 text-white">
         <QrCode className="h-5 w-5" aria-hidden="true" />
       </span>
-      {t("Show QR")}
+      {/* Small phones: just "QR", so the page name next to it is never cut */}
+      <span className="max-[419px]:hidden">{t("Show QR")}</span>
+      <span className="min-[420px]:hidden">QR</span>
     </button>
   );
 }

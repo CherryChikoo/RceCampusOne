@@ -138,7 +138,7 @@ export function AdmissionHub({ register, canCreate }: { register: EntryRegister;
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-600 text-white">
               <School className="h-5 w-5" />
             </span>
-            <h1 className="min-w-0 truncate text-xl font-bold tracking-tight text-zinc-100 sm:text-2xl">{def.title}</h1>
+            <h1 className="min-w-0 flex-1 break-words text-xl font-bold leading-tight tracking-tight text-zinc-100 sm:text-2xl">{def.title}</h1>
             {/* The check-in QR, as a pop-up (like the registers list's QR button) */}
             {canCreate && <HubQrButton register="ADMISSION" label={`${t("Show QR")} — ${def.title}`} onClick={() => openView("qr")} />}
           </div>
