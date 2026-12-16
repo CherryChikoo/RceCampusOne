@@ -903,7 +903,7 @@ function StepBar({ step, onPick, nextReady }: { step: 1 | 2; onPick: (n: 1 | 2) 
                 onClick={() => onPick(it.n)}
                 disabled={locked}
                 aria-current={on ? "step" : undefined}
-                className="flex min-h-12 w-full items-center gap-2.5 rounded-[1.25rem] px-3 py-2 text-left transition-opacity duration-300 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-14 sm:px-4"
+                className="flex min-h-12 w-full items-center justify-center gap-2.5 rounded-[1.25rem] px-3 py-2 text-left sm:justify-start transition-opacity duration-300 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-14 sm:px-4"
               >
                 <span
                   className={cn(
