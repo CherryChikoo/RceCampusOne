@@ -729,7 +729,7 @@ export function SirosPersonDialog({
   const editInputCls =
     "h-14 w-full rounded-2xl border-[1.5px] border-zinc-600 bg-zinc-950 px-4 text-lg text-zinc-100 outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15";
   const row = (label: string, value: React.ReactNode) => (
-    <div className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-baseline gap-3 px-4 py-3">
+    <div className="space-y-0.5 px-4 py-3 min-[420px]:grid min-[420px]:grid-cols-[minmax(0,8rem)_minmax(0,1fr)] min-[420px]:items-baseline min-[420px]:gap-3 min-[420px]:space-y-0">
       <dt className="text-base font-semibold text-zinc-300">{label}</dt>
       <dd className="min-w-0 break-words text-lg font-bold text-zinc-100">{value}</dd>
     </div>

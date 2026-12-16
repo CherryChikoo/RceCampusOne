@@ -71,7 +71,7 @@ export function ExecutiveStudentsClient({ role, roleTitle }: Props) {
   const dir = useGateData<DirectoryPage>(
     `exec-students|${JSON.stringify(params)}`,
     () => callGate("getExecutiveStudents", [params], 15_000),
-    []
+    [], { keepPrevious: true }
   );
   // The last page shown stays on screen while the next one loads
   const [shown, setShown] = useState<DirectoryPage | null>(null);

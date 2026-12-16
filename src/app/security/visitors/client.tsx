@@ -139,7 +139,7 @@ export function OutsidersClient() {
   const insideFirst = useGateData<any>(onHub ? OUTSIDERS_QUERY.key : null, OUTSIDERS_QUERY.fetch, OUTSIDERS_QUERY.topics);
   // Inside now: one page (20, newest first) of the visitors on campus; each search / page is kept
   const insideQuery = outsidersQuery(listQuery, page);
-  const insideList = useGateData<any>(view === "inside" ? insideQuery.key : null, insideQuery.fetch, insideQuery.topics);
+  const insideList = useGateData<any>(view === "inside" ? insideQuery.key : null, insideQuery.fetch, insideQuery.topics, { keepPrevious: true });
   const insidePage: { rows: any[]; total: number; pageSize: number; page: number } | null = insideList.data?.success
     ? { rows: insideList.data.inside ?? [], total: insideList.data.total, pageSize: insideList.data.pageSize, page: insideList.data.page }
     : null;
@@ -387,7 +387,7 @@ export function OutsidersClient() {
   const visitorsLog = useGateData<any>(
     activeTab === "HISTORY" ? `visitors-log|${logDate}|${listQuery}|${page}` : null,
     () => callGate("getVisitorsBook", [{ date: logDate, q: listQuery, page }], 15_000),
-    ["visitors"]
+    ["visitors"], { keepPrevious: true }
   );
   const log: { rows: any[]; total: number; pageSize: number } | null = visitorsLog.data?.success
     ? {
@@ -478,7 +478,7 @@ export function OutsidersClient() {
               {
                 key: "new",
                 icon: PencilLine,
-                title: t("Type it myself"),
+                title: t("Manual entry"),
                 hint: t("Fill here"),
                 onClick: () => openView("new"),
               },

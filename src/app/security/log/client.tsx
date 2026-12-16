@@ -48,7 +48,7 @@ export function SecurityLogClient({ initialDate }: { initialDate?: string }) {
   const pageData = useGateData<any>(
     paged ? `gate-log|${selectedDate}|${activeTab}|${q}|${page}` : null,
     () => callGate("getSecurityLogData", [selectedDate, pageQuery], 15_000),
-    logQuery.topics
+    logQuery.topics, { keepPrevious: true }
   );
   const current = paged ? pageData.data : day.data;
   // The page on screen stays (dimmed) while the next page of the same list loads

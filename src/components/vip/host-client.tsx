@@ -801,7 +801,7 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
   const { data, error, loading, reload } = useGateData<ListResult>(
     tab === "ACCESS" ? null : `vip-mine|${tab}|${page}`,
     () => callGate("getMyVipGuests", [tab === "HISTORY" ? "HISTORY" : "OPEN", page], 15_000) as Promise<ListResult>,
-    []
+    [], { keepPrevious: true }
   );
   const res = data && "success" in data ? data : null;
   // A page emptied by a change (its last guest closed): back to the first page

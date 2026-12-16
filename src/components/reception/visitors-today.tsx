@@ -53,7 +53,7 @@ export function VisitorsToday() {
   const { data, error, loading, reload } = useGateData<Result>(
     `reception-visitors|${needle}`,
     () => callGate("getReceptionVisitorsToday", [needle], 15_000) as Promise<Result>,
-    RECEPTION_LIVE
+    RECEPTION_LIVE, { keepPrevious: true }
   );
   const problem = error ?? (data && "error" in data ? data.error : null);
   const res = data && "success" in data ? data : null;

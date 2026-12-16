@@ -1630,6 +1630,7 @@ export const te: Record<string, string> = {
   "Open now": "ఇప్పుడు తెరవండి",
   Hide: "దాచండి",
   "Type it myself": "నేనే రాస్తాను",
+  "Manual entry": "నేరుగా నమోదు",
   "Old records": "పాత రికార్డులు",
   "The visitor scans it and fills the form on their phone": "విజిటర్ దాన్ని స్కాన్ చేసి తన ఫోన్‌లో ఫారం నింపుతారు",
   "Fill the visitor's details here": "విజిటర్ వివరాలు ఇక్కడ నింపండి",

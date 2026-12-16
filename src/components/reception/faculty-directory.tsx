@@ -102,7 +102,7 @@ export function FacultyDirectory() {
   const { data, error, loading, reload } = useGateData<Result>(
     `reception-faculty|${needle}|${page}|${group}|${dept}|${today}`,
     () => callGate("getReceptionFaculty", [needle, page, group, dept, today], 15_000) as Promise<Result>,
-    []
+    [], { keepPrevious: true }
   );
   const problem = error ?? (data && "error" in data ? data.error : null);
   const res = data && "success" in data ? data : null;

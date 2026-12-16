@@ -122,7 +122,7 @@ export function VehiclesView({ canPay }: { canPay: boolean }) {
   const [confirmOut, setConfirmOut] = useState<VehicleRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { data, error: loadError, reload } = useGateData<VehicleBoard>(`estate-vehicles|${page}|${q}|${day}|${unpaidOnly ? "u" : ""}`, () => callGate("getVehicleBoard", [page, q, day, unpaidOnly], 15_000) as Promise<VehicleBoard>, LIVE);
+  const { data, error: loadError, reload } = useGateData<VehicleBoard>(`estate-vehicles|${page}|${q}|${day}|${unpaidOnly ? "u" : ""}`, () => callGate("getVehicleBoard", [page, q, day, unpaidOnly], 15_000) as Promise<VehicleBoard>, LIVE, { keepPrevious: true });
   useLiveTopics(LIVE, () => {});
   const kept = useKeepPrevious(data);
   const ok = kept.shown && "success" in kept.shown ? kept.shown : null;

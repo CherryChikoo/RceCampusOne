@@ -132,7 +132,11 @@ const noop = () => () => {};
  * running with nothing to show (loading), an error message when it failed
  * with nothing to show (error), and reload() to fetch again now.
  */
-export function useGateData<T>(key: string | null, fetcher: () => Promise<T>, topics: string[]) {
+/**
+ * keepPrevious (paged lists): moving to another page / filter keeps the rows shown until the new ones
+ * arrive (`loading` stays true, so the list can fade), so the list and its page bar never vanish and jump.
+ */
+export function useGateData<T>(key: string | null, fetcher: () => Promise<T>, topics: string[], opts?: { keepPrevious?: boolean }) {
   const subscribe = useCallback(
     (fn: () => void) => {
       if (!key) return () => {};
@@ -235,8 +239,12 @@ export function useGateData<T>(key: string | null, fetcher: () => Promise<T>, to
     };
   }, [run]);
 
+  // The last rows shown (for keepPrevious): kept while the next page loads, dropped on an error
+  const [kept, setKept] = useState<unknown>(undefined);
+  if (opts?.keepPrevious && entry && entry.data !== kept) setKept(entry.data);
+  const shown = entry ? entry.data : opts?.keepPrevious && key && !error ? kept : undefined;
   return {
-    data: entry?.data as T | undefined,
+    data: shown as T | undefined,
     /** Nothing to show yet and a load is running */
     loading: !entry && (pending || (!!key && !error)),
     /** A request for this key is really running (use this, not `loading`, to fade a list) */

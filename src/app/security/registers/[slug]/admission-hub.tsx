@@ -160,7 +160,7 @@ export function AdmissionHub({ register, canCreate }: { register: EntryRegister;
                   {
                     key: "new",
                     icon: PencilLine,
-                    title: t("Type it myself"),
+                    title: t("Manual entry"),
                     hint: t("Fill here"),
                     onClick: () => openView("new"),
                   },

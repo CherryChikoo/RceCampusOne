@@ -75,7 +75,7 @@ export function StudentDirectory() {
   const { data, error, loading, reload } = useGateData<Result>(
     ready ? `reception-students|${needle}|${page}` : null,
     () => callGate("getReceptionStudents", [needle, page], 15_000) as Promise<Result>,
-    []
+    [], { keepPrevious: true }
   );
   const problem = ready ? (error ?? (data && "error" in data ? data.error : null)) : null;
   const res = ready && data && "success" in data ? data : null;

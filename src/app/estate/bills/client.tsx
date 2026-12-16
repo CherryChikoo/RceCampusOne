@@ -41,7 +41,7 @@ export function BillsView({ role }: { role?: string }) {
   // Today by default (earlier days are one tap away: the reminder tiles or the date box)
   const [date, setDate] = useState(() => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }));
   const todayIst = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-  const { data, error } = useGateData<BillsPage>(`estate-bills|${state}|${page}|${q}|${date}`, () => callGate("listEstateBills", [state, page, q, date], 15_000) as Promise<BillsPage>, LIVE);
+  const { data, error } = useGateData<BillsPage>(`estate-bills|${state}|${page}|${q}|${date}`, () => callGate("listEstateBills", [state, page, q, date], 15_000) as Promise<BillsPage>, LIVE, { keepPrevious: true });
   // Keeps the live connection open on this screen (the lists refresh by themselves)
   useLiveTopics(LIVE, () => {});
   const kept = useKeepPrevious(data);

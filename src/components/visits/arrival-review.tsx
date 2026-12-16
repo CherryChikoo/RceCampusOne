@@ -257,12 +257,12 @@ export function ArrivalReview({
 
         {/* Everything else, as typed */}
         {facts.length > 0 && (
-          // One details card: label left, value right (like the register records)
+          // One details card: label left, value right (small phones: label above the value, like the register records)
           <dl className="divide-y divide-zinc-800 overflow-hidden rounded-2xl border-[1.5px] border-zinc-700 bg-zinc-900 shadow-card">
             {facts.map((f) => (
               <div
                 key={f.label}
-                className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] items-baseline gap-3 px-4 py-3 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]"
+                className="space-y-0.5 px-4 py-3 min-[420px]:grid min-[420px]:grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] min-[420px]:items-baseline min-[420px]:gap-3 min-[420px]:space-y-0 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]"
               >
                 <dt className="break-words text-base font-semibold text-zinc-300">{f.label}</dt>
                 <dd className="min-w-0 whitespace-pre-wrap break-words text-lg font-bold text-zinc-100">{f.value}</dd>

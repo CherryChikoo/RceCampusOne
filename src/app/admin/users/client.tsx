@@ -164,7 +164,7 @@ export function UserManagementClient({
   const list = useGateData<any>(
     usersKey(role, page, q, filters),
     () => callGate("getUsers", [page, USERS_PAGE_SIZE, role === "ALL" ? undefined : role, { q, ...filters }], 30_000),
-    []
+    [], { keepPrevious: true }
   );
   // A new search starts at page 1
   const [lastQ, setLastQ] = useState(q);

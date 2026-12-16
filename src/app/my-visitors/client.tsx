@@ -120,7 +120,7 @@ export function MyVisitorsClient() {
   const [page, setPage] = useState(1);
   // The page opens at once; the day loads here (a day / page seen before shows at
   // once and is refreshed quietly)
-  const list = useGateData<MyVisitsPage>(`my-visits|${date}|${page}`, () => callGate("listMyVisits", [{ view: "day", date, page }], 20_000), []);
+  const list = useGateData<MyVisitsPage>(`my-visits|${date}|${page}`, () => callGate("listMyVisits", [{ view: "day", date, page }], 20_000), [], { keepPrevious: true });
   const data = list.data ?? NO_VISITS;
   const loading = list.loading || list.refreshing;
   const [expanded, setExpanded] = useState<string | null>(null);

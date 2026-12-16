@@ -48,7 +48,7 @@ export function SupervisorVehiclesView() {
   // Finished list: one day, or "" = all dates (newest first, under date headings)
   const [day, setDay] = useState("");
   const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-  const { data, error: loadError, reload } = useGateData<VehicleBoard>(`estate-vehicles|${page}||${day}|`, () => callGate("getVehicleBoard", [page, "", day, false], 15_000) as Promise<VehicleBoard>, LIVE);
+  const { data, error: loadError, reload } = useGateData<VehicleBoard>(`estate-vehicles|${page}||${day}|`, () => callGate("getVehicleBoard", [page, "", day, false], 15_000) as Promise<VehicleBoard>, LIVE, { keepPrevious: true });
   useLiveTopics(LIVE, () => {});
   const kept = useKeepPrevious(data);
   const ok = kept.shown && "success" in kept.shown ? kept.shown : null;
