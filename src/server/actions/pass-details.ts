@@ -29,6 +29,8 @@ const ROLE_LABEL: Record<string, string> = {
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
+const PARENT_VIEWERS: string[] = ["ADMIN", "DEAN", "DIRECTOR", "SECURITY_SUPERVISOR", "FACULTY", "FACULTY_ADMIN", "WARDEN"];
+
 export async function getPassFullDetails(permissionId: string) {
   const user = await requireRole("ADMIN", "DEAN", "DIRECTOR", "SECURITY_SUPERVISOR", "SECURITY", "FACULTY", "FACULTY_ADMIN", "WARDEN");
   if (typeof permissionId !== "string" || !permissionId) return { error: "Pass not found" };
@@ -40,6 +42,7 @@ export async function getPassFullDetails(permissionId: string) {
         select: {
           id: true, profileId: true, studentRoll: true, department: true, year: true, semester: true, section: true,
           studentType: true, hostelType: true, roomNumber: true, hostelBlock: true,
+          fatherName: true, fatherPhone: true, motherName: true, motherPhone: true, guardianName: true, guardianRelation: true, guardianPhone: true,
           profile: { select: { name: true, email: true, phone: true } },
           faculty: { select: { profile: { select: { name: true } } } },
           warden: { select: { profile: { select: { name: true } } } },
@@ -107,6 +110,16 @@ export async function getPassFullDetails(permissionId: string) {
   ]);
   if (!allowed) return { error: "You are not allowed to view this pass" };
 
+  // The parents' numbers (from the student's record), beside the emergency contact: for the
+  // faculty / HOD / warden / Dean deciding or checking a student's pass (not shown to guards)
+  const parents: { label: string; name: string | null; phone: string }[] = [];
+  const s = p.student;
+  if (s && PARENT_VIEWERS.includes(user.role)) {
+    if (s.fatherPhone) parents.push({ label: "Father", name: s.fatherName, phone: s.fatherPhone });
+    if (s.motherPhone) parents.push({ label: "Mother", name: s.motherName, phone: s.motherPhone });
+    if (s.guardianPhone) parents.push({ label: s.guardianRelation?.trim() || "Guardian", name: s.guardianName, phone: s.guardianPhone });
+  }
+
   // Who approved: both people for HOD + Dean passes, else the final approver
   let approvedBy: { role: string; name: string; at: string | null }[] = [];
   if (dualIds.length) {
@@ -155,6 +168,7 @@ export async function getPassFullDetails(permissionId: string) {
       destination: p.destination,
       remarks: p.remarks,
       contactNumber: p.contactNumber,
+      parents,
       requestType: p.requestType,
       requestedAt: iso(p.createdAt),
       exitDate: iso(p.exitDate),

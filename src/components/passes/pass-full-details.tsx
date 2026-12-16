@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BadgeCheck, CheckCircle2, ClipboardList, DoorOpen, Home, Loader2, LogIn, LogOut, QrCode, UserRound, XCircle } from "lucide-react";
+import { BadgeCheck, CheckCircle2, ClipboardList, DoorOpen, Home, Loader2, LogIn, LogOut, Phone, QrCode, UserRound, XCircle } from "lucide-react";
 import { StatusBadge } from "@/components/ui/primitives";
 import { useT } from "@/components/providers/language-provider";
 import { formatDateTime } from "@/lib/utils";
@@ -245,11 +245,22 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
             [t("Time window"), facultyWindowText(p)],
             [t("Expected exit"), dt(p.expectedExit)],
             [t("Expected return"), dt(p.expectedReturn)],
-            [t("Emergency contact"), p.contactNumber],
             [t("Remarks"), p.remarks],
             [t("Requested on"), dt(p.requestedAt)],
           ]}
         />
+        {/* Phone numbers: the student's emergency contact and the parents' (from the student's record) */}
+        {(p.contactNumber || (p.parents?.length ?? 0) > 0) && (
+          <div className="mt-2 space-y-2 border-t border-zinc-800/60 pt-3">
+            <p className="text-[13px] text-zinc-500">{t("Phone numbers")}</p>
+            <div className="flex flex-wrap gap-2">
+              {p.contactNumber && <CallChip label={t("Emergency contact")} phone={p.contactNumber} tone="red" />}
+              {(p.parents ?? []).map((x: { label: string; name: string | null; phone: string }, i: number) => (
+                <CallChip key={`${x.phone}-${i}`} label={t(x.label)} name={x.name} phone={x.phone} />
+              ))}
+            </div>
+          </div>
+        )}
       </Section>
 
       {/* Approval */}
@@ -388,6 +399,23 @@ function Section({ title, icon, children }: { title: string; icon: React.ReactNo
 }
 
 /** Label / value pairs; empty values are left out. */
+/** A phone number to tap and call: who it is, then the number */
+function CallChip({ label, name, phone, tone = "coral" }: { label: string; name?: string | null; phone: string; tone?: "coral" | "red" }) {
+  return (
+    <a
+      href={`tel:${phone}`}
+      title={name ? `${label} · ${name}` : label}
+      className={`inline-flex min-h-10 max-w-full items-center gap-2 rounded-full border bg-white py-1 pl-1 pr-3.5 text-sm font-semibold text-zinc-100 shadow-[0_6px_14px_-12px_rgba(16,24,40,0.5)] transition-colors ${tone === "red" ? "border-red-500/40 hover:bg-red-50" : "border-orange-500/30 hover:bg-orange-500/[0.06]"}`}
+    >
+      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] ${tone === "red" ? "bg-gradient-to-b from-red-500 to-red-600" : "bg-gradient-to-b from-[#ff6a55] to-[#d23420]"}`}>
+        <Phone className="h-4 w-4" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 break-words">{label}</span>
+      <span className="tabular-nums text-zinc-400">{phone}</span>
+    </a>
+  );
+}
+
 function Grid({ items }: { items: [string, string | null | undefined | false][] }) {
   const shown = items.filter(([, v]) => v !== null && v !== undefined && v !== false && String(v).trim() !== "");
   if (shown.length === 0) return null;
