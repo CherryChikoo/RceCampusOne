@@ -16,6 +16,9 @@ import { useStoreReady } from "@/components/providers/store-hydrator";
 import { GreetingHero } from "@/components/dashboard/greeting-hero";
 import { useWarmMentorRequests } from "@/components/requests/mentor-request-card";
 
+/** Phones: a stat card as one compact row (icon, then number and label) */
+const PHONE_ROW = "max-sm:flex-row max-sm:items-center max-sm:gap-3.5 max-sm:py-3.5";
+
 interface Props {
   user: { name: string; email: string; role: string; profileId: string };
 }
@@ -80,20 +83,21 @@ export function FacultyDashboardClient({ user }: Props) {
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 lg:gap-6">
           {/* Left: stats + students */}
           <div className="xl:col-span-2 space-y-4 lg:space-y-6 min-w-0">
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 lg:gap-4">
+            {/* Phones: compact rows (icon beside the number), all one height — tall stacked cards took a whole screen */}
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-4">
               <StatGroup title="Your students" gridClassName="grid-cols-1">
-                <StatCard title="My Students" value={stats.totalStudents} icon={<Users />} description="Assigned to you" />
+                <StatCard title="My Students" className={PHONE_ROW} value={stats.totalStudents} icon={<Users />} description="Assigned to you" />
               </StatGroup>
               <StatGroup title="Today" className="lg:col-span-3" gridClassName="sm:grid-cols-3">
                 <StatCard
                   title="Approved"
-                  className="col-span-2 sm:col-span-1"
+                  className={`col-span-2 sm:col-span-1 ${PHONE_ROW}`}
                   value={stats.approvedToday}
                   icon={<CheckCircle2 />}
                   description={`${stats.rejectedToday} rejected today`}
                 />
-                <StatCard title="Exits" value={stats.exitsToday} icon={<LogOut />} description="Gate scans" />
-                <StatCard title="Entries" value={stats.entriesToday} icon={<LogIn />} description="Gate scans" />
+                <StatCard title="Exits" className={PHONE_ROW} value={stats.exitsToday} icon={<LogOut />} description="Gate scans" />
+                <StatCard title="Entries" className={PHONE_ROW} value={stats.entriesToday} icon={<LogIn />} description="Gate scans" />
               </StatGroup>
             </div>
 
