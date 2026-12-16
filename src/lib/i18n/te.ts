@@ -1092,6 +1092,13 @@ export const te: Record<string, string> = {
   // Exit codes (visitors / admission)
   "Ask the visitor for the 4-digit exit code. They get it from {name} after the meeting, or from Reception.": "విజిటర్‌ను 4 అంకెల ఎగ్జిట్ కోడ్ అడగండి. మీటింగ్ తర్వాత వారు దాన్ని {name} గారి నుండి లేదా రిసెప్షన్ నుండి పొందుతారు.",
   "Exit code": "ఎగ్జిట్ కోడ్",
+  "Enter the exit code": "ఎగ్జిట్ కోడ్ ఎంటర్ చేయండి",
+  "The visitor gets it from {name} or Reception.": "విజిటర్‌కు ఇది {name} గారి నుండి లేదా రిసెప్షన్ నుండి వస్తుంది.",
+  "No code?": "కోడ్ లేదా?",
+  "Call {name} or Reception to send it.": "{name} గారికి లేదా రిసెప్షన్‌కు ఫోన్ చేసి కోడ్ పంపమనండి.",
+  "Let out without code": "కోడ్ లేకుండా బయటకు పంపండి",
+  "Why without the code?": "కోడ్ లేకుండా ఎందుకు పంపుతున్నారు?",
+  "Code locked after 5 wrong tries.": "5 సార్లు తప్పు కోడ్ వల్ల లాక్ అయ్యింది.",
   "Reason for letting out without the code": "కోడ్ లేకుండా బయటకు పంపడానికి కారణం",
   "Enter the code instead": "బదులుగా కోడ్ నమోదు చేయండి",
   "Let out without the code (Head Security)": "కోడ్ లేకుండా బయటకు పంపండి (హెడ్ సెక్యూరిటీ)",

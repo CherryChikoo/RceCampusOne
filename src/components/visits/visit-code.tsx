@@ -35,14 +35,11 @@ export function VisitCodeFields({
   const overriding = value.visitOverride !== undefined;
   return (
     <div className="space-y-3 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4">
-      <p className="flex items-start gap-2.5 text-base font-bold leading-snug text-zinc-100">
-        <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
-        <span>{t("Ask the visitor for the 4-digit exit code. They get it from {name} after the meeting, or from Reception.", { name: hostName })}</span>
-      </p>
       {!overriding && !locked && (
-        <div className="space-y-1.5">
-          <label htmlFor="visit-exit-code" className="block text-base font-bold text-zinc-100">
-            {t("Exit code")}
+        <div className="space-y-2">
+          <label htmlFor="visit-exit-code" className="flex items-center gap-2 text-lg font-bold text-zinc-100">
+            <KeyRound className="h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
+            {t("Enter the exit code")}
           </label>
           <input
             id="visit-exit-code"
@@ -55,36 +52,50 @@ export function VisitCodeFields({
             onChange={(e) => onChange({ visitCode: e.target.value.replace(/\D/g, "").slice(0, 4) })}
             className="h-16 w-full rounded-2xl border-2 border-zinc-700 bg-zinc-900 text-center font-mono text-3xl font-bold tracking-[0.5em] text-zinc-100 outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15"
           />
+          <p className="text-sm text-zinc-500">{t("The visitor gets it from {name} or Reception.", { name: hostName })}</p>
         </div>
       )}
-      {canOverride &&
-        (overriding ? (
-          <div className="space-y-2">
-            <label className="flex items-center gap-2 text-base font-bold text-zinc-100" htmlFor="visit-override">
-              <ShieldAlert className="h-5 w-5 text-amber-700" aria-hidden="true" /> {t("Reason for letting out without the code")}
-            </label>
-            <textarea
-              id="visit-override"
-              rows={2}
-              maxLength={300}
-              autoFocus
-              value={value.visitOverride}
-              onChange={(e) => onChange({ visitOverride: e.target.value })}
-              className="flex min-h-[88px] w-full rounded-2xl border-2 border-zinc-700 bg-zinc-900 px-4 py-3 text-base font-medium text-zinc-100 outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15"
-            />
+      {locked && <p className="text-base font-bold text-red-700">{t(canOverride ? "Code locked after 5 wrong tries." : "Code locked after 5 wrong tries. Ask Head Security to let the visitor out.")}</p>}
+      {overriding ? (
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-lg font-bold text-zinc-100" htmlFor="visit-override">
+            <ShieldAlert className="h-5 w-5 shrink-0 text-red-600" aria-hidden="true" /> {t("Why without the code?")}
+          </label>
+          <textarea
+            id="visit-override"
+            rows={2}
+            maxLength={300}
+            autoFocus
+            value={value.visitOverride}
+            onChange={(e) => onChange({ visitOverride: e.target.value })}
+            className="flex min-h-[88px] w-full rounded-2xl border-2 border-zinc-700 bg-zinc-900 px-4 py-3 text-base font-medium text-zinc-100 outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15"
+          />
+          {!locked && (
+            <button type="button" onClick={() => onChange({ visitCode: "" })} className="flex min-h-12 items-center gap-2 text-base font-bold text-orange-600 underline underline-offset-2">
+              <KeyRound className="h-5 w-5" aria-hidden="true" /> {t("Enter the code instead")}
+            </button>
+          )}
+        </div>
+      ) : (
+        !locked || canOverride ? (
+          // No code: what to do, then (Head Security) one clear red button
+          <div className="space-y-2.5 border-t-[1.5px] border-amber-300 pt-3">
             {!locked && (
-              <button type="button" onClick={() => onChange({ visitCode: "" })} className="min-h-12 text-base font-bold text-orange-600 underline underline-offset-2">
-                {t("Enter the code instead")}
+              <p className="text-base text-zinc-300">
+                <span className="font-bold text-zinc-100">{t("No code?")}</span> {t("Call {name} or Reception to send it.", { name: hostName })}
+              </p>
+            )}
+            {canOverride && (
+              <button
+                type="button"
+                onClick={() => onChange({ visitOverride: "" })}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-red-600 bg-white px-4 text-base font-bold text-red-700 transition-colors hover:bg-red-50 active:scale-[0.99]"
+              >
+                <ShieldAlert className="h-5 w-5 shrink-0" aria-hidden="true" /> {t("Let out without code")}
               </button>
             )}
           </div>
-        ) : (
-          <button type="button" onClick={() => onChange({ visitOverride: "" })} className="min-h-12 text-base font-bold text-amber-800 underline underline-offset-2">
-            {t("Let out without the code (Head Security)")}
-          </button>
-        ))}
-      {locked && !canOverride && (
-        <p className="text-base font-bold text-red-700">{t("Code locked after 5 wrong tries. Ask Head Security to let the visitor out.")}</p>
+        ) : null
       )}
     </div>
   );
