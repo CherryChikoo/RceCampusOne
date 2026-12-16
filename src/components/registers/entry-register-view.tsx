@@ -1037,17 +1037,17 @@ export function EntryRegisterView({
                       </span>
                       {/* Each value with its small label, so it is clear what it is */}
                       {pairs.length > 0 && (
-                        <span className="flex flex-wrap gap-x-3 gap-y-1 text-base">
+                        <span className="flex flex-wrap gap-x-5 gap-y-1.5">
                           {pairs.map((c) => (
-                            <span key={c.key} className="min-w-0 break-words">
-                              <span className="text-sm text-zinc-500">{t(c.label)}</span>{" "}
-                              <span className="font-semibold text-zinc-200">{displayValue(c, cellOf(c, e.current), t)}</span>
+                            <span key={c.key} className="flex min-w-0 flex-col">
+                              <span className="text-xs font-semibold text-zinc-500">{t(c.label)}</span>
+                              <span className="break-words text-base font-bold leading-snug text-zinc-100">{displayValue(c, cellOf(c, e.current), t)}</span>
                             </span>
                           ))}
                         </span>
                       )}
                       {/* In → Out, and how long */}
-                      {trip && <TripLine trip={trip} />}
+                      {trip && <TripLine trip={trip} tiles />}
                       {/* Other times as green / blue chips */}
                       {otherTimes.length > 0 && (
                         <span className="flex flex-wrap gap-1.5">
@@ -1081,9 +1081,13 @@ export function EntryRegisterView({
                           <StatusChip key={c.key} field={c} withLabel value={e.current[c.key]} />
                         ))}
                         {hasStarted && !trip && directionChip(e.current.direction)}
-                        <span className="tabular-nums">{formatFieldValue({ key: "d", label: "", type: "date" }, e.entryDate)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="truncate font-medium text-zinc-400">{e.recordedByName}</span>
+                        <span className="font-medium tabular-nums text-zinc-400">{formatFieldValue({ key: "d", label: "", type: "date" }, e.entryDate)}</span>
+                        {e.recordedByName && (
+                          <span className="inline-flex min-w-0 items-center gap-1 font-semibold text-zinc-300">
+                            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden="true" />
+                            <span className="truncate">{e.recordedByName}</span>
+                          </span>
+                        )}
                       </span>
                     </span>
                     {!hasQuick(e) && (
@@ -3651,12 +3655,62 @@ function SoFar({ startedAt }: { startedAt: number }) {
   );
 }
 
-/** One clear line: "In 10:30 AM → Out 11:30 AM · ⏱ 1 h" (or "→ Out: Still inside") */
-function TripLine({ trip }: { trip: Trip & { minutes: number | null } }) {
+/**
+ * In and Out of a record. tiles (phone cards): two tinted blocks side by side —
+ * green In, blue Out (amber "Still inside" with the time so far while open) — and
+ * the total time under them. Otherwise one line (table cells):
+ * "In 10:30 AM → Out 11:30 AM · ⏱ 1 h".
+ */
+function TripLine({ trip, tiles = false }: { trip: Trip & { minutes: number | null }; tiles?: boolean }) {
   const t = useT();
   const open = !!trip.second && !trip.second.time && trip.startedAt !== null;
   const now = useMinuteClock(open);
   const soFar = open && trip.startedAt !== null ? Math.max(0, Math.floor((now - trip.startedAt) / 60_000)) : null;
+  const showSoFar = soFar !== null && soFar < 60 * 24 * 60;
+  if (tiles) {
+    const tile = (x: TripSide) => {
+      const isIn = x.dir === "IN";
+      const pending = !x.time;
+      return (
+        <span
+          key={x.dir}
+          className={cn(
+            "flex min-w-0 flex-col rounded-xl border-[1.5px] px-2.5 py-1.5",
+            pending ? "border-amber-500/40 bg-amber-50" : isIn ? "border-emerald-500/35 bg-emerald-50" : "border-sky-500/35 bg-sky-50"
+          )}
+        >
+          <span className={cn("flex items-center gap-1 text-xs font-bold", pending ? "text-amber-700" : isIn ? "text-emerald-700" : "text-sky-700")}>
+            {isIn ? <LogIn className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+            <span className="truncate">{t(x.label)}</span>
+          </span>
+          {pending ? (
+            <span className="break-words text-sm font-bold leading-snug text-amber-800">{t(trip.pending ?? "")}</span>
+          ) : (
+            <span className="whitespace-nowrap text-base font-bold leading-snug text-zinc-100 tabular-nums">{x.time}</span>
+          )}
+        </span>
+      );
+    };
+    return (
+      <span className="block space-y-1.5">
+        <span className={cn("grid gap-1.5", trip.second ? "grid-cols-2" : "grid-cols-1 max-w-[50%]")}>
+          {tile(trip.first)}
+          {trip.second && tile(trip.second)}
+        </span>
+        {(trip.minutes !== null || showSoFar) && (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-0.5 text-sm font-bold tabular-nums",
+              trip.minutes !== null ? "bg-zinc-950 text-zinc-100 ring-1 ring-inset ring-zinc-700/60" : "bg-amber-500/15 text-amber-800"
+            )}
+          >
+            <Timer className={cn("h-4 w-4 shrink-0", trip.minutes !== null && "text-orange-500")} aria-hidden="true" />
+            {trip.minutes !== null ? durationText(t, trip.minutes) : t("{d} so far", { d: durationText(t, soFar ?? 0) })}
+          </span>
+        )}
+      </span>
+    );
+  }
   const part = (x: TripSide) => (
     <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", x.dir === "IN" ? "text-emerald-700" : "text-sky-700")}>
       {x.dir === "IN" ? <LogIn className="h-4 w-4" aria-hidden="true" /> : <LogOut className="h-4 w-4" aria-hidden="true" />}
