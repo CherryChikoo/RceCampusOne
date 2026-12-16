@@ -1866,6 +1866,8 @@ export const te: Record<string, string> = {
   "{n} inside": "{n} లోపల",
   "Name or number": "పేరు లేదా నంబర్",
   "Coolie list": "కూలీల జాబితా",
+  "Contractors": "కాంట్రాక్టర్లు",
+  "Tap a name for details.": "వివరాల కోసం పేరు నొక్కండి.",
   "No VIP guests today.": "ఈరోజు VIP అతిథులు లేరు.",
   "No VIP guests on this day.": "ఈ రోజున VIP అతిథులు లేరు.",
   "No VIP guests yet.": "ఇంకా VIP అతిథులు లేరు.",

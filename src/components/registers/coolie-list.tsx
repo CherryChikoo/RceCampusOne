@@ -28,13 +28,16 @@ export function CoolieListPage() {
   const data = useSirosPeople(true);
   const [tab, setTab] = useState<"working" | "off">("working");
   const [q, setQ] = useState("");
+  // Coolies or contractors (or both)
+  const [kind, setKind] = useState<"ALL" | "COOLIE" | "CONTRACTOR">("ALL");
   const [limit, setLimit] = useState(PAGE);
   const [openNo, setOpenNo] = useState<number | null>(null);
   const people = data?.people ?? [];
   const off = people.filter((p) => p.notWorking);
   const working = people.filter((p) => !p.notWorking);
   const needle = q.trim().toLowerCase();
-  const base = tab === "off" ? off : working;
+  const inTab = tab === "off" ? off : working;
+  const base = kind === "ALL" ? inTab : inTab.filter((p) => p.kind === kind);
   const list = needle
     ? base.filter((p) => String(p.no).startsWith(needle) || nameMatches(p.name, needle) || (!!p.nameEnglish && nameMatches(p.nameEnglish, needle)))
     : base;
@@ -51,7 +54,7 @@ export function CoolieListPage() {
         </span>
         <div className="min-w-0">
           <h1 className="text-xl font-bold leading-tight text-zinc-100 sm:text-2xl">{t("Coolie list")}</h1>
-          <p className="text-sm text-zinc-500">{t("Tap a person to edit or mark not working.")}</p>
+          <p className="text-sm text-zinc-500">{t("Tap a name for details.")}</p>
         </div>
       </div>
 
@@ -81,6 +84,37 @@ export function CoolieListPage() {
               {x.id === "working" ? <HardHat className="h-5 w-5 shrink-0 max-[419px]:hidden" aria-hidden="true" /> : <Ban className="h-5 w-5 shrink-0 max-[419px]:hidden" aria-hidden="true" />}
               <span className="min-w-0 text-center [overflow-wrap:normal]">{x.label}</span>
               <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] tabular-nums", on ? "bg-white/25" : "bg-white text-zinc-500")}>{data ? x.n : "…"}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Coolies / Contractors */}
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            { id: "ALL" as const, label: t("All"), n: inTab.length },
+            { id: "COOLIE" as const, label: t("Coolies"), n: inTab.filter((p) => p.kind === "COOLIE").length },
+            { id: "CONTRACTOR" as const, label: t("Contractors"), n: inTab.filter((p) => p.kind === "CONTRACTOR").length },
+          ]
+        ).map((x) => {
+          const on = kind === x.id;
+          return (
+            <button
+              key={x.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => {
+                setKind(x.id);
+                setLimit(PAGE);
+              }}
+              className={cn(
+                "inline-flex h-11 items-center gap-2 rounded-full border-[1.5px] px-4 text-base font-semibold transition-colors",
+                on ? "border-orange-600 bg-orange-600 text-white" : "border-zinc-600 bg-white text-zinc-100 hover:bg-zinc-950"
+              )}
+            >
+              {x.label}
+              <span className={cn("rounded-full px-1.5 text-xs tabular-nums", on ? "bg-white/25" : "bg-zinc-950 text-zinc-500")}>{data ? x.n : "…"}</span>
             </button>
           );
         })}
