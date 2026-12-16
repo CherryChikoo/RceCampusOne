@@ -150,7 +150,19 @@ export function FactList({ facts, title }: { facts: Fact[]; title?: string }) {
       {title && <p className="border-t-2 border-zinc-700 pt-4 text-lg font-bold text-zinc-100">{title}</p>}
       {filled.length > 0 && (
         <dl className="divide-y divide-zinc-800 overflow-hidden rounded-2xl border-[1.5px] border-zinc-700 bg-zinc-900 shadow-card">
-          {filled.map((f) => (
+          {filled.map((f) =>
+            f.tone === "key" ? (
+              // Key detail (person to visit, purpose…): its own soft coral block inside the card,
+              // fully bordered, the label above the value (long names never squeezed into a column)
+              <div key={f.label} className="p-2">
+                <div className="space-y-0.5 rounded-xl border-[1.5px] border-orange-500/30 bg-gradient-to-b from-orange-50 to-[#fff4f1] px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]">
+                  <dt className="text-sm font-semibold text-orange-700">{f.label}</dt>
+                  <dd className="min-w-0 break-words text-lg font-bold leading-snug text-[#b4321f]">
+                    <FactValue fact={f} />
+                  </dd>
+                </div>
+              </div>
+            ) : (
             <div
               key={f.label}
               className={cn(
@@ -161,18 +173,16 @@ export function FactList({ facts, title }: { facts: Fact[]; title?: string }) {
                     "space-y-1.5 px-4 py-3 sm:grid sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] sm:gap-3 sm:space-y-0"
                   : // Small phones: label above the value (a side column leaves the value a few letters wide)
                     "space-y-0.5 px-4 py-3 min-[420px]:grid min-[420px]:grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] min-[420px]:items-baseline min-[420px]:gap-3 min-[420px]:space-y-0 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]",
-                // Key detail: a soft coral row with a coral bar on the left
-                f.tone === "key" &&
-                  "relative bg-gradient-to-r from-orange-500/[0.09] to-orange-500/[0.02] before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r-full before:bg-gradient-to-b before:from-[#ff6a55] before:to-[#d23420]",
                 (f.tone === "good" || f.tone === "warn" || f.tone === "pill") && "items-center"
               )}
             >
-              <dt className={cn("text-base font-semibold", f.tone === "key" ? "text-orange-700/80" : "text-zinc-300")}>{f.label}</dt>
-              <dd className={cn("min-w-0 break-words text-lg font-bold", f.tone === "key" ? "text-[#b4321f]" : "text-zinc-100")}>
+              <dt className="text-base font-semibold text-zinc-300">{f.label}</dt>
+              <dd className="min-w-0 break-words text-lg font-bold text-zinc-100">
                 <FactValue fact={f} />
               </dd>
             </div>
-          ))}
+            )
+          )}
         </dl>
       )}
       {!securityView && empty.length > 0 && (
