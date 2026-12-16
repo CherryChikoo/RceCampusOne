@@ -1056,6 +1056,8 @@ export async function updateStudentDetails(studentId: string, data: Record<strin
   }
 
   clearAdminCaches();
+  // The student's own open screens refresh at once (when they are connected)
+  notifyTopic(personalTopic(student.profile.userId), "profile");
   revalidatePath("/admin/users");
   revalidatePath("/faculty/students");
   revalidatePath("/faculty-admin/students");
@@ -1206,6 +1208,8 @@ export async function updateUserDetails(profileId: string, rawData: Record<strin
 
   clearAdminCaches();
   clearRoleLine(profileId);
+  // The person's own open screens refresh at once
+  notifyTopic(personalTopic(profile.userId), "profile");
   // Admin moved a faculty member to another department: both departments' HODs are told
   if (profile.faculty && data.department !== undefined && (data.department || "") && (data.department || "") !== (profile.faculty.department || "")) {
     notifyDepartmentHods({ person: { id: profile.id, name: data.name || profile.name }, from: profile.faculty.department || "", to: data.department || "" });
