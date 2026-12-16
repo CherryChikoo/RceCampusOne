@@ -7,6 +7,7 @@
  */
 import { CheckCircle2, Clock, FilePlus2, GraduationCap, KeyRound, LogOut, UserRound } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
+import { hostNameLabel } from "@/lib/visits/host-label";
 import { Card } from "@/components/ui/card";
 import { formatTime } from "@/lib/utils";
 import { plainButtonCls } from "@/components/visit-phone/parts";
@@ -61,10 +62,10 @@ export function VisitSent({ sent, onAnother }: { sent: SentVisit; onAnother: () 
           <div className="min-w-0 space-y-2">
             <p className="text-lg font-semibold leading-snug text-zinc-100">{t("You need an exit code to leave")}</p>
             <p className="text-base leading-relaxed text-zinc-200">
-              {t("After the meeting, ask {name} for the 4-digit exit code.", { name: sent.hostName })}
+              {t("After the meeting, ask {name} for the 4-digit exit code.", { name: hostNameLabel(sent.hostName, t) })}
             </p>
             <p className="text-base leading-relaxed text-zinc-200">
-              {t("If {name} is busy or not in college, go to Reception. They will give you the code.", { name: sent.hostName })}
+              {t("If {name} is busy or not in college, go to Reception. They will give you the code.", { name: hostNameLabel(sent.hostName, t) })}
             </p>
             <p className="text-base leading-relaxed text-zinc-400">{t("Tell this code to the security officer when you leave.")}</p>
           </div>

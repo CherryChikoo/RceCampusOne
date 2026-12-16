@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * "Meeting (faculty / staff)": a plain dropdown of the portal's faculty / staff
- * (grouped by department or role). Optional — left empty when the visitor came
+ * "Meeting (faculty / staff)": one searchable list of the portal's faculty / staff
+ * (name — designation, department as a coloured tag), like the visitor's QR form. Optional — left empty when the visitor came
  * for a student or other work, and then no meeting code is made. The value is
  * the picked person's profile id.
  */
@@ -69,13 +69,8 @@ export function HostPicker({
     };
   }, []);
 
-  // Department (faculty, HODs) or role (Dean, Director, Warden…) groups, A-Z
-  const groups = new Map<string, VisitHostOption[]>();
-  for (const h of hosts ?? []) {
-    const g = h.department || h.title;
-    groups.set(g, [...(groups.get(g) ?? []), h]);
-  }
-  const sorted = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  // One searchable list of names, A-Z (the same as the visitor's QR form); the department shows as a coloured tag
+  const sorted = useMemo(() => [...(hosts ?? [])].sort((a, b) => a.name.localeCompare(b.name)), [hosts]);
   // Departments that have at least one person to meet
   const depts = useMemo(() => {
     const codes = new Set((hosts ?? []).map((h) => listedDepartmentCode(h.department)).filter(Boolean));
@@ -104,20 +99,15 @@ export function HostPicker({
   return (
     <div className="space-y-2">
       <ThemedSelect id={id} value={value} clearable onChange={(e) => onChange(e.target.value)} disabled={hosts === null} className={selectCls}>
-        <option value="">{hosts === null ? t("Loading…") : t("— Not meeting faculty / staff —")}</option>
-        {sorted.map(([group, people]) => (
-          <optgroup key={group} label={group}>
-            {people.map((h) => {
-              const code = listedDepartmentCode(h.department);
-              return (
-                <option key={h.id} value={h.id} {...(code ? { "data-badge": code, "data-badge-class": departmentBadgeClass(code) } : {})}>
-                  {h.name}
-                  {h.department && h.title ? ` — ${h.title}` : ""}
-                </option>
-              );
-            })}
-          </optgroup>
-        ))}
+        <option value="">{hosts === null ? t("Loading…") : t("— Select —")}</option>
+        {sorted.map((h) => {
+          const code = listedDepartmentCode(h.department);
+          return (
+            <option key={h.id} value={h.id} {...(code ? { "data-badge": code, "data-badge-class": departmentBadgeClass(code) } : {})}>
+              {h.title ? `${h.name} — ${t(h.title)}` : h.name}
+            </option>
+          );
+        })}
       </ThemedSelect>
       {canDept && (
         <button type="button" className={linkCls} onClick={() => { onChange(""); setByDept(true); }}>

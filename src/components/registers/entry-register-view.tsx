@@ -5,6 +5,7 @@ import { callGate } from "@/lib/gate-call";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { LoadingPill } from "@/components/ui/loading-pill";
 import { useT } from "@/components/providers/language-provider";
+import { hostNameLabel } from "@/lib/visits/host-label";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BadgeCheck, Wallet, Paperclip, Receipt, CheckCircle2, ShieldCheck, Timer, ChevronDown, ChevronRight, Info, Clock, Eye, FilePlus2, FileText, History, Loader2, LogIn, LogOut, MapPin, PencilLine, Phone, Plus, Power, Trash2, Users, XCircle, AlertCircle, AlertTriangle } from "lucide-react";
@@ -2654,9 +2655,9 @@ function MeetingSection({ visit }: { visit: Visit }) {
       <h3 className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-zinc-500">
         <Users className="h-3.5 w-3.5" /> {t("Meeting")}
       </h3>
-      <p className="text-sm font-medium text-zinc-100">{visit.hostName}</p>
+      <p className="text-sm font-medium text-zinc-100">{hostNameLabel(visit.hostName, t)}</p>
       <p className={cn("text-sm font-medium", flagged ? "text-amber-700" : visit.open && visit.needsCode ? (visit.locked ? "text-red-700" : "text-amber-700") : !visit.open || visit.met ? "text-emerald-700" : "text-zinc-300")}>
-        {String(fact.value ?? "").replace(`${visit.hostName} · `, "")}
+        {String(fact.value ?? "").replace(`${hostNameLabel(visit.hostName, t)} · `, "")}
       </p>
       {reception.value != null && (
         <p className="text-sm font-medium text-teal-700">

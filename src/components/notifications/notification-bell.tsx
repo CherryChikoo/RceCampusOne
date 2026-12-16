@@ -5,11 +5,13 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Trash2, Bell, CheckCheck, DoorOpen, FileText, Loader2, ShieldCheck, ShieldX, Smartphone, UserRound, X, type LucideIcon, Send } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
+import { noteBodyLabel } from "@/lib/visits/host-label";
 import { useOwnLive } from "@/lib/realtime/live";
 import { autoAskOnFirstTap, syncPush, usePush } from "@/lib/push/client";
 import { IphoneAlertsHint } from "./iphone-alerts-hint";
 import { collapseAway } from "@/lib/ui/collapse-away";
 import { cn } from "@/lib/utils";
+import { IconBadge } from "@/components/ui/icon-badge";
 
 type Note = {
   id: string;
@@ -370,9 +372,9 @@ export function NotificationBell({ showTest = true }: { showTest?: boolean } = {
             <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain transition-opacity duration-200", clearing && "opacity-0")}>
               {items.length === 0 ? (
                 <div className="flex flex-col items-center px-6 py-10 text-center">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500/10 text-orange-500">
+                  <IconBadge size="md" className="rounded-2xl">
                     <Bell className="h-5 w-5" />
-                  </span>
+                  </IconBadge>
                   <p className="mt-3 text-sm font-medium text-zinc-400">{t("You're all caught up")}</p>
                 </div>
               ) : (
@@ -403,7 +405,7 @@ export function NotificationBell({ showTest = true }: { showTest?: boolean } = {
                               <span className={cn("truncate text-[13px]", unreadNote ? "font-semibold text-zinc-100" : "font-medium text-zinc-300")}>{t(n.title)}</span>
                               <span className="shrink-0 text-[11px] tabular-nums text-zinc-500">{ago(n.createdAt, now)}</span>
                             </span>
-                            {n.body && <span className="block truncate text-xs leading-snug text-zinc-500">{n.body}</span>}
+                            {n.body && <span className="block truncate text-xs leading-snug text-zinc-500">{noteBodyLabel(n.body, t)}</span>}
                           </span>
                           {unreadNote && <span className="h-2 w-2 shrink-0 rounded-full bg-orange-500" aria-label="Unread" />}
                         </button>
@@ -464,7 +466,7 @@ export function NotificationBell({ showTest = true }: { showTest?: boolean } = {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-zinc-100">{t(toast.title)}</span>
-                  {toast.body && <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-zinc-500">{toast.body}</span>}
+                  {toast.body && <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-zinc-500">{noteBodyLabel(toast.body, t)}</span>}
                 </span>
               </button>
               <button

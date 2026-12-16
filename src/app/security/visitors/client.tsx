@@ -46,7 +46,7 @@ const VISITOR_DRAFT_KEY = "gatepass:visitor-draft";
 const VISITOR_DRAFT_MAX_AGE_MS = 12 * 60 * 60_000;
 // Nothing chosen at first: the guard picks "Coming for", then the rest of the form shows
 const EMPTY_VISITOR = {
-  comingFor: "", name: "", phone: "", address: "", vehicleNumber: "", detail: "", hostProfileId: "", hostDepartment: "", visitingStudent: "",
+  comingFor: "", name: "", phone: "", address: "", vehicleNumber: "", detail: "", hostProfileId: "", hostDepartment: "", withFaculty: "" as "" | "YES" | "NO", visitingStudent: "",
 };
 type VisitorDraft = { formData: typeof EMPTY_VISITOR; onFoot: boolean; at: number };
 
@@ -294,6 +294,9 @@ export function OutsidersClient() {
     const comingOpts = { detail: formData.detail, hostProfileId: formData.hostProfileId, hostDepartment: formData.hostDepartment, student: formData.visitingStudent };
     const missingComing = missingComingForDetail(coming, comingOpts);
     if (missingComing) return stop(missingComing);
+    // Other work: with a faculty member? (asked like the visitor's QR form)
+    if (coming === "OTHER" && !formData.withFaculty) return stop("Tell us if the work is with a faculty member");
+    if (coming === "OTHER" && formData.withFaculty === "YES" && !formData.hostProfileId && !formData.hostDepartment) return stop("Select the faculty member or the department");
     if (!formData.name.trim()) return stop("Enter the full name");
     if (!formData.phone.trim()) return stop("Enter the phone number");
 
@@ -436,7 +439,7 @@ export function OutsidersClient() {
     !!comingFor && (!isParent || parentPicked || parentTyping || !!(formData.name.trim() || formData.visitingStudent.trim()));
   const pickComingFor = (value: string) => {
     if (value === formData.comingFor) return;
-    setFormData({ ...formData, comingFor: value, detail: "", hostProfileId: "", hostDepartment: "", visitingStudent: "" });
+    setFormData({ ...formData, comingFor: value, detail: "", hostProfileId: "", hostDepartment: "", withFaculty: "", visitingStudent: "" });
     setParentPicked(false);
     setParentTyping(false);
     setParentNote(null);
@@ -736,11 +739,40 @@ export function OutsidersClient() {
                         <Input id="visitor-detail" maxLength={200} autoComplete="off" value={formData.detail} onChange={(e) => setFormData({ ...formData, detail: e.target.value })} className="text-base sm:text-sm" />
                       </div>
                     )}
-                    {/* Other work with a faculty member (optional): they are told, and the visitor needs their exit code to leave */}
+                    {/* Other work: with a faculty member? Yes → the faculty (they are told, and the visitor needs their exit code to leave) */}
                     {comingFor === "OTHER" && (
                       <div className="space-y-1.5">
+                        <p className={labelCls}>
+                          {t("Is the work with a faculty member?")} {requiredMark}
+                        </p>
+                        <div role="radiogroup" className="grid grid-cols-2 gap-2">
+                          {(["YES", "NO"] as const).map((v) => {
+                            const on = formData.withFaculty === v;
+                            return (
+                              <button
+                                key={v}
+                                type="button"
+                                role="radio"
+                                aria-checked={on}
+                                onClick={() => setFormData((f) => ({ ...f, withFaculty: v, ...(v === "NO" ? { hostProfileId: "", hostDepartment: "" } : {}) }))}
+                                className={`h-12 rounded-2xl border-[1.5px] text-base font-semibold transition-colors ${
+                                  on
+                                    ? "border-transparent bg-gradient-to-b from-[#4f7cf0] to-[#2448c4] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_16px_-10px_rgba(36,72,196,0.75)]"
+                                    : "border-zinc-500 bg-white text-zinc-200 hover:border-orange-500/60"
+                                }`}
+                              >
+                                {on ? "✓ " : ""}
+                                {t(v === "YES" ? "Yes" : "No")}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                    {comingFor === "OTHER" && formData.withFaculty === "YES" && (
+                      <div className="space-y-1.5">
                         <label htmlFor="visitor-host-other" className={`${labelCls} flex items-center gap-1.5`}>
-                          <KeyRound className="h-4 w-4 text-orange-500" aria-hidden="true" /> {t("Faculty to meet")} {optionalTag}
+                          <KeyRound className="h-4 w-4 text-orange-500" aria-hidden="true" /> {t("Select faculty")} {requiredMark}
                         </label>
                         <HostPicker
                           key={`host-other-${formNonce}`}

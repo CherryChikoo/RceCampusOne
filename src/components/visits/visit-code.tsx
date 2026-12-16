@@ -13,6 +13,7 @@
 import { useState } from "react";
 import { KeyRound, Loader2, LogOut, ShieldAlert } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
+import { hostNameLabel } from "@/lib/visits/host-label";
 import { Modal } from "@/components/ui/primitives";
 
 export type VisitExitInput = { visitCode?: string; visitOverride?: string };
@@ -52,7 +53,7 @@ export function VisitCodeFields({
             onChange={(e) => onChange({ visitCode: e.target.value.replace(/\D/g, "").slice(0, 4) })}
             className="h-16 w-full rounded-2xl border-2 border-zinc-700 bg-zinc-900 text-center font-mono text-3xl font-bold tracking-[0.5em] text-zinc-100 outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15"
           />
-          <p className="text-sm text-zinc-500">{t("The visitor gets it from {name} or Reception.", { name: hostName })}</p>
+          <p className="text-sm text-zinc-500">{t("The visitor gets it from {name} or Reception.", { name: hostNameLabel(hostName, t) })}</p>
         </div>
       )}
       {locked && <p className="text-base font-bold text-red-700">{t(canOverride ? "Code locked after 5 wrong tries." : "Code locked after 5 wrong tries. Ask Head Security to let the visitor out.")}</p>}
@@ -82,7 +83,7 @@ export function VisitCodeFields({
           <div className="space-y-2.5 border-t-[1.5px] border-amber-300 pt-3">
             {!locked && (
               <p className="text-base text-zinc-300">
-                <span className="font-bold text-zinc-100">{t("No code?")}</span> {t("Call {name} or Reception to send it.", { name: hostName })}
+                <span className="font-bold text-zinc-100">{t("No code?")}</span> {t("Call {name} or Reception to send it.", { name: hostNameLabel(hostName, t) })}
               </p>
             )}
             {canOverride && (

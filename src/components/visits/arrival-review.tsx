@@ -14,6 +14,7 @@ import { useRef, useState } from "react";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { AlertCircle, Camera, CheckCircle2, Loader2, RotateCcw, ShieldX, UserCheck } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
+import { hostNameLabel } from "@/lib/visits/host-label";
 import { Modal } from "@/components/ui/primitives";
 import { Input } from "@/components/ui/input";
 import { callGate } from "@/lib/gate-call";
@@ -170,7 +171,7 @@ export function ArrivalReview({
     add("Category", category ? t(CATEGORY_LABEL[category] ?? category) : "");
     add("Reason / Purpose of Visit", str(data.purpose) && t(str(data.purpose)));
   }
-  add("Meeting (faculty / staff)", arrival.hostName ?? "");
+  add("Meeting (faculty / staff)", hostNameLabel(arrival.hostName, t));
   if (isVisitors) {
     add("Person to Visit", str(data.visitingStudent));
     add("Department", str(data.department));

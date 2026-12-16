@@ -23,6 +23,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, ChevronDown, ClipboardCheck, Loader2, RefreshCw, UserRound, Users } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
+import { hostNameLabel } from "@/lib/visits/host-label";
 import { callGate } from "@/lib/gate-call";
 import { useGateData } from "@/lib/gate-cache";
 import { liveSince, useLiveTopics } from "@/lib/realtime/live";
@@ -342,7 +343,7 @@ function ArrivalRow({ arrival: a, onOpen }: { arrival: Arrival; onOpen: () => vo
           {a.hostName && (
             <span className="inline-flex max-w-full items-start gap-1 rounded-xl bg-orange-500/10 px-2.5 py-0.5 text-xs font-semibold text-orange-600">
               <UserRound className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 break-words">{t("Meeting: {name}", { name: a.hostName })}</span>
+              <span className="min-w-0 break-words">{t("Meeting: {name}", { name: hostNameLabel(a.hostName, t) })}</span>
             </span>
           )}
           {a.mine ? (

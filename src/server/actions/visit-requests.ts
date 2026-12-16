@@ -215,7 +215,11 @@ export async function acceptArrival(
       const clientToken = `vr-${id}`;
       const res = await createRegisterEntry(
         "ADMISSION",
-        { fields: { ...data, parentName: name, parentMobile: phone }, direction: "IN", ...(host ? { visitHost: host.id } : {}) } as Parameters<typeof createRegisterEntry>[1],
+        {
+          fields: { ...Object.fromEntries(Object.entries(data).filter(([k]) => k !== "hostDepartment")), parentName: name, parentMobile: phone },
+          direction: "IN",
+          ...(host ? { visitHost: host.id } : str(data.hostDepartment) ? { visitHost: `dept:${str(data.hostDepartment)}` } : {}),
+        } as Parameters<typeof createRegisterEntry>[1],
         clientToken
       );
       if ("error" in res) {

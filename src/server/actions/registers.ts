@@ -77,7 +77,8 @@ import { sirosAlreadyInside, sirosInside } from "@/lib/registers/siros-inside";
 import { coolieKey } from "@/lib/registers/inside-key";
 import { getEntryRegister } from "@/lib/registers/catalog";
 import { checkRateLimit } from "@/lib/auth/rate-limiter";
-import { notifyLive, notifyPassHolder, notifyVisitorForHost } from "@/lib/realtime/notify";
+import { notifyDepartmentVisits, notifyLive, notifyPassHolder, notifyVisitorForDepartment, notifyVisitorForHost } from "@/lib/realtime/notify";
+import { departmentHostName, ensureVisitDepartment, resolveDepartment } from "@/lib/visits/department";
 import { everyWord, matchesEveryWord, phoneWords } from "@/lib/search/words";
 import { MAX_CODE_TRIES, PASS_EXIT_SELECT, canOverrideVisitExit, checkVisitExit, closeVisitPass, newVisitCode, notifyHost, resolveHost } from "@/lib/visits/passes";
 import {
@@ -362,10 +363,18 @@ export async function createRegisterEntry(registerKey: string, payload: RawPaylo
   }
   // Keys Book: the picked faculty / student's phone number and details, from their account
   if (def.key === "KEYS") await fillKeyHolder(result.data);
-  const host = def.visitHost && visitHost ? await resolveHost(visitHost) : null;
-  if (def.visitHost && visitHost && !host) return { error: "Choose the faculty / staff member from the list" };
+  // "dept:CSE": did not know whom to meet, so the whole department (like the Visitors Book)
+  const wantDept = typeof visitHost === "string" && visitHost.startsWith("dept:") ? visitHost.slice(5) : "";
+  const hostId = wantDept ? "" : visitHost;
+  const [host, dept] = def.visitHost
+    ? await Promise.all([hostId ? resolveHost(hostId) : null, wantDept ? resolveDepartment(wantDept) : null])
+    : [null, null];
+  if (def.visitHost && hostId && !host) return { error: "Choose the faculty / staff member from the list" };
+  if (def.visitHost && wantDept && !dept) return { error: "Choose the department from the list" };
   // A meeting only for someone coming in (not a record that starts with Out)
   const meeting = host && result.data.direction !== "OUT" ? host : null;
+  const deptMeeting = !meeting && dept && result.data.direction !== "OUT" ? dept : null;
+  if (deptMeeting) await ensureVisitDepartment();
 
   try {
     const recorder = await recorderLookup;
@@ -380,11 +389,11 @@ export async function createRegisterEntry(registerKey: string, payload: RawPaylo
     };
     // Most records: one insert (a transaction costs extra round trips to the
     // database on every save). With a meeting, both are saved together.
-    const entry = !(meeting && def.visitHost)
+    const entry = !((meeting || deptMeeting) && def.visitHost)
       ? await prisma.registerEntry.create({ data: record, select: { id: true } })
       : await prisma.$transaction(async (tx) => {
       const created = await tx.registerEntry.create({ data: record, select: { id: true } });
-      if (meeting && def.visitHost) {
+      if ((meeting || deptMeeting) && def.visitHost) {
         const v = def.visitHost;
         const text = (k?: string) => (k && typeof result.data[k] === "string" ? String(result.data[k]).trim() : "") || null;
         await tx.visitPass.create({
@@ -392,8 +401,9 @@ export async function createRegisterEntry(registerKey: string, payload: RawPaylo
           data: {
             registerEntryId: created.id,
             register: def.key,
-            hostProfileId: meeting.id,
-            hostName: meeting.name,
+            hostProfileId: meeting ? meeting.id : null,
+            hostName: meeting ? meeting.name : departmentHostName(deptMeeting!),
+            ...(meeting ? {} : { department: deptMeeting }),
             visitorName: text(v.visitorField) ?? "Visitor",
             visitorPhone: text(v.phoneField),
             purpose: text(v.purposeField),
@@ -404,10 +414,14 @@ export async function createRegisterEntry(registerKey: string, payload: RawPaylo
       return created;
     });
     revalidateRegisters(def.key);
+    const vf = def.visitHost?.visitorField;
+    const visitorName = vf && typeof result.data[vf] === "string" ? String(result.data[vf]) : "";
     if (meeting) {
       void notifyHost(meeting.id);
-      const vf = def.visitHost?.visitorField;
-      notifyVisitorForHost(meeting.id, vf && typeof result.data[vf] === "string" ? String(result.data[vf]) : "", entry.id);
+      notifyVisitorForHost(meeting.id, visitorName, entry.id);
+    } else if (deptMeeting) {
+      notifyVisitorForDepartment(deptMeeting, visitorName, entry.id);
+      notifyLive("reception");
     }
     return { success: true, id: entry.id };
   } catch (err: any) {
@@ -432,6 +446,8 @@ export async function completeRegisterEntry(entryId: string, payload: Completion
   if (await savedByToken(clientToken)) return { success: true as const, duplicate: true };
   const [access, canOverride] = await Promise.all([getRegisterAccess(user), canOverrideVisitExit(user)]);
   let metHost: string | null = null;
+  // A department visit nobody met yet: that department's "My visitors" lists reload after the exit
+  let deptPass: string | null = null;
 
   try {
     const res = await prisma.$transaction(async (tx) => {
@@ -471,6 +487,7 @@ export async function completeRegisterEntry(entryId: string, payload: Completion
           return { error: visitCheck.error, needsCode: true as const, locked: visitCheck.locked, triesLeft: visitCheck.triesLeft, canOverride, hostName: visitCheck.hostName };
         }
         if (visitCheck.passId) metHost = pass?.hostProfileId ?? null;
+        if (visitCheck.passId && pass && !pass.hostProfileId) deptPass = pass.id;
       }
 
       await tx.registerEntry.create({
@@ -490,6 +507,13 @@ export async function completeRegisterEntry(entryId: string, payload: Completion
     if ("success" in res) {
       revalidateRegisters(res.register);
       void notifyHost(metHost);
+      if (deptPass) {
+        const passId = deptPass;
+        void ensureVisitDepartment()
+          .then(() => prisma.visitPass.findUnique({ where: { id: passId }, select: { department: true } }))
+          .then((p) => notifyDepartmentVisits(p?.department))
+          .catch(() => {});
+      }
     }
     return res;
   } catch (err: any) {

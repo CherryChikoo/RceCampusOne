@@ -7,6 +7,7 @@
  */
 import { CheckCircle2, ConciergeBell, KeyRound, Lock, Users } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
+import { hostNameLabel } from "@/lib/visits/host-label";
 import type { Fact } from "@/components/registers/record-layout";
 import { formatTime } from "@/lib/utils";
 
@@ -44,18 +45,18 @@ export function MeetingChips({ meeting }: { meeting: MeetingInfo }) {
         meeting.locked ? (
           <span className="inline-flex max-w-full items-start gap-1.5 rounded-full bg-red-600 px-3 py-1 text-white">
             <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 break-words">{`${t("Code locked")} · ${t("Meeting: {name}", { name: meeting.hostName })}`}</span>
+            <span className="min-w-0 break-words">{`${t("Code locked")} · ${t("Meeting: {name}", { name: hostNameLabel(meeting.hostName, t) })}`}</span>
           </span>
         ) : (
           <span className="inline-flex max-w-full items-start gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-amber-800">
             <KeyRound className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 break-words">{`${t("Exit code needed")} · ${t("Meeting: {name}", { name: meeting.hostName })}`}</span>
+            <span className="min-w-0 break-words">{`${t("Exit code needed")} · ${t("Meeting: {name}", { name: hostNameLabel(meeting.hostName, t) })}`}</span>
           </span>
         )
       ) : (
         <span className="inline-flex max-w-full items-start gap-1.5 text-zinc-200">
           <Users className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
-          <span className="min-w-0 break-words">{t("Meeting: {name}", { name: meeting.hostName })}</span>
+          <span className="min-w-0 break-words">{t("Meeting: {name}", { name: hostNameLabel(meeting.hostName, t) })}</span>
         </span>
       )}
       {meeting.open && !meeting.needsCode && meeting.met && (
@@ -108,7 +109,7 @@ export function meetingFact(t: Translate, p: PassFacts | null | undefined): Fact
     text = t("Meeting completed");
     good = true;
   } else text = t("Meeting not marked completed");
-  return { label, value: `${p.hostName} · ${text}`, wide: true, tone: good ? "good" : "warn" };
+  return { label, value: `${hostNameLabel(p.hostName, t)} · ${text}`, wide: true, tone: good ? "good" : "warn" };
 }
 
 /** "Attended at Reception" line (only when Reception recorded something) */

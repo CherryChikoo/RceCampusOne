@@ -2,6 +2,7 @@
 import { ThemedSelect } from "@/components/ui/themed-select";
 import { DateField } from "@/components/ui/date-field";
 import { useT } from "@/components/providers/language-provider";
+import { hostNameLabel } from "@/lib/visits/host-label";
 
 import { useEffect, useRef, useState } from "react";
 import { useCamera } from "@/components/ui/camera-capture";
@@ -2212,7 +2213,13 @@ export function RegisterForm({
           <label htmlFor="rf-visit-host" className="field-label flex items-center gap-1.5 text-sm font-medium text-zinc-200">
             <KeyRound className="h-4 w-4 text-orange-500" aria-hidden="true" /> {t("Meeting (faculty / staff)")}
           </label>
-          <HostPicker id="rf-visit-host" value={visitHost} onChange={setVisitHost} />
+          <HostPicker
+            id="rf-visit-host"
+            value={visitHost.startsWith("dept:") ? "" : visitHost}
+            onChange={setVisitHost}
+            department={visitHost.startsWith("dept:") ? visitHost.slice(5) : ""}
+            onDepartmentChange={(d) => setVisitHost(d ? `dept:${d}` : "")}
+          />
         </div>
       )}
 
@@ -2676,7 +2683,7 @@ export function CloseRecordForm({
       {asAdmin && (
         <p className="rounded-2xl bg-orange-50 px-4 py-3 text-sm font-medium leading-relaxed text-orange-800 ring-1 ring-inset ring-orange-200">
           {visit
-            ? t("Closed by Admin. The visit with {host} also ends; no exit code is needed.", { host: visit.hostName })
+            ? t("Closed by Admin. The visit with {host} also ends; no exit code is needed.", { host: hostNameLabel(visit.hostName, t) })
             : t("Closed by Admin. Security sees who closed it, with your remark.")}
         </p>
       )}

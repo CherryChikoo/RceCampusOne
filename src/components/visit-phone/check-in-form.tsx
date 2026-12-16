@@ -549,8 +549,9 @@ export function CheckInForm({ token }: { token: string }) {
         if (f.type === "phone" && v && !PHONE_RE.test(v)) return fail(`${t(f.label)}: ${t("Enter a valid phone number (10–15 digits)")}`, `a-${f.key}`);
       }
       if (!meeting.kind && hosts.length > 0) return fail("Choose who you are meeting", "v-meeting");
-      host = meeting.kind === "HOST" ? hosts.find((h) => h.id === meeting.hostId) : undefined;
-      if (meeting.kind === "HOST" && !host) return fail("Choose the person you are meeting from the list", "v-host");
+      host = meeting.kind === "HOST" && !meeting.byDept ? hosts.find((h) => h.id === meeting.hostId) : undefined;
+      dept = meeting.kind === "HOST" && meeting.byDept ? meeting.dept ?? "" : "";
+      if (meeting.kind === "HOST" && !host && !dept) return fail(meeting.byDept ? "Choose the department" : "Choose the person you are meeting from the list", "v-host");
       data = Object.fromEntries(ADMISSION_FIELDS.map((f) => [f.key, (admission[f.key] ?? "").trim()]));
       typedName = (admission.parentName ?? "").trim();
     }
@@ -1204,7 +1205,7 @@ function HostSelect({
   setMeeting: React.Dispatch<React.SetStateAction<Meeting>>;
   hosts: VisitHost[];
   kindHost?: boolean;
-  /** Offer "Don't know whom to meet? Choose the department" (the Visitors Book only) */
+  /** Offer "Don't know whom to meet? Choose the department" */
   allowDept?: boolean;
 }) {
   const t = useT();
@@ -1325,7 +1326,7 @@ function MeetingChoice({
           <label htmlFor="v-host" className={labelCls}>
             {t("Name")}
           </label>
-          <HostSelect meeting={meeting} setMeeting={setMeeting} hosts={groupHosts} allowDept={false} />
+          <HostSelect meeting={meeting} setMeeting={setMeeting} hosts={groupHosts} />
         </div>
       )}
 

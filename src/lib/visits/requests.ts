@@ -436,12 +436,14 @@ async function cleanVisitorsForm(raw: unknown, hostId: string | null, hostDept: 
 }
 
 /** Admission Book: checked exactly like Security's own form (date / times are set at Accept) */
-async function cleanAdmissionForm(raw: unknown): Promise<CleanForm | { error: string }> {
+async function cleanAdmissionForm(raw: unknown, hostDept: string | null): Promise<CleanForm | { error: string }> {
   const fields = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const res = await validateNewRecord(ADMISSION_DEF, { fields, direction: "IN" }, async () => null);
   if ("error" in res) return { error: res.error };
   const data: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(res.data)) if (!ADMISSION_SERVER_KEYS.has(k) && v !== null) data[k] = v;
+  // Did not know whom to meet: the department (kept beside the form's own fields, like the Visitors Book)
+  if (hostDept) data.hostDepartment = hostDept;
   return { data, name: String(res.data.parentName ?? ""), phone: String(res.data.parentMobile ?? "") };
 }
 
@@ -470,12 +472,12 @@ export async function submitVisitRequest(body: unknown): Promise<SubmitResult> {
   if (!token.ok) return { ok: false, error: token.error === "expired" ? "expired" : "invalid" };
 
   // A person wins over a department (the form clears one when the other is chosen)
-  const wantsDept = token.register === "VISITORS" && !hostProfileId && !!department;
+  const wantsDept = !hostProfileId && !!department;
   const dept = wantsDept ? await resolveDepartment(department) : null;
   if (wantsDept && !dept) return { ok: false, error: "Choose the department from the list" };
 
   const form =
-    token.register === "VISITORS" ? await cleanVisitorsForm(data, hostProfileId || null, dept) : await cleanAdmissionForm(data);
+    token.register === "VISITORS" ? await cleanVisitorsForm(data, hostProfileId || null, dept) : await cleanAdmissionForm(data, dept);
   if ("error" in form) return { ok: false, error: form.error };
 
   const [host, guard] = await Promise.all([

@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { CheckCircle2, ClipboardCheck, DoorOpen, KeyRound, Loader2, UserRound } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
+import { hostNameLabel } from "@/lib/visits/host-label";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState, Modal, StatCard } from "@/components/ui/primitives";
@@ -79,7 +80,7 @@ function VisitCard({ v, onAttend }: { v: ReceptionVisit; onAttend?: (v: Receptio
           <div className="col-span-2 min-w-0">
             <dt className="text-xs font-semibold text-zinc-400 sm:text-sm">{t("Came to meet")}</dt>
             <dd className="break-words font-semibold text-zinc-100">
-              {v.hostName}
+              {hostNameLabel(v.hostName, t)}
               {v.hostDepartment ? <span className="font-normal text-zinc-400"> · {v.hostDepartment}</span> : null}
             </dd>
             {v.deptRequest && (
@@ -191,7 +192,7 @@ function AttendDialog({ visit, onClose, onSaved }: { visit: ReceptionVisit | nul
           <div className="flex justify-center">
             <CodeDigits code={code} />
           </div>
-          <p className="text-sm text-zinc-400">{t("{name} is told what happened.", { name: visit.hostName })}</p>
+          <p className="text-sm text-zinc-400">{t("{name} is told what happened.", { name: hostNameLabel(visit.hostName, t) })}</p>
           <Button type="button" className="h-12 w-full text-base" onClick={onClose}>
             {t("Done")}
           </Button>
@@ -201,7 +202,7 @@ function AttendDialog({ visit, onClose, onSaved }: { visit: ReceptionVisit | nul
           <div className="min-w-0 rounded-2xl bg-zinc-950 p-3">
             <p className="break-words text-lg font-semibold text-zinc-100">{visit.visitorName}</p>
             <p className="text-base text-zinc-400">
-              {t("Came to meet")} <span className="font-semibold text-zinc-200">{visit.hostName}</span>
+              {t("Came to meet")} <span className="font-semibold text-zinc-200">{hostNameLabel(visit.hostName, t)}</span>
             </p>
           </div>
           <fieldset className="space-y-2">
