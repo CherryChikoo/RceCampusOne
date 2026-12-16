@@ -277,6 +277,18 @@ export async function saveVipGuest(input: VipGuestInput, id?: string) {
     const read = readInput(input);
     if ("error" in read) return read;
     const met = input?.stage === "MET";
+    // Save pressed again after a slow answer (the first save did go through): the same guest is
+    // returned, not added twice — same host, guest name and start time in the last 15 minutes
+    const twin = await prisma.vipGuest.findFirst({
+      where: {
+        hostId: user.profileId,
+        guestName: read.data.guestName,
+        visitAt: read.data.visitAt as Date,
+        cancelledAt: null,
+        createdAt: { gte: new Date(Date.now() - 15 * 60_000) },
+      },
+    });
+    if (twin) return { success: true as const, id: twin.id, guest: (await shape([twin], { id: user.profileId, name: user.name }))[0] };
     const made = await prisma.vipGuest.create({ data: { ...read.data, hostId: user.profileId, ...(met ? { leftAt: metLeftAt(read.data) } : {}) } });
     notifyLive(VIP_TOPIC);
     // Already met and gone: kept on record, no alert for the guards

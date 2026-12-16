@@ -21,7 +21,7 @@ import { SlideTabs } from "@/components/ui/slide-tabs";
 import { Time12Input } from "@/components/ui/time-field";
 import { ThemedSelect } from "@/components/ui/themed-select";
 import { useDebounced } from "@/hooks/use-paged-list";
-import { forgetGateData, prefetchGateData, seedGateData, useGateData } from "@/lib/gate-cache";
+import { forgetGateData, peekGateData, prefetchGateData, seedGateData, useGateData } from "@/lib/gate-cache";
 import { dt } from "@/components/ui/data-table";
 import { callGate } from "@/lib/gate-call";
 import { istDateString } from "@/lib/time/ist";
@@ -453,13 +453,14 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
     setBusy(true);
     try {
       const data = mode === "DAYS" ? { ...f, durationMin: daysMin } : f;
-      const res = (await callGate("saveVipGuest", editing ? [data, editing.id] : [data], 15_000)) as Done;
+      // Up to 30 s (a slow first save still finishes); pressing Save again never adds the guest twice (the server checks)
+      const res = (await callGate("saveVipGuest", editing ? [data, editing.id] : [data], 30_000)) as Done;
       if ("error" in res) {
         if (res.field) setBad({ field: res.field, text: t(res.error) });
         else setError(t(res.error));
       } else onSaved(editing ? t("Changes saved. Security sees them now.") : t("VIP guest added. Security sees the details now."), res.guest);
     } catch {
-      setError(t("Could not save. Check the connection and try again."));
+      setError(t("No answer yet. Press Save again: the guest is never added twice."));
     } finally {
       setBusy(false);
     }
@@ -922,17 +923,18 @@ export function VipHostPage({ manage, canAdd = true }: { manage: boolean; canAdd
           setFormOpen(false);
           setNote({ tone: "success", text: msg });
           // The saved guest shows in the list at once (no waiting for a second load)
-          const openList = tab === "OPEN" && page === 1 && res ? res : null;
+          const openList = tab === "OPEN" && page === 1 && res ? res : peekGateData<ListResult>("vip-mine|OPEN|1") ?? null;
+          const openOk = openList && "success" in openList ? openList : null;
           forgetGateData("vip-mine|");
-          if (openList && guest) {
-            const others = openList.guests.filter((x) => x.id !== guest.id);
-            const isNew = others.length === openList.guests.length;
+          if (openOk && guest) {
+            const others = openOk.guests.filter((x) => x.id !== guest.id);
+            const isNew = others.length === openOk.guests.length;
             const keep = !guest.leftAt && !guest.cancelledAt;
-            const size = openList.pageSize || 20;
+            const size = openOk.pageSize || 20;
             const guests = (keep ? [...others, guest] : others).sort((x, y) => x.visitAt.localeCompare(y.visitAt)).slice(0, size);
-            const total = openList.total + (keep && isNew ? 1 : 0) - (!keep && !isNew ? 1 : 0);
-            // Only when page 1 is still complete (rows from page 2 are not loaded here): else a fresh load
-            if (guests.length >= Math.min(size, total)) seedGateData("vip-mine|OPEN|1", { ...openList, guests, total }, Date.now());
+            const total = openOk.total + (keep && isNew ? 1 : 0) - (!keep && !isNew ? 1 : 0);
+            // Page 1 shown at once; when a row from page 2 would be needed to fill it, it is checked again quietly
+            seedGateData("vip-mine|OPEN|1", { ...openOk, guests, total }, guests.length >= Math.min(size, total) ? Date.now() : 0);
           }
           setTab("OPEN");
           setPage(1);

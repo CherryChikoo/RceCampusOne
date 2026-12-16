@@ -1866,6 +1866,7 @@ export const te: Record<string, string> = {
   "Coolie list": "కూలీల జాబితా",
   "No VIP guests today.": "ఈరోజు VIP అతిథులు లేరు.",
   "No VIP guests on this day.": "ఈ రోజున VIP అతిథులు లేరు.",
+  "No answer yet. Press Save again: the guest is never added twice.": "ఇంకా సమాధానం రాలేదు. మళ్లీ సేవ్ నొక్కండి: అతిథి రెండుసార్లు చేరరు.",
   "Allow staff": "స్టాఫ్‌కు అనుమతి ఇవ్వండి",
   "Type a name or email to find staff.": "స్టాఫ్‌ను వెతకడానికి పేరు లేదా ఈమెయిల్ టైప్ చేయండి.",
   "No other staff allowed yet. Search to allow someone.": "ఇంకా వేరే స్టాఫ్‌కు అనుమతి లేదు. వెతికి అనుమతి ఇవ్వండి.",

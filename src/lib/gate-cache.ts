@@ -108,6 +108,11 @@ export function seedGateData(key: string, data: unknown, loadedAt: number, topic
   if (!store.has(key)) store.set(key, { data, at: Math.min(loadedAt, Date.now()), topics });
 }
 
+/** The copy already on this phone for a key (or undefined), without loading */
+export function peekGateData<T>(key: string): T | undefined {
+  return store.get(key)?.data as T | undefined;
+}
+
 /** Forget cached data whose key starts with `prefix` (after this screen changed it). */
 export function forgetGateData(prefix: string) {
   for (const key of [...store.keys()]) {
