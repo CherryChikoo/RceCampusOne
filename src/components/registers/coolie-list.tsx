@@ -10,8 +10,10 @@
  * ping), so this page adds no new reads; marking is one small write.
  */
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Ban, ChevronRight, HardHat, UserPlus, Users } from "lucide-react";
+import { Ban, ChevronRight, FileText, HardHat, Plus, UserPlus, UserRound, Users } from "lucide-react";
+import { Modal } from "@/components/ui/primitives";
 import { useT } from "@/components/providers/language-provider";
 import { GoBackButton } from "@/components/ui/go-back-button";
 import { SearchBox } from "@/components/ui/search-box";
@@ -19,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { nameMatches } from "@/lib/i18n/translit";
 import { coolieKey } from "@/lib/registers/inside-key";
 import { NewSirosPersonDialog, NoBadge, SirosPersonDialog, prefetchSirosPerson, useSirosPeople } from "./siros-people";
+import type { SirosPerson } from "@/server/actions/siros-people";
 import { PhotoInput } from "./register-form";
 import { rememberOpenedRegister } from "@/lib/registers/last-opened";
 
@@ -33,8 +36,8 @@ export function CoolieListPage() {
   const [kind, setKind] = useState<"ALL" | "COOLIE" | "CONTRACTOR">("ALL");
   const [limit, setLimit] = useState(PAGE);
   const [openNo, setOpenNo] = useState<number | null>(null);
-  // Registering a new coolie / contractor (the same form as the coolie books)
-  const [newKind, setNewKind] = useState<"COOLIE" | "CONTRACTOR" | null>(null);
+  // "+": Coolie or Contractor, then the same new-person form as the coolie books
+  const [adding, setAdding] = useState(false);
   const people = data?.people ?? [];
   const off = people.filter((p) => p.notWorking);
   const working = people.filter((p) => !p.notWorking);
@@ -55,29 +58,12 @@ export function CoolieListPage() {
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-500/15 text-orange-600">
           <Users className="h-6 w-6" aria-hidden="true" />
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="text-xl font-bold leading-tight text-zinc-100 sm:text-2xl">{t("Coolie list")}</h1>
           <p className="text-sm text-zinc-500">{t("Tap a name for details.")}</p>
         </div>
-      </div>
-
-      {/* Add a new coolie / contractor: photo, name, gender or phone; the number is given at once */}
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => setNewKind("COOLIE")}
-          className="flex min-h-14 min-w-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#ff6a55] to-[#d23420] px-3 py-2 text-center text-[15px] font-bold leading-tight text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-12px_rgba(207,62,37,0.8)] transition-[filter,transform] hover:brightness-105 active:scale-[0.98] sm:text-base"
-        >
-          <UserPlus className="h-5 w-5 shrink-0 max-[379px]:hidden" aria-hidden="true" />
-          <span className="min-w-0 [overflow-wrap:normal]">{t("Add coolie")}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setNewKind("CONTRACTOR")}
-          className="flex min-h-14 min-w-0 items-center justify-center gap-2 rounded-2xl border-[1.5px] border-sky-600/50 bg-white px-3 py-2 text-center text-[15px] font-bold leading-tight text-sky-800 shadow-card transition-[background-color,transform] hover:bg-sky-50 active:scale-[0.98] sm:text-base"
-        >
-          <HardHat className="h-5 w-5 shrink-0 max-[379px]:hidden" aria-hidden="true" />
-          <span className="min-w-0 [overflow-wrap:normal]">{t("Add contractor")}</span>
+        <button type="button" onClick={() => setAdding(true)} aria-label={t("Add coolie or contractor")} className={plusCls}>
+          <Plus className="h-5 w-5" />
         </button>
       </div>
 
@@ -210,10 +196,9 @@ export function CoolieListPage() {
         </>
       )}
 
-      <NewSirosPersonDialog
-        kind={newKind}
-        renderPhoto={(v, onPhoto) => <PhotoInput id="cl-siros-new-photo" value={v} onChange={onPhoto} registerKey="SIROS_DAILY_LABOUR" label={t("Photo")} required />}
-        onClose={() => setNewKind(null)}
+      <AddSirosPerson
+        open={adding}
+        onClose={() => setAdding(false)}
         onRegistered={(p) => {
           // Show the new person in the list (it reloads by itself from the live update)
           setTab("working");
@@ -231,23 +216,117 @@ export function CoolieListPage() {
   );
 }
 
-/** Registers screen (Labour): opens the Coolie list */
+const plusCls =
+  "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_16px_-10px_rgba(210,52,32,0.75)] transition-transform active:scale-95";
+
+const choiceCls =
+  "flex min-h-[5.5rem] w-full items-center gap-4 rounded-3xl border-2 px-5 text-left shadow-card transition-transform active:scale-[0.98]";
+
+/** "+": Coolie or Contractor first, then the new-person form (photo, name, gender or phone; the number at once) */
+function AddSirosPerson({ open, onClose, onRegistered }: { open: boolean; onClose: () => void; onRegistered?: (p: SirosPerson) => void }) {
+  const t = useT();
+  const [kind, setKind] = useState<"COOLIE" | "CONTRACTOR" | null>(null);
+  return (
+    <>
+      <Modal open={open && !kind} onClose={onClose} title={t("Add coolie or contractor")} className="max-w-md">
+        <div className="grid grid-cols-1 gap-3">
+          <button type="button" onClick={() => setKind("COOLIE")} className={cn(choiceCls, "border-orange-500/60 bg-orange-500/10")}>
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
+              <UserRound className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1 text-xl font-bold leading-tight text-[#b4321f]">{t("Coolie")}</span>
+          </button>
+          <button type="button" onClick={() => setKind("CONTRACTOR")} className={cn(choiceCls, "border-sky-500/60 bg-sky-500/10")}>
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-sky-400 to-sky-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
+              <HardHat className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1 text-xl font-bold leading-tight text-sky-800">{t("Contractor")}</span>
+          </button>
+        </div>
+      </Modal>
+      <NewSirosPersonDialog
+        kind={open ? kind : null}
+        renderPhoto={(v, onPhoto) => <PhotoInput id="cl-siros-new-photo" value={v} onChange={onPhoto} registerKey="SIROS_DAILY_LABOUR" label={t("Photo")} required />}
+        onClose={() => {
+          setKind(null);
+          onClose();
+        }}
+        onRegistered={(p) => onRegistered?.(p)}
+      />
+    </>
+  );
+}
+
+/** Registers screen (Labour): a tap asks Add new or Old records (the Coolie list); "+" adds straight away */
 export function CoolieListTile() {
   const t = useT();
+  const router = useRouter();
+  const [choice, setChoice] = useState(false);
+  const [adding, setAdding] = useState(false);
+  // The count shows once the choice is open (the same cached list the coolie books use)
+  const data = useSirosPeople(choice);
   return (
     <li data-register-row="COOLIE_LIST" className="relative min-w-0 rounded-3xl transition-colors duration-700 [contain:layout]">
       <Link
         href="/security/coolies"
         prefetch={true}
-        onClick={() => rememberOpenedRegister("COOLIE_LIST")}
-        className="flex h-full min-h-[8.5rem] flex-col gap-2 rounded-3xl border-[1.5px] border-orange-500/25 bg-zinc-900 p-3.5 shadow-card transition-[background-color,transform] hover:bg-zinc-950 active:scale-[0.98]"
+        onClick={(e) => {
+          e.preventDefault();
+          rememberOpenedRegister("COOLIE_LIST");
+          setChoice(true);
+        }}
+        className="group flex h-full flex-col gap-2.5 rounded-3xl border border-zinc-800/80 bg-white p-4 shadow-card transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-orange-500/30 hover:shadow-[0_18px_34px_-24px_rgba(207,62,37,0.55)] active:translate-y-0 active:scale-[0.99] sm:p-5"
       >
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-500/15 text-orange-600">
-          <Users className="h-6 w-6" aria-hidden="true" />
+        <span className="flex items-center gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-500/15 text-orange-600 ring-1 ring-inset ring-white/60">
+            <Users className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-zinc-100">{t("Coolie list")}</span>
+          <span className="h-10 w-10 shrink-0" aria-hidden="true" />
         </span>
-        <span className="text-balance break-words text-base font-bold leading-snug text-zinc-100 [hyphens:manual] sm:text-lg">{t("Coolie list")}</span>
-        <span className="text-sm text-zinc-500">{t("Add, edit details, mark not working")}</span>
+        <span className="line-clamp-2 text-[13px] leading-relaxed text-zinc-500">{t("Add, edit details, mark not working")}</span>
       </Link>
+      <button
+        type="button"
+        onClick={() => setAdding(true)}
+        aria-label={`${t("Add coolie or contractor")} — ${t("Coolie list")}`}
+        className={cn(plusCls, "absolute right-4 top-[18px] sm:right-5 sm:top-[22px]")}
+      >
+        <Plus className="h-[18px] w-[18px]" />
+      </button>
+
+      <Modal open={choice} onClose={() => setChoice(false)} title={t("Coolie list")} className="max-w-md">
+        <div className="grid grid-cols-1 gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setChoice(false);
+              setAdding(true);
+            }}
+            className={cn(choiceCls, "border-orange-500/60 bg-orange-500/10")}
+          >
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
+              <UserPlus className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1 text-xl font-bold leading-tight text-[#b4321f]">{t("Add new")}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setChoice(false);
+              router.push("/security/coolies");
+            }}
+            className={cn(choiceCls, "border-zinc-600 bg-zinc-900")}
+          >
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-500/15 text-orange-600">
+              <FileText className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1 text-xl font-bold leading-tight text-zinc-100">{t("Old records")}</span>
+            {data && <span className="rounded-full bg-zinc-800 px-3 py-1 text-lg font-bold tabular-nums text-zinc-100">{data.people.length}</span>}
+          </button>
+        </div>
+      </Modal>
+      <AddSirosPerson open={adding} onClose={() => setAdding(false)} />
     </li>
   );
 }

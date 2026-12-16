@@ -1911,6 +1911,8 @@ export const te: Record<string, string> = {
   "Allow staff": "స్టాఫ్‌కు అనుమతి ఇవ్వండి",
   "Type a name or email to find staff.": "స్టాఫ్‌ను వెతకడానికి పేరు లేదా ఈమెయిల్ టైప్ చేయండి.",
   "No other staff allowed yet. Search to allow someone.": "ఇంకా వేరే స్టాఫ్‌కు అనుమతి లేదు. వెతికి అనుమతి ఇవ్వండి.",
+  "Add new": "కొత్తది జోడించండి",
+  "Add coolie or contractor": "కూలీ లేదా కాంట్రాక్టర్‌ను జోడించండి",
   "Add contractor": "కాంట్రాక్టర్‌ను జోడించండి",
   "Add, edit details, mark not working": "జోడించండి, వివరాలు మార్చండి, పని చేయడం లేదని గుర్తించండి",
   "Edit details, mark not working": "వివరాలు మార్చండి, పని చేయడం లేదని గుర్తించండి",
