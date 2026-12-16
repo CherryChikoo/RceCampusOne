@@ -49,9 +49,10 @@ export function StudentShell({
   return (
     <div className="min-h-[100dvh] flex flex-col bg-zinc-950 text-zinc-100">
       <header className="sticky top-0 z-30 px-3 pt-3">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 rounded-[22px] glass shadow-card px-3 sm:px-4 py-2.5">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 min-[420px]:gap-3 rounded-[22px] glass shadow-card px-3 sm:px-4 py-2.5">
           <Link href="/student" className="flex min-w-0 items-center gap-3 rounded-2xl">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-zinc-900 border border-zinc-800 shadow-card">
+            {/* Small phones: the four buttons leave room for the CampusOne name only, so the college mark hides */}
+            <span className="flex h-10 w-10 shrink-0 max-[419px]:hidden items-center justify-center rounded-2xl bg-zinc-900 border border-zinc-800 shadow-card">
               <Image src="/brand/logo-mark.webp" alt="Ramachandra College of Engineering" width={28} height={28} priority />
             </span>
             <div className="min-w-0">
@@ -62,7 +63,7 @@ export function StudentShell({
             </div>
           </Link>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 min-[420px]:gap-2">
           <NotificationBell />
           {/* Settings: its own button */}
           <Link
