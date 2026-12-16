@@ -109,8 +109,9 @@ function BrandMark({ compact = false, roleLine, phoneLogoOnly = false }: { compa
         className={cn(
           "flex flex-col overflow-hidden whitespace-nowrap min-w-0 ml-3 transition-[opacity,width,margin] duration-[500ms] ease-[cubic-bezier(0.22,0.61,0.36,1)]",
           compact && "lg:w-0 lg:opacity-0 lg:ml-0",
-          // Phones (Security): just the logo, so the buttons have room
-          phoneLogoOnly && "max-sm:hidden"
+          // Phones (Security): just the logo, so the buttons have room. Phones under 460px, every login:
+          // the name does not fit beside the menu, bell, settings and sign-out buttons, so only the logo shows
+          phoneLogoOnly ? "max-sm:hidden" : "max-[459px]:hidden"
         )}
       >
         {/* Just the name of the portal (the person's designation is in the top bar) */}
@@ -704,7 +705,7 @@ export function DashboardLayout({
 
           <div className="flex-1" />
 
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {simpleBar && <LanguageToggle />}
             <NotificationBell showTest={role !== "SECURITY"} />
             {/* Settings: its own button for every login (lights up on the Settings page) */}
@@ -718,7 +719,7 @@ export function DashboardLayout({
                     if (!onSettings && navItems.some((i) => i.href === settingsHref)) setPendingHref(settingsHref);
                   }}
                   className={cn(
-                    "flex h-11 w-11 items-center justify-center rounded-full border transition-colors",
+                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors",
                     onSettings
                       ? "border-orange-500/20 bg-orange-500/10 text-orange-400"
                       : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:bg-zinc-950 hover:text-zinc-200"
@@ -763,7 +764,7 @@ export function DashboardLayout({
               disabled={signingOut}
               aria-busy={signingOut}
               className={cn(
-                "flex h-10 w-10 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-xs font-medium text-zinc-300 hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-400 transition-colors disabled:opacity-60 disabled:cursor-wait",
+                "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-xs font-medium text-zinc-300 hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-400 transition-colors disabled:opacity-60 disabled:cursor-wait",
                 hasSidebar && "lg:hidden"
               )}
               title={t("Sign out")}

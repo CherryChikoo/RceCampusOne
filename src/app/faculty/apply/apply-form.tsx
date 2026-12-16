@@ -418,7 +418,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
         </Banner>
       )}
 
-      <div className="grid gap-4 sm:gap-5 lg:grid-flow-row-dense lg:grid-cols-5 lg:grid-rows-[auto_1fr]">
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-flow-row-dense lg:grid-cols-5 lg:grid-rows-[auto_1fr]">
       {/* Step 1: the request. Hidden (not removed) on step 2 so its fields still submit */}
       <div ref={step1Ref} className={step === 1 ? "contents" : "hidden"}>
 
@@ -837,24 +837,25 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
           <Textarea id="note" name="note" rows={2} maxLength={500} className="min-h-24 rounded-2xl px-4 py-3 text-[15px] font-medium" />
         </div>
         <div className="flex gap-3 border-t border-zinc-800 pt-5 sm:justify-end">
-          <Button type="button" variant="outline" size="lg" onClick={() => goStep(1)} disabled={loading} className="h-14 flex-1 text-base font-semibold sm:min-w-[140px] sm:flex-none">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {t("Go back")}
+          {/* Phones: just the arrow, so the Submit button gets the room (side by side they were wider than the screen) */}
+          <Button type="button" variant="outline" size="lg" onClick={() => goStep(1)} disabled={loading} aria-label={t("Go back")} className="h-14 w-14 shrink-0 px-0 text-base font-semibold sm:w-auto sm:min-w-[140px] sm:px-6">
+            <ArrowLeft className="h-5 w-5 sm:h-4 sm:w-4" aria-hidden="true" /> <span className="max-sm:hidden">{t("Go back")}</span>
           </Button>
           <Button
             type="submit"
             size="lg"
             disabled={loading}
-            className={cn("h-14 flex-[2] text-base font-semibold sm:min-w-[260px] sm:flex-none", emergency && "!bg-gradient-to-b !from-red-500 !to-red-700")}
+            className={cn("h-14 min-w-0 flex-1 text-base font-semibold sm:min-w-[260px] sm:flex-none", emergency && "!bg-gradient-to-b !from-red-500 !to-red-700")}
           >
             {loading ? (
               t("Submitting…")
             ) : emergency ? (
               <>
-                <Siren className="h-4 w-4" aria-hidden="true" /> {t("Get QR now")}
+                <Siren className="h-4 w-4 shrink-0" aria-hidden="true" /> <span className="truncate">{t("Get QR now")}</span>
               </>
             ) : (
               <>
-                {isLeave ? t("Submit request") : type === "EXIT" ? t("Submit exit request") : t("Submit entry request")} <Send className="h-4 w-4" aria-hidden="true" />
+                <span className="truncate">{isLeave ? t("Submit request") : type === "EXIT" ? t("Submit exit request") : t("Submit entry request")}</span> <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
               </>
             )}
           </Button>
