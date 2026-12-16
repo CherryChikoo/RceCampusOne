@@ -109,7 +109,7 @@ export function CoolieListPage() {
                 setLimit(PAGE);
               }}
               className={cn(
-                "flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 py-1 text-center text-[15px] font-bold leading-tight transition-colors sm:text-base",
+                "flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-center text-[15px] font-bold leading-tight transition-colors min-[420px]:min-h-12 min-[420px]:flex-row min-[420px]:gap-1.5 sm:text-base",
                 on ? "bg-orange-600 text-white shadow-sm" : "text-zinc-200 hover:bg-zinc-900"
               )}
             >
