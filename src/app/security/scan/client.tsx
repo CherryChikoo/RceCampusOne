@@ -410,8 +410,8 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
                   <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
                   <input
                     type="text"
-                    placeholder={t("Enter Roll Number or Token...")}
-                    aria-label={t("Enter Roll Number or Token...")}
+                    placeholder={t("Roll number or employee ID")}
+                    aria-label={t("Roll number or employee ID")}
                     value={manualToken}
                     onChange={(e) => setManualToken(e.target.value)}
                     onKeyDown={(e) => {
@@ -476,7 +476,9 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
             {verifyResult?.manualOverride && (
               <div role="alert" className="flex items-start gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm font-medium text-amber-600">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                {t("Found by roll number (no QR scanned). Verify the person's college ID card before allowing movement.")}
+                {verifyResult.isFaculty
+                  ? t("Found by employee ID (no QR scanned). Verify the person's college ID card before allowing movement.")
+                  : t("Found by roll number (no QR scanned). Verify the person's college ID card before allowing movement.")}
               </div>
             )}
 
@@ -488,7 +490,7 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-base font-bold leading-snug">
-                    {verifyResult.raisedBy.noPhone ? t("No QR — student has no phone") : t("Pass raised by staff")}
+                    {verifyResult.raisedBy.noPhone ? (verifyResult.isFaculty ? t("No QR — faculty has no phone") : t("No QR — student has no phone")) : t("Pass raised by staff")}
                   </span>
                   <span className="block text-sm font-semibold leading-snug text-white/90">
                     {t("Raised by {name} ({role})", { name: verifyResult.raisedBy.name, role: t(verifyResult.raisedBy.role) })}

@@ -363,10 +363,34 @@ export function notifyRaisedFor(permissionId: string, raiserLabel: string, raise
               mentors: { select: { faculty: { select: { profile: { select: { ...profileSel, active: true } } } } } },
             },
           },
+          faculty: { select: { profile: { select: { id: true, userId: true, role: true } } } },
         },
       });
-      const s = pass?.student;
-      if (!pass || !s) return;
+      if (!pass) return;
+      // A faculty member's pass (raised by their HOD, the Dean or the Principal): always approved at once
+      const fp = !pass.student ? pass.faculty?.profile : null;
+      if (fp) {
+        await sendMessages([{ topic: personalTopic(fp.userId), topics: [`pass:${pass.id}`] }]);
+        const fday = shortDate(pass.exitDate);
+        await saveNotifications(
+          [
+            {
+              profileId: fp.id,
+              userId: fp.userId,
+              link: passLinkFor(fp.role),
+              kind: "pass",
+              level: "IMPORTANT",
+              title: `Pass approved — raised for you by ${raiserLabel}`,
+              body: [fday ? `For ${fday}` : "", "show your QR (or your employee ID) at the gate"].filter(Boolean).join(" · "),
+              dedupeKey: `pass:${pass.id}:APPROVED`,
+            },
+          ],
+          pingUsers
+        );
+        return;
+      }
+      const s = pass.student;
+      if (!s) return;
       await sendMessages([{ topic: personalTopic(s.profile.userId), topics: [`pass:${pass.id}`] }]);
       const day = shortDate(pass.exitDate);
       const approved = pass.status === "APPROVED";

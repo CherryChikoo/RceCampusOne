@@ -25,7 +25,9 @@ import { getDepartmentVariants } from "@/lib/constants";
 import { permissionRequestSchema, APPROVAL_EXPIRY_MINUTES } from "@/lib/validation/schemas";
 import { resolveStudentApprover } from "@/lib/permissions/approver";
 import { isShortNotice, mentorStepFor } from "@/lib/permissions/mentor";
-import { resolveStudentActivePass } from "@/lib/permissions/auto-expire";
+import { resolveFacultyActivePass, resolveStudentActivePass } from "@/lib/permissions/auto-expire";
+import { deanCanApprove, principalCanApprove } from "@/server/approvable-scope";
+import { parseFacultyPassInput } from "@/lib/passes/faculty-pass-input";
 import { closeAllSupersededTrips } from "@/lib/passes/close-trips";
 import { exitQrExpiresAt, OPEN_TRIP_WHERE } from "@/lib/passes/return-scan";
 import { generateQrToken } from "@/lib/qr/token";
@@ -46,18 +48,28 @@ type Raiser = {
   facultyId: string | null;
   wardenId: string | null;
   deptVariants: string[];
+  /** Faculty passes this login approves: HOD (department), the approving Dean or Principal (all); null = none */
+  facultyApprover: "FACULTY_ADMIN" | "DEAN" | "DIRECTOR" | null;
 };
 
 async function getRaiser(user: AuthUser): Promise<Raiser | null> {
   if (user.role === "WARDEN") {
     const w = await prisma.warden.findUnique({ where: { profileId: user.profileId }, select: { id: true, profile: { select: { name: true } } } });
-    return w ? { user, name: w.profile.name, facultyId: null, wardenId: w.id, deptVariants: [] } : null;
+    return w ? { user, name: w.profile.name, facultyId: null, wardenId: w.id, deptVariants: [], facultyApprover: null } : null;
   }
-  const f = await prisma.faculty.findUnique({ where: { profileId: user.profileId }, select: { id: true, department: true, profile: { select: { name: true } } } });
+  const f = await prisma.faculty.findUnique({ where: { profileId: user.profileId }, select: { id: true, department: true, maxApprovals: true, profile: { select: { name: true } } } });
   if (!f) return null;
   // Department students: faculty and HODs only (Deans / Directors: their mentees only)
   const deptVariants = user.role === "FACULTY" || user.role === "FACULTY_ADMIN" ? getDepartmentVariants(f.department) : [];
-  return { user, name: f.profile.name, facultyId: f.id, wardenId: null, deptVariants };
+  const facultyApprover =
+    user.role === "FACULTY_ADMIN" && deptVariants.length
+      ? "FACULTY_ADMIN"
+      : user.role === "DEAN" && deanCanApprove(f)
+        ? "DEAN"
+        : user.role === "DIRECTOR" && principalCanApprove(f)
+          ? "DIRECTOR"
+          : null;
+  return { user, name: f.profile.name, facultyId: f.id, wardenId: null, deptVariants, facultyApprover };
 }
 
 /** The students this login may raise a pass for */
@@ -68,6 +80,16 @@ function raiseWhere(r: Raiser): Prisma.StudentWhereInput {
   if (r.deptVariants.length) parts.push({ department: { in: r.deptVariants } });
   return parts.length ? { OR: parts } : { id: "__none__" };
 }
+
+/** The faculty this login may raise a pass for (only faculty logins need gate passes; never themselves) */
+function facultyReach(r: Raiser): Prisma.FacultyWhereInput | null {
+  if (!r.facultyApprover) return null;
+  const base: Prisma.FacultyWhereInput = { profile: { role: "FACULTY", active: true }, ...(r.facultyId ? { id: { not: r.facultyId } } : {}) };
+  return r.facultyApprover === "FACULTY_ADMIN" ? { ...base, department: { in: r.deptVariants } } : base;
+}
+
+/** "HOD", "Dean", "Principal" as the faculty pass shows it */
+const facultyRaiserLabel = (a: NonNullable<Raiser["facultyApprover"]>) => (a === "FACULTY_ADMIN" ? "HOD" : a === "DEAN" ? "Dean" : "Principal");
 
 const isMentorOf = (r: Raiser, s: { facultyId: string | null; mentors: { facultyId: string }[] }) =>
   !!r.facultyId && (s.facultyId === r.facultyId || s.mentors.some((m) => m.facultyId === r.facultyId));
@@ -95,6 +117,8 @@ function roleLabel(r: Raiser, mentor: boolean): string {
 const photoOf = (p: { id: string; avatarUpdatedAt: Date | null }) => (p.avatarUpdatedAt ? `/avatar/${p.id}?v=${new Date(p.avatarUpdatedAt).getTime()}` : null);
 
 export type RaiseTarget = {
+  /** A student, or a faculty member (HOD / Dean / Principal raising for faculty) */
+  kind: "STUDENT" | "FACULTY";
   id: string;
   name: string;
   roll: string;
@@ -109,6 +133,8 @@ export type RaiseTarget = {
   outcome: Outcome;
   /** HOD / Warden name the pass goes to (when not approved at once) */
   approverName: string | null;
+  /** Faculty: their designation */
+  designation?: string | null;
 };
 
 const TARGET_SELECT = {
@@ -125,19 +151,31 @@ export async function searchRaiseTargets(query: string): Promise<{ results: Rais
   const raiser = await getRaiser(user);
   if (!raiser) return { error: "Your staff record was not found. Contact the administrator." };
 
-  const rows = await prisma.student.findMany({
-    where: {
-      AND: [
-        raiseWhere(raiser),
-        { profile: { active: true } },
-        everyWord(q, (w) => [{ studentRoll: containsText(w) }, { profile: { name: containsText(w) } }]),
-      ],
-    },
-    orderBy: [{ studentRoll: "asc" }],
-    take: 8,
-    select: TARGET_SELECT,
-  });
-  if (!rows.length) return { results: [] };
+  const fReach = facultyReach(raiser);
+  const [rows, staff] = await Promise.all([
+    prisma.student.findMany({
+      where: {
+        AND: [
+          raiseWhere(raiser),
+          { profile: { active: true } },
+          everyWord(q, (w) => [{ studentRoll: containsText(w) }, { profile: { name: containsText(w) } }]),
+        ],
+      },
+      orderBy: [{ studentRoll: "asc" }],
+      take: 8,
+      select: TARGET_SELECT,
+    }),
+    fReach
+      ? prisma.faculty.findMany({
+          where: { AND: [fReach, everyWord(q, (w) => [{ employeeId: containsText(w) }, { profile: { name: containsText(w) } }])] },
+          orderBy: [{ profile: { name: "asc" } }],
+          take: 6,
+          select: { id: true, employeeId: true, department: true, designation: true, profile: { select: { id: true, name: true, avatarUpdatedAt: true } } },
+        })
+      : Promise.resolve([]),
+  ]);
+  const facultyResults = staff.length ? await facultyTargets(staff) : [];
+  if (!rows.length) return { results: facultyResults };
 
   const ids = rows.map((r) => r.id);
   const [busy, approvers] = await Promise.all([
@@ -155,9 +193,10 @@ export async function searchRaiseTargets(query: string): Promise<{ results: Rais
   }
 
   return {
-    results: rows.map((s, i) => {
+    results: rows.map((s, i): RaiseTarget => {
       const a = approvers[i];
       return {
+        kind: "STUDENT" as const,
         id: s.id,
         name: s.profile.name,
         roll: s.studentRoll,
@@ -171,8 +210,128 @@ export async function searchRaiseTargets(query: string): Promise<{ results: Rais
         outcome: outcomeFor(raiser, s),
         approverName: a.ok ? a.approver.name : null,
       };
-    }),
+    }).concat(facultyResults),
   };
+}
+
+/** Faculty search results with their current pass (a pending / approved pass, or out on one, blocks a new one) */
+async function facultyTargets(staff: { id: string; employeeId: string | null; department: string | null; designation: string | null; profile: { id: string; name: string; avatarUpdatedAt: Date | null } }[]): Promise<RaiseTarget[]> {
+  const busy = await prisma.permission.findMany({
+    where: { facultyId: { in: staff.map((x) => x.id) }, OR: [{ status: { in: ["PENDING", "APPROVED"] } }, OPEN_TRIP_WHERE] },
+    select: { facultyId: true, status: true },
+  });
+  const activeOf = new Map<string, RaiseTarget["active"]>();
+  for (const b of busy) {
+    if (!b.facultyId) continue;
+    const v = b.status === "EXITED" ? "OUT" : (b.status as "PENDING" | "APPROVED");
+    if (!activeOf.has(b.facultyId) || v === "OUT") activeOf.set(b.facultyId, v);
+  }
+  return staff.map((x) => ({
+    kind: "FACULTY" as const,
+    id: x.id,
+    name: x.profile.name,
+    roll: x.employeeId ?? "",
+    department: x.department,
+    year: null,
+    section: null,
+    hosteller: false,
+    photoUrl: photoOf(x.profile),
+    mentors: [],
+    active: activeOf.get(x.id) ?? null,
+    outcome: "APPROVE" as const,
+    approverName: null,
+    designation: x.designation,
+  }));
+}
+
+/**
+ * Raise a pass for a faculty member: their HOD (department faculty), the approving Dean or the
+ * Principal (any faculty). The raiser approves it: the QR is made at once (valid until the end of the
+ * pass's first day, like an approved faculty pass). Form: facultyId, type (EXIT | ENTRY) and the faculty
+ * pass fields (requestType, startDate, endDate, startTime, endTime, session, whereNow, reason, note),
+ * raiseReason, raiseNote, noPhone ("1").
+ */
+export async function raiseFacultyPass(formData: FormData) {
+  const user = await requireRole("FACULTY_ADMIN", "DEAN", "DIRECTOR");
+  const raiser = await getRaiser(user);
+  const reach = raiser ? facultyReach(raiser) : null;
+  if (!raiser || !reach || !raiser.facultyApprover) return { error: "You don't approve faculty passes." };
+  const approverRole = raiser.facultyApprover;
+
+  const facultyId = String(formData.get("facultyId") ?? "");
+  const type = formData.get("type") === "ENTRY" ? "ENTRY" : "EXIT";
+  const reason = formData.get("raiseReason");
+  const note = String(formData.get("raiseNote") ?? "").trim().slice(0, 300) || null;
+  const noPhone = formData.get("noPhone") === "1";
+  if (!facultyId) return { error: "Choose the faculty member" };
+  if (!isRaiseReason(reason) || reason === "MENTOR_AWAY") return { error: "Choose why you are raising it", field: "raiseReason" };
+  if (reason === "OTHER" && !note) return { error: "Write the reason", field: "raiseNote" };
+
+  const target = await prisma.faculty.findFirst({ where: { AND: [{ id: facultyId }, reach] }, select: { id: true } });
+  if (!target) return { error: "You can't raise a pass for this faculty member." };
+
+  const fields = await parseFacultyPassInput(formData, type, "they");
+  if ("error" in fields) return { error: fields.error };
+
+  const label = facultyRaiserLabel(approverRole);
+  await ensureRaisedTable();
+  await resolveFacultyActivePass(target.id);
+  const now = new Date();
+  try {
+    const id = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"faculty-request:" + target.id}))`;
+      await closeAllSupersededTrips(tx, { facultyId: target.id });
+      const active = await tx.permission.findFirst({
+        where: { facultyId: target.id, OR: [{ status: { in: ["PENDING", "APPROVED"] } }, OPEN_TRIP_WHERE] },
+        select: { status: true },
+      });
+      if (active) throw new Error(`ACTIVE_${active.status}`);
+      const created = await tx.permission.create({
+        data: {
+          facultyId: target.id,
+          approverType: approverRole,
+          approverId: user.profileId,
+          approvalMode: "SINGLE",
+          type: fields.passType,
+          requestType: fields.requestType,
+          purpose: fields.reason,
+          destination: fields.sessionLabel,
+          remarks: fields.note,
+          exitDate: fields.exitDate,
+          expectedExit: fields.expectedExit,
+          expectedReturn: fields.expectedReturn,
+          endDate: fields.endDate,
+          numberOfDays: fields.numberOfDays,
+          passKind: fields.leaveWhere,
+          status: "APPROVED",
+          approvedAt: now,
+        },
+        select: { id: true },
+      });
+      await tx.permissionApproval.create({
+        data: { permissionId: created.id, approverType: approverRole, facultyId: raiser.facultyId, approved: true, reason: `Raised by ${label}` },
+      });
+      // Valid like an approved faculty pass: until the end of the pass's first day
+      const expiresAt = istDayRange(fields.exitDate).end;
+      const { token } = await generateQrToken(created.id, target.id, expiresAt);
+      await tx.qrCredential.create({ data: { permissionId: created.id, token, expiresAt, active: true } });
+      await saveRaised(tx, created.id, { byId: user.profileId, name: raiser.name, role: label, reason: reason as RaiseReason, note, noPhone });
+      return created.id;
+    });
+
+    for (const p of ["/faculty", "/faculty/apply", "/faculty-admin/requests", "/dean/requests", "/director/requests"]) revalidatePath(p);
+    notifyRaisedFor(id, `${raiser.name} (${label})`, user.profileId);
+    notifyApprovers(id);
+    notifyLive("gate");
+    return { success: true as const, permissionId: id, approved: true, sentTo: null };
+  } catch (err: any) {
+    const m = String(err?.message ?? "");
+    if (m === "ACTIVE_PENDING") return { error: "This faculty member already has a pass waiting for approval." };
+    if (m === "ACTIVE_APPROVED") return { error: "This faculty member already has an approved pass." };
+    if (m === "ACTIVE_EXITED") return { error: "This faculty member is out on a pass now. They come back on it — no new pass is needed." };
+    console.error("[raiseFacultyPass] failed:", m);
+    return { error: "Couldn't raise the pass. Please try again." };
+  }
 }
 
 /**

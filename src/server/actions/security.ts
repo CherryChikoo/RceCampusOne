@@ -10,7 +10,7 @@ import { revalidatePath } from "next/cache";
 import { gatePhotoFolder, isSafeStoragePath, uploadExitPhotoAdmin } from "@/lib/storage/storage-admin";
 import { istDateString, istDayRangeFromParam, istStartOfDay } from "@/lib/time/ist";
 import { fillMovementPeople } from "@/lib/people";
-import { canScanReturn, delayMinutes, formatDelay, returnDueAt } from "@/lib/passes/return-scan";
+import { canScanReturn, delayMinutes, formatDelay, OPEN_TRIP_WHERE, returnDueAt } from "@/lib/passes/return-scan";
 import { closeSupersededTrips } from "@/lib/passes/close-trips";
 import { PERMISSION_MINUTES, addMinutes, collegeHoursOf, earliestScanAt, facultyNeedsReturn, plannedScanAt, scanDelayMinutes } from "@/lib/passes/faculty-window";
 import { getHalfDayTimings } from "@/lib/passes/half-day-config";
@@ -98,6 +98,21 @@ export async function verifyQrScan(token: string) {
       });
       if (returning) {
         permissionId = returning.id;
+        manualOverride = true;
+      }
+    }
+    if (!permissionId) {
+      // A faculty member without their phone: found by employee ID (an approved pass, or out on one)
+      const facultyPerm = await prisma.permission.findFirst({
+        where: {
+          faculty: { employeeId: { equals: input, mode: "insensitive" } },
+          OR: [{ status: "APPROVED", qr: { active: true } }, OPEN_TRIP_WHERE],
+        },
+        orderBy: { createdAt: "desc" },
+        select: { id: true },
+      });
+      if (facultyPerm) {
+        permissionId = facultyPerm.id;
         manualOverride = true;
       }
     }

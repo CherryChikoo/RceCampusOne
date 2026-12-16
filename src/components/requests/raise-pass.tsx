@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, BedDouble, CheckCircle2, Hourglass, Loader2, LogIn, LogOut, PhoneOff, Search, Send, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, BedDouble, Briefcase, CheckCircle2, Hourglass, Loader2, LogIn, LogOut, PhoneOff, Search, Send, UserPlus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/banner";
 import { Modal, Textarea } from "@/components/ui/primitives";
@@ -14,7 +14,7 @@ import { istDateString } from "@/lib/time/ist";
 import { nextIstTime } from "@/lib/time/parse-time";
 import { cn } from "@/lib/utils";
 import { RAISE_REASONS, type RaiseReason } from "@/lib/passes/raise-reasons";
-import { raiseStudentPass, searchRaiseTargets, type RaiseTarget } from "@/server/actions/raise-pass";
+import { raiseFacultyPass, raiseStudentPass, searchRaiseTargets, type RaiseTarget } from "@/server/actions/raise-pass";
 
 /** Logins that can raise a pass for a student (the server checks whom) */
 export const RAISE_ROLES = ["FACULTY", "FACULTY_ADMIN", "WARDEN", "DEAN", "DIRECTOR"];
@@ -51,7 +51,9 @@ function RaisePassModal({ role, onClose, onDone }: { role: string; onClose: () =
   const [student, setStudent] = useState<RaiseTarget | null>(null);
   return (
     <Modal open onClose={onClose} title={t("Raise a pass")} frosted scrollTopKey={student?.id ?? "who"} className="sm:max-w-xl">
-      {student ? (
+      {student?.kind === "FACULTY" ? (
+        <FacultyPassStep person={student} onBack={() => setStudent(null)} onDone={onDone} />
+      ) : student ? (
         <PassStep role={role} student={student} onBack={() => setStudent(null)} onDone={onDone} />
       ) : (
         <WhoStep role={role} onPick={setStudent} />
@@ -85,13 +87,15 @@ function WhoStep({ role, onPick }: { role: string; onPick: (s: RaiseTarget) => v
     role === "WARDEN"
       ? t("Your hostellers")
       : role === "DEAN" || role === "DIRECTOR"
-        ? t("Your mentees")
-        : t("Your mentees and students of your department");
+        ? t("Your mentees, and faculty whose passes you approve")
+        : role === "FACULTY_ADMIN"
+          ? t("Students and faculty of your department, and your mentees")
+          : t("Your mentees and students of your department");
   const results = dq.length >= 2 && state?.q === dq ? state.results : [];
 
   return (
     <div className="space-y-4">
-      <p className="text-[14px] font-medium text-zinc-400">{t("Find the student by name or roll number.")} · {reach}</p>
+      <p className="text-[14px] font-medium text-zinc-400">{role === "FACULTY" || role === "WARDEN" ? t("Find the student by name or roll number.") : t("Find them by name, roll number or employee ID.")} · {reach}</p>
       <div className="relative">
         <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" aria-hidden="true" />
         <input
@@ -111,8 +115,8 @@ function WhoStep({ role, onPick }: { role: string; onPick: (s: RaiseTarget) => v
       {dq.length >= 2 && !loading && results.length === 0 && !state?.error && (
         <div className="animate-fade-in flex flex-col items-center gap-2 rounded-3xl border border-zinc-800 bg-white px-5 py-8 text-center">
           <Users className="h-6 w-6 text-orange-500" aria-hidden="true" />
-          <p className="text-[15px] font-semibold text-zinc-100">{t("No student found")}</p>
-          <p className="text-sm text-zinc-400">{t("Only students you can raise a pass for are shown.")}</p>
+          <p className="text-[15px] font-semibold text-zinc-100">{t("Nobody found")}</p>
+          <p className="text-sm text-zinc-400">{t("Only people you can raise a pass for are shown.")}</p>
         </div>
       )}
 
@@ -121,7 +125,7 @@ function WhoStep({ role, onPick }: { role: string; onPick: (s: RaiseTarget) => v
           {results.map((s) => {
             const busy = s.active;
             return (
-              <li key={s.id}>
+              <li key={s.kind + s.id}>
                 <button
                   type="button"
                   disabled={!!busy}
@@ -132,9 +136,16 @@ function WhoStep({ role, onPick }: { role: string; onPick: (s: RaiseTarget) => v
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-semibold text-zinc-100">{s.name}</span>
                     <span className="block truncate text-[13px] font-medium text-zinc-400">
-                      {[s.roll, s.department, s.year ? `${t("Year")} ${s.year}${s.section ? `-${s.section}` : ""}` : ""].filter(Boolean).join(" · ")}
+                      {s.kind === "FACULTY"
+                        ? [s.roll, s.department, s.designation].filter(Boolean).join(" · ")
+                        : [s.roll, s.department, s.year ? `${t("Year")} ${s.year}${s.section ? `-${s.section}` : ""}` : ""].filter(Boolean).join(" · ")}
                     </span>
                     <span className="mt-1 flex flex-wrap gap-1.5">
+                      {s.kind === "FACULTY" && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/10 px-2 py-0.5 text-[12px] font-semibold text-indigo-700">
+                          <Briefcase className="h-3 w-3" aria-hidden="true" /> {t("Faculty")}
+                        </span>
+                      )}
                       {s.hosteller && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2 py-0.5 text-[12px] font-semibold text-sky-700">
                           <BedDouble className="h-3 w-3" aria-hidden="true" /> {t("Hosteller")}
@@ -155,6 +166,34 @@ function WhoStep({ role, onPick }: { role: string; onPick: (s: RaiseTarget) => v
         </ul>
       )}
     </div>
+  );
+}
+
+/** "No phone with them": the guard finds the pass by roll number / employee ID */
+function NoPhoneSwitch({ on, onToggle, hint }: { on: boolean; onToggle: () => void; hint: string }) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={onToggle}
+      className={cn(
+        "flex w-full items-center gap-3 rounded-2xl border-[1.5px] p-3.5 text-left transition-[background-color,border-color]",
+        on ? "border-violet-500/50 bg-violet-50" : "border-zinc-800 bg-white hover:border-violet-500/40"
+      )}
+    >
+      <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", on ? "bg-violet-600 text-white" : "bg-violet-500/10 text-violet-600")}>
+        <PhoneOff className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold text-zinc-100">{t("No phone with them")}</span>
+        <span className="block text-[13px] font-medium leading-snug text-zinc-500">{hint}</span>
+      </span>
+      <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", on ? "bg-violet-600" : "bg-zinc-700")} aria-hidden="true">
+        <span className={cn("absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-[left]", on ? "left-[22px]" : "left-0.5")} />
+      </span>
+    </button>
   );
 }
 
@@ -353,27 +392,7 @@ function PassStep({ role, student, onBack, onDone }: { role: string; student: Ra
       </fieldset>
 
       {/* No phone: the gate finds the pass by roll number */}
-      <button
-        type="button"
-        role="switch"
-        aria-checked={noPhone}
-        onClick={() => setNoPhone((v) => !v)}
-        className={cn(
-          "flex w-full items-center gap-3 rounded-2xl border-[1.5px] p-3.5 text-left transition-[background-color,border-color]",
-          noPhone ? "border-violet-500/50 bg-violet-50" : "border-zinc-800 bg-white hover:border-violet-500/40"
-        )}
-      >
-        <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", noPhone ? "bg-violet-600 text-white" : "bg-violet-500/10 text-violet-600")}>
-          <PhoneOff className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-semibold text-zinc-100">{t("No phone with them")}</span>
-          <span className="block text-[13px] font-medium leading-snug text-zinc-500">{t("The guard finds the pass by roll number")} ({student.roll})</span>
-        </span>
-        <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", noPhone ? "bg-violet-600" : "bg-zinc-700")} aria-hidden="true">
-          <span className={cn("absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-[left]", noPhone ? "left-[22px]" : "left-0.5")} />
-        </span>
-      </button>
+      <NoPhoneSwitch on={noPhone} onToggle={() => setNoPhone((v) => !v)} hint={`${t("The guard finds the pass by roll number")} (${student.roll})`} />
 
       {/* Parents informed: required (it is the mentor step) */}
       <label className={cn("flex cursor-pointer items-center gap-3 rounded-2xl border-[1.5px] p-3.5 transition-colors", parents ? "border-emerald-500/50 bg-emerald-50" : "border-amber-500/40 bg-amber-50/60")}>
@@ -399,6 +418,232 @@ function PassStep({ role, student, onBack, onDone }: { role: string; student: Ra
         ) : (
           <>
             <Send className="h-4 w-4 shrink-0" aria-hidden="true" /> <span className="truncate">{student.outcome === "TO_WARDEN" ? t("Send to Warden") : t("Send to HOD")}</span>
+          </>
+        )}
+      </Button>
+    </div>
+  );
+}
+
+// ─── Step 2 for a faculty member (HOD / Dean / Principal: approved at once) ──
+
+type FacultyType = "ONE_HOUR" | "HALF_DAY_CL" | "FULL_DAY_CL" | "MULTI_DAY_CL" | "OD";
+const FACULTY_TYPES: { id: FacultyType; label: string }[] = [
+  { id: "ONE_HOUR", label: "1-Hour Permission" },
+  { id: "HALF_DAY_CL", label: "Half-Day CL" },
+  { id: "FULL_DAY_CL", label: "Full-Day CL" },
+  { id: "MULTI_DAY_CL", label: "Several days CL" },
+  { id: "OD", label: "On Duty (OD)" },
+];
+const FACULTY_REASONS = REASONS.filter((r) => r !== "MENTOR_AWAY");
+
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      onClick={onClick}
+      className={cn(
+        "flex min-h-12 items-center justify-center gap-2 rounded-2xl border-[1.5px] px-3 py-2 text-[14px] font-semibold leading-snug transition-[background-color,border-color,color]",
+        on ? "border-[#d23420] bg-orange-500/10 text-[#b4412c]" : "border-[#cdc2b8] bg-white text-zinc-200 hover:border-[#ffb4a6]"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function FacultyPassStep({ person, onBack, onDone }: { person: RaiseTarget; onBack: () => void; onDone: (text: string) => void }) {
+  const t = useT();
+  const today = istDateString();
+  const [kind, setKind] = useState<FacultyType>("ONE_HOUR");
+  const [dir, setDir] = useState<"EXIT" | "ENTRY">("EXIT");
+  const [session, setSession] = useState<"MORNING" | "AFTERNOON">("AFTERNOON");
+  const [date, setDate] = useState(today);
+  const [endDate, setEndDate] = useState("");
+  const [time, setTime] = useState(() => nextIstTime(15));
+  const [endTime, setEndTime] = useState("");
+  const [whereNow, setWhereNow] = useState<"" | "IN_COLLEGE" | "AWAY">("");
+  const [reasonText, setReasonText] = useState("");
+  const [note, setNote] = useState("");
+  const [why, setWhy] = useState<RaiseReason>("IN_PERSON");
+  const [whyNote, setWhyNote] = useState("");
+  const [noPhone, setNoPhone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const isCl = kind === "FULL_DAY_CL" || kind === "MULTI_DAY_CL";
+  const askWhere = isCl && date === today;
+  const ready =
+    !!date &&
+    reasonText.trim().length >= 3 &&
+    (why !== "OTHER" || !!whyNote.trim()) &&
+    (kind !== "ONE_HOUR" || !!time) &&
+    (kind !== "OD" || (!!time && !!endTime)) &&
+    (kind !== "MULTI_DAY_CL" || (!!endDate && endDate > date)) &&
+    (!askWhere || !!whereNow);
+
+  async function submit() {
+    if (!ready || busy) return;
+    setBusy(true);
+    setError(null);
+    const fd = new FormData();
+    fd.set("facultyId", person.id);
+    fd.set("requestType", kind);
+    // Half day: Morning off = coming in later (entry), Afternoon off = leaving early (exit)
+    fd.set("type", kind === "HALF_DAY_CL" ? (session === "MORNING" ? "ENTRY" : "EXIT") : isCl ? "EXIT" : dir);
+    fd.set("startDate", date);
+    if (kind === "MULTI_DAY_CL" || kind === "OD") fd.set("endDate", endDate);
+    if (kind === "ONE_HOUR" || kind === "OD") fd.set("startTime", time);
+    if (kind === "OD") fd.set("endTime", endTime);
+    if (kind === "HALF_DAY_CL") fd.set("session", session);
+    if (askWhere) fd.set("whereNow", whereNow);
+    fd.set("reason", reasonText.trim());
+    fd.set("note", note.trim());
+    fd.set("raiseReason", why);
+    fd.set("raiseNote", whyNote.trim());
+    if (noPhone) fd.set("noPhone", "1");
+    const r = await raiseFacultyPass(fd).catch(() => ({ error: "Couldn't raise the pass. Please try again." }));
+    setBusy(false);
+    if ("error" in r && r.error) {
+      setError(r.error);
+      return;
+    }
+    onDone(
+      noPhone
+        ? t("Pass approved for {name}. No phone: the gate finds it by employee ID {id}.", { name: person.name, id: person.roll })
+        : t("Pass approved for {name}. The QR is on their phone.", { name: person.name })
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center gap-3 rounded-3xl border border-orange-500/15 bg-white px-3.5 py-3 shadow-card">
+        <Avatar name={person.name} url={person.photoUrl} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-semibold text-zinc-100">{person.name}</span>
+          <span className="block truncate text-[13px] font-medium text-zinc-400">{[person.roll, person.department, person.designation].filter(Boolean).join(" · ")}</span>
+        </span>
+        <button type="button" onClick={onBack} disabled={busy} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-[#d23420] hover:bg-orange-500/10">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {t("Change")}
+        </button>
+      </div>
+
+      <div className="flex items-start gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-emerald-900 ring-1 ring-emerald-500/25">
+        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
+        <p className="text-[14px] font-semibold leading-snug">{t("You approve it: the pass is ready at once.")}</p>
+      </div>
+
+      <fieldset className="min-w-0">
+        <legend className={LABEL}>{t("Request type")} *</legend>
+        <div role="radiogroup" className="grid grid-cols-2 gap-2">
+          {FACULTY_TYPES.map((x) => (
+            <Chip key={x.id} on={kind === x.id} onClick={() => setKind(x.id)}>
+              {t(x.label)}
+            </Chip>
+          ))}
+        </div>
+      </fieldset>
+
+      {(kind === "ONE_HOUR" || kind === "OD") && (
+        <div role="radiogroup" aria-label={t("Going out or coming in late?")} className="grid grid-cols-2 gap-2">
+          <Chip on={dir === "EXIT"} onClick={() => setDir("EXIT")}>
+            <LogOut className="h-4 w-4" aria-hidden="true" /> {t("Going out")}
+          </Chip>
+          <Chip on={dir === "ENTRY"} onClick={() => setDir("ENTRY")}>
+            <LogIn className="h-4 w-4" aria-hidden="true" /> {t("Coming in late")}
+          </Chip>
+        </div>
+      )}
+      {kind === "HALF_DAY_CL" && (
+        <div role="radiogroup" aria-label={t("Session")} className="grid grid-cols-2 gap-2">
+          <Chip on={session === "MORNING"} onClick={() => setSession("MORNING")}>{t("Morning off")}</Chip>
+          <Chip on={session === "AFTERNOON"} onClick={() => setSession("AFTERNOON")}>{t("Afternoon off")}</Chip>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="min-w-0">
+          <label htmlFor="rf-date" className={LABEL}>{kind === "MULTI_DAY_CL" || kind === "OD" ? t("Start Date") : t("Date")} *</label>
+          <DateField id="rf-date" value={date} min={today} onChange={(e) => setDate(e.target.value)} className="h-12 w-full rounded-2xl! text-[15px] font-semibold" />
+        </div>
+        {(kind === "MULTI_DAY_CL" || kind === "OD") && (
+          <div className="min-w-0">
+            <label htmlFor="rf-end" className={LABEL}>{t("End Date")}{kind === "MULTI_DAY_CL" ? " *" : ""}</label>
+            <DateField id="rf-end" value={endDate} min={date || today} onChange={(e) => setEndDate(e.target.value)} className="h-12 w-full rounded-2xl! text-[15px] font-semibold" />
+          </div>
+        )}
+        {(kind === "ONE_HOUR" || kind === "OD") && (
+          <div className="min-w-0">
+            <label htmlFor="rf-time" className={LABEL}>{kind === "OD" ? t("Start time") : dir === "EXIT" ? t("Going out at") : t("Will arrive at")} *</label>
+            <Time12Input id="rf-time" value={time} onChange={setTime} required />
+          </div>
+        )}
+        {kind === "OD" && (
+          <div className="min-w-0">
+            <label htmlFor="rf-endtime" className={LABEL}>{dir === "ENTRY" ? t("Coming in at") : t("End time")} *</label>
+            <Time12Input id="rf-endtime" value={endTime} onChange={setEndTime} required />
+          </div>
+        )}
+      </div>
+
+      {askWhere && (
+        <fieldset className="min-w-0">
+          <legend className={LABEL}>{t("Where are they now?")} *</legend>
+          <div role="radiogroup" className="grid grid-cols-2 gap-2">
+            <Chip on={whereNow === "IN_COLLEGE"} onClick={() => setWhereNow("IN_COLLEGE")}>{t("In college")}</Chip>
+            <Chip on={whereNow === "AWAY"} onClick={() => setWhereNow("AWAY")}>{t("Not in college")}</Chip>
+          </div>
+        </fieldset>
+      )}
+
+      <div>
+        <label htmlFor="rf-reason" className={LABEL}>{t("Reason")} *</label>
+        <Textarea id="rf-reason" rows={2} maxLength={500} value={reasonText} onChange={(e) => setReasonText(e.target.value)} className="min-h-20 rounded-2xl px-4 py-3 text-[15px] font-medium" />
+      </div>
+      <div>
+        <label htmlFor="rf-note" className={LABEL}>{t("Note")}</label>
+        <Input id="rf-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className="h-12 rounded-2xl text-[15px] font-medium" />
+      </div>
+
+      <fieldset className="min-w-0">
+        <legend className={LABEL}>{t("Why are you raising it?")} *</legend>
+        <div role="radiogroup" className="grid grid-cols-2 gap-2">
+          {FACULTY_REASONS.map((r) => (
+            <Chip
+              key={r}
+              on={why === r}
+              onClick={() => {
+                setWhy(r);
+                if (r === "NO_PHONE") setNoPhone(true);
+              }}
+            >
+              {t(RAISE_REASONS[r])}
+            </Chip>
+          ))}
+        </div>
+        {why === "OTHER" && (
+          <Textarea aria-label={t("Reason")} rows={2} maxLength={300} value={whyNote} onChange={(e) => setWhyNote(e.target.value)} className="animate-fade-in mt-2.5 min-h-16 rounded-2xl px-4 py-3 text-[15px] font-medium" />
+        )}
+      </fieldset>
+
+      <NoPhoneSwitch on={noPhone} onToggle={() => setNoPhone((v) => !v)} hint={`${t("The guard finds the pass by employee ID")} (${person.roll || "—"})`} />
+
+      {error && (
+        <Banner tone="error" onClose={() => setError(null)}>
+          {t(error)}
+        </Banner>
+      )}
+
+      <Button type="button" size="lg" onClick={() => void submit()} disabled={!ready || busy} className="h-14 w-full text-base font-semibold">
+        {busy ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {t("Raising…")}
+          </>
+        ) : (
+          <>
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" /> <span className="truncate">{t("Approve & make QR")}</span>
           </>
         )}
       </Button>

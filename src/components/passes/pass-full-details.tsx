@@ -277,7 +277,7 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
                 {t(p.raisedBy.reason)}
                 {p.raisedBy.note ? ` · ${p.raisedBy.note}` : ""}
               </span>
-              {p.raisedBy.noPhone && <span className="mt-0.5 block font-semibold text-violet-800">{t("No phone — the gate finds it by roll number")}</span>}
+              {p.raisedBy.noPhone && <span className="mt-0.5 block font-semibold text-violet-800">{person?.kind === "FACULTY" ? t("No phone — the gate finds it by employee ID") : t("No phone — the gate finds it by roll number")}</span>}
               {p.raisedBy.at && <span className="block text-xs text-zinc-500">{dt(p.raisedBy.at)}</span>}
             </span>
           </div>
