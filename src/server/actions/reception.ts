@@ -158,6 +158,7 @@ const OUTCOME_TEXT: Record<ReceptionOutcome, string> = {
   MET_OTHER_STAFF: "Met another staff member",
   FACULTY_BUSY: "Faculty busy – message left",
   FACULTY_AWAY: "Faculty not in college",
+  NOT_MET: "Didn't meet anyone – closed by Reception",
   OTHER: "Other",
 };
 
@@ -170,8 +171,8 @@ export async function receptionAttend(passId: string, outcome: string, note?: st
   if (typeof passId !== "string" || !passId) return { error: "Visitor not found." };
   if (!(RECEPTION_OUTCOMES as readonly string[]).includes(outcome)) return { error: "Choose what happened." };
   const text = typeof note === "string" ? note.trim().replace(/\s+/g, " ").slice(0, 300) : "";
-  if ((outcome === "OTHER" || outcome === "FACULTY_BUSY") && text.length < 3) {
-    return { error: outcome === "OTHER" ? "Write what happened." : "Write the message for the faculty." };
+  if ((outcome === "OTHER" || outcome === "FACULTY_BUSY" || outcome === "NOT_MET") && text.length < 3) {
+    return { error: outcome === "FACULTY_BUSY" ? "Write the message for the faculty." : outcome === "NOT_MET" ? "Write a remark for closing." : "Write what happened." };
   }
   try {
     await ensureVisitDepartment();
@@ -185,7 +186,14 @@ export async function receptionAttend(passId: string, outcome: string, note?: st
     const at = new Date();
     await prisma.visitPass.update({
       where: { id: pass.id },
-      data: { receptionOutcome: outcome, receptionNote: text || null, receptionByName: user.name, receptionAt: at },
+      data: {
+        receptionOutcome: outcome,
+        receptionNote: text || null,
+        receptionByName: user.name,
+        receptionAt: at,
+        // Met nobody: the visit is closed (it leaves the faculty / department lists); they leave with the exit code
+        ...(outcome === "NOT_MET" && pass.status === "INSIDE" ? { status: "MET", metAt: at } : {}),
+      },
       select: { id: true },
     });
 

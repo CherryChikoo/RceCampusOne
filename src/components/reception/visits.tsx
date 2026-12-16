@@ -26,6 +26,7 @@ export const OUTCOMES = [
   { id: "FACULTY_BUSY", label: "Faculty busy – message left" },
   { id: "FACULTY_AWAY", label: "Faculty not in college" },
   { id: "MET_OTHER_STAFF", label: "Met another staff member" },
+  { id: "NOT_MET", label: "Didn't meet anyone – close" },
   { id: "OTHER", label: "Other" },
 ] as const;
 type OutcomeId = (typeof OUTCOMES)[number]["id"];
@@ -150,8 +151,8 @@ function AttendDialog({ visit, onClose, onSaved }: { visit: ReceptionVisit | nul
     setSaving(false);
   }
 
-  const noteNeeded = outcome === "OTHER" || outcome === "FACULTY_BUSY";
-  const noteLabel = outcome === "FACULTY_BUSY" ? t("Message for the faculty") : t("Note");
+  const noteNeeded = outcome === "OTHER" || outcome === "FACULTY_BUSY" || outcome === "NOT_MET";
+  const noteLabel = outcome === "FACULTY_BUSY" ? t("Message for the faculty") : outcome === "NOT_MET" ? t("Remark for closing") : t("Note");
 
   async function save() {
     if (!visit || !outcome) {
@@ -159,7 +160,7 @@ function AttendDialog({ visit, onClose, onSaved }: { visit: ReceptionVisit | nul
       return;
     }
     if (noteNeeded && note.trim().length < 3) {
-      setError(outcome === "OTHER" ? t("Write what happened.") : t("Write the message for the faculty."));
+      setError(outcome === "FACULTY_BUSY" ? t("Write the message for the faculty.") : outcome === "NOT_MET" ? t("Write a remark for closing.") : t("Write what happened."));
       return;
     }
     setSaving(true);

@@ -26,6 +26,7 @@ const OUTCOME_LABEL: Record<string, string> = {
   MET_OTHER_STAFF: "Met another staff member",
   FACULTY_BUSY: "Faculty busy – message left",
   FACULTY_AWAY: "Faculty not in college",
+  NOT_MET: "Didn't meet anyone – closed by Reception",
   OTHER: "Other",
 };
 

@@ -1445,6 +1445,10 @@ export const te: Record<string, string> = {
   "Parent visit": "తల్లిదండ్రుల సందర్శన",
   "Other work": "ఇతర పని",
   "Faculty to meet": "కలవాల్సిన ఫ్యాకల్టీ",
+  "Didn't meet anyone – close": "ఎవరినీ కలవలేదు – ముగించండి",
+  "Didn't meet anyone – closed by Reception": "ఎవరినీ కలవలేదు – రిసెప్షన్ ముగించింది",
+  "Remark for closing": "ముగించడానికి కారణం",
+  "Write a remark for closing.": "ముగించడానికి కారణం రాయండి.",
   // Department full names (the short codes stay in English)
   "Artificial Intelligence & Data Science": "ఆర్టిఫిషియల్ ఇంటెలిజెన్స్ & డేటా సైన్స్",
   "Computer Science and Engineering": "కంప్యూటర్ సైన్స్ & ఇంజనీరింగ్",

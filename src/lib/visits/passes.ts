@@ -55,7 +55,8 @@ export const EXIT_CONFIRMED = "HOST_CONFIRMED";
 export const EXIT_UNCONFIRMED = "NO_CONFIRMATION";
 
 /** What Reception can record before it sees the code */
-export const RECEPTION_OUTCOMES = ["MET_OTHER_STAFF", "FACULTY_BUSY", "FACULTY_AWAY", "OTHER"] as const;
+/** NOT_MET: the visitor met nobody; Reception closes the visit with a remark (the exit code still lets them out) */
+export const RECEPTION_OUTCOMES = ["MET_OTHER_STAFF", "FACULTY_BUSY", "FACULTY_AWAY", "NOT_MET", "OTHER"] as const;
 export type ReceptionOutcome = (typeof RECEPTION_OUTCOMES)[number];
 
 type OpenPass = { id: string; code: string; status: string; attempts: number; hostName: string };
