@@ -118,7 +118,7 @@ export function CoolieListPage() {
                 setLimit(PAGE);
               }}
               className={cn(
-                "flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-center text-[15px] font-bold leading-tight transition-colors min-[420px]:min-h-12 min-[420px]:flex-row min-[420px]:gap-1.5 sm:text-base",
+                "flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-center text-[15px] font-bold leading-tight transition-colors sm:min-h-12 sm:flex-row sm:gap-1.5 sm:text-base",
                 on ? "bg-orange-600 text-white shadow-sm" : "text-zinc-200 hover:bg-zinc-900"
               )}
             >
@@ -319,7 +319,7 @@ export function CoolieListTile() {
               <FileText className="h-6 w-6" aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1 text-xl font-bold leading-tight text-zinc-100">{t("Old records")}</span>
-            {data && <span className="rounded-full bg-zinc-800 px-3 py-1 text-lg font-bold tabular-nums text-zinc-100">{data.people.length}</span>}
+            {data && <span className="shrink-0 rounded-full bg-orange-600 px-3 py-1 text-lg font-bold tabular-nums text-white">{data.people.length}</span>}
           </button>
         </div>
       </Modal>
