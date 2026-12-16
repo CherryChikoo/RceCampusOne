@@ -136,7 +136,7 @@ export function ParentSearch({
     const details = studentDetails(s);
     return (
       <>
-        <span className="block break-words text-lg font-bold leading-snug text-zinc-100">{s.name}</span>
+        <span className="block break-words text-base font-bold leading-snug text-zinc-100 min-[420px]:text-lg">{s.name}</span>
         <span className="mt-1 inline-block whitespace-nowrap rounded-lg border border-orange-500/40 bg-orange-500/10 px-2 py-0.5 text-sm font-bold tracking-wide text-orange-600">
           {s.roll}
         </span>
@@ -146,7 +146,7 @@ export function ParentSearch({
   };
 
   const avatar = (s: StudentParents) => (
-    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-orange-500/15 text-base font-bold text-orange-500" aria-hidden="true">
+    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-orange-500/15 text-base font-bold text-orange-500 max-[419px]:hidden" aria-hidden="true">
       {initials(s.name)}
     </span>
   );
@@ -281,13 +281,13 @@ export function ParentSearch({
                   <button
                     type="button"
                     onClick={() => setStudent(s)}
-                    className="flex min-h-20 w-full items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-zinc-950 active:bg-orange-500/10"
+                    className="flex min-h-[4.5rem] w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-zinc-950 active:bg-orange-500/10"
                   >
                     {avatar(s)}
                     <span className="min-w-0 flex-1">{studentText(s)}</span>
                     {/* Phones: a round coral arrow (the whole row is the button), so the name gets the room */}
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-orange-500 text-white sm:hidden" aria-hidden="true">
-                      <ChevronRight className="h-6 w-6" />
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-500 text-white sm:hidden" aria-hidden="true">
+                      <ChevronRight className="h-5 w-5" />
                     </span>
                     <span className="hidden h-11 shrink-0 items-center gap-1 rounded-full bg-orange-500 px-4 text-base font-bold text-white sm:flex">
                       {t("Select")}

@@ -733,6 +733,20 @@ export function OutsidersClient() {
                         <Input id="visitor-detail" maxLength={200} autoComplete="off" value={formData.detail} onChange={(e) => setFormData({ ...formData, detail: e.target.value })} className="text-base sm:text-sm" />
                       </div>
                     )}
+                    {/* Other work with a faculty member (optional): they are told, and the visitor needs their exit code to leave */}
+                    {comingFor === "OTHER" && (
+                      <div className="space-y-1.5">
+                        <label htmlFor="visitor-host-other" className={`${labelCls} flex items-center gap-1.5`}>
+                          <KeyRound className="h-4 w-4 text-orange-500" aria-hidden="true" /> {t("Faculty to meet")} {optionalTag}
+                        </label>
+                        <HostPicker
+                          key={`host-other-${formNonce}`}
+                          id="visitor-host-other"
+                          value={formData.hostProfileId}
+                          onChange={(v) => setFormData({ ...formData, hostProfileId: v })}
+                        />
+                      </div>
+                    )}
 
                     <LiveDateTime />
                   </>

@@ -1444,6 +1444,7 @@ export const te: Record<string, string> = {
   "Meeting a faculty member": "అధ్యాపకులను కలవడానికి",
   "Parent visit": "తల్లిదండ్రుల సందర్శన",
   "Other work": "ఇతర పని",
+  "Faculty to meet": "కలవాల్సిన ఫ్యాకల్టీ",
   "Select faculty": "అధ్యాపకులను ఎంచుకోండి",
   "Delivering to / what": "ఎవరికి / ఏమి డెలివరీ",
   "Type the work": "పని ఏమిటో రాయండి",

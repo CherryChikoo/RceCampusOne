@@ -56,7 +56,7 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
 
   // Marks where this pager sits in the page, so the glide finds the list it belongs to
   const anchorRef = useRef<HTMLSpanElement>(null);
-  // Page change: glide smoothly up to the list first, then show the new rows (a pager inside a popup: change at once)
+  // Page change: load the new rows and glide up to the list together (a pager inside a popup: change at once)
   const goTo = (p: number) => {
     if (!onPageChange) return;
     if (anchorRef.current?.closest("[role=dialog], [role=alertdialog]")) {
@@ -64,11 +64,11 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
       onPageChange(p);
       return;
     }
-    void glideToListTop(anchorRef.current).then(() => {
-      // The list keeps its height while the page loads, then the new rows fade in (no jump)
-      holdListForSwap(anchorRef.current);
-      onPageChange(p);
-    });
+    // The next page starts loading at once while the screen glides up to the list (no waiting for the
+    // glide first); the list keeps its height until the new rows arrive, then they fade in (no jump)
+    holdListForSwap(anchorRef.current);
+    onPageChange(p);
+    void glideToListTop(anchorRef.current);
   };
   // Pages that are links (server pages): the same glide and hold, while the page loads
   const linkGo = () => {

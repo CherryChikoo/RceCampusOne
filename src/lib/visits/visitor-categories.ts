@@ -57,7 +57,7 @@ export function isComingFor(v: unknown): v is ComingFor {
 
 /**
  * The Visitors Book fields for a "Coming for" choice. `detail` is the typed text
- * (Delivery / Other work); `host` the faculty picked (Meeting); `student` the
+ * (Delivery / Other work); `host` the faculty picked (Meeting, or Other work with a faculty member); `student` the
  * student found (Parent visit: "<name> (<ROLL>)").
  */
 export function comingForFields(
@@ -73,7 +73,8 @@ export function comingForFields(
     case "DELIVERY":
       return { category: "VENDOR", purpose: detail ? `Delivery: ${detail}` : "Delivery", visitingStudent: "", hostProfileId: "" };
     default:
-      return { category: "GUEST", purpose: detail, visitingStudent: "", hostProfileId: "" };
+      // Other work: with a faculty member when one was picked (they are told, like a meeting)
+      return { category: "GUEST", purpose: detail, visitingStudent: "", hostProfileId: opts.hostProfileId ?? "" };
   }
 }
 
