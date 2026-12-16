@@ -83,7 +83,7 @@ export function RegisterToolbar({ filters, action, searchPlaceholder = "Searchâ€
           filters.setDate(e.target.value);
           revealBelow(rootRef.current);
         }}
-        className="h-12 min-w-0 flex-1 sm:flex-none rounded-full border-[1.5px] border-zinc-600 bg-zinc-950 px-4 text-base font-semibold text-zinc-100 [color-scheme:light] outline-none transition-colors hover:border-zinc-500 focus:border-orange-500 focus:bg-zinc-900 focus:ring-4 focus:ring-orange-500/15 disabled:opacity-40"
+        className="h-12 min-w-0 flex-1 sm:flex-none rounded-full border-[1.5px] border-zinc-600 bg-zinc-950 px-4 text-base font-semibold text-zinc-100 [color-scheme:light] outline-none transition-colors hover:border-zinc-500 focus:border-orange-500 focus:bg-zinc-900 focus:ring-4 focus:ring-orange-500/15 disabled:opacity-60"
       />
       {/* A clear toggle (no small checkbox): on = solid blue with âœ“ */}
       <button

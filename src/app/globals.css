@@ -790,7 +790,7 @@ html[lang="te"] .security-text {
    fill, dark words); the one being typed in turns white with a coral edge. Labels darker. */
 .security-text :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), textarea, select, button[role="combobox"]) {
   border-width: 1.5px;
-  border-color: #a1a1aa;
+  border-color: #71717a;
   background-color: #f1f1f4;
   color: #18181b;
 }
@@ -813,7 +813,7 @@ html[lang="te"] .security-text {
   background-color: #ffffff;
 }
 .security-text :is(input, textarea, select, button[role="combobox"]):disabled {
-  border-color: #d4d4d8;
+  border-color: #a1a1aa;
 }
 .security-text label,
 .security-text .field-label {
