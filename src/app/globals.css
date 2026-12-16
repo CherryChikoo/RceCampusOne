@@ -484,9 +484,19 @@ html.signed-out body {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Content arriving (after a skeleton, a page change): fades in where it will stay — no slide,
+   so nothing on the page appears to jump */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+/* Loading skeletons: shown only when loading takes a moment (a quick load goes straight to the
+   content, no grey flash in between), then they fade in softly */
+.skeleton-in {
+  animation: fadeIn 0.22s ease-out 0.16s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-in { animation: none; }
 }
 
 @keyframes slideIn {

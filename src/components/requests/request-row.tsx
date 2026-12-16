@@ -275,7 +275,7 @@ export function ScanPopup({ scan, onClose }: { scan: any | null; onClose: () => 
 /** Still placeholders the size of the rows, in the same single card (no pulsing) */
 export function RequestRowsPlaceholder({ rows = 5 }: { rows?: number }) {
   return (
-    <RequestList>
+    <RequestList className="skeleton-in">
       {Array.from({ length: rows }).map((_, i) => (
         <li key={i} aria-hidden="true" className="flex items-center gap-3 px-4 py-3.5 sm:gap-4 sm:px-5">
           <span className="h-11 w-11 shrink-0 rounded-2xl bg-zinc-950" />

@@ -30,7 +30,7 @@ export function DashboardSkeleton() {
   }
 
   return (
-    <div className="space-y-8 animate-fade-in" aria-busy="true" aria-label="Loading">
+    <div className="skeleton-in space-y-8" aria-busy="true" aria-label="Loading">
       {/* Header skeleton */}
       <div className="space-y-2">
         <div className="h-7 w-48 bg-zinc-800/60 rounded-lg animate-pulse" />

@@ -2,7 +2,7 @@
 export function UserDetailSkeleton() {
   const bar = "animate-pulse rounded-full bg-zinc-800/70";
   return (
-    <div className="mx-auto max-w-7xl space-y-6" aria-busy="true" aria-label="Loading details">
+    <div className="skeleton-in mx-auto max-w-7xl space-y-6" aria-busy="true" aria-label="Loading details">
       <div className={`${bar} h-4 w-40`} />
       {/* Profile card */}
       <div className="flex items-center gap-4 rounded-3xl border border-zinc-800/80 bg-zinc-900 p-5 sm:p-6 shadow-card">

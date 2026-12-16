@@ -6,7 +6,7 @@ import { SlowLoadHint } from "@/components/ui/slow-load-hint";
  */
 export function PageLoading() {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading">
+    <div className="skeleton-in space-y-6" aria-busy="true" aria-label="Loading">
       <SlowLoadHint />
       <div className="space-y-2">
         <div className="h-7 w-48 bg-zinc-800/60 rounded-lg animate-pulse" />
