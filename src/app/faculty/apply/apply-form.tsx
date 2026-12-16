@@ -978,34 +978,57 @@ function ChoiceCard({ on, onClick, icon, title, sub }: { on: boolean; onClick: (
 }
 
 /** What happens at the gate for this request: one scan or two, in plain words */
+/** Its height follows the content with a glide (no jump when the words below change length) */
+function AutoHeight({ children }: { children: ReactNode }) {
+  const inner = useRef<HTMLDivElement>(null);
+  const [h, setH] = useState<number | null>(null);
+  useEffect(() => {
+    const el = inner.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div className="overflow-hidden transition-[height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" style={{ height: h ?? undefined }}>
+      <div ref={inner}>{children}</div>
+    </div>
+  );
+}
+
 function ScanPlanCard({ plan }: { plan: ScanPlan | null }) {
   const t = useT();
   if (!plan) return null;
   const calm = plan.kind !== "TWO";
+  // Green (one scan) and coral (two scans) looks are both drawn; switching cross-fades them
+  const layer = "pointer-events-none absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none";
   return (
     <div
       aria-live="polite"
       className={cn(
-        "rounded-3xl border p-4 transition-[border-color] duration-300 sm:p-5",
-        calm ? "border-emerald-500/25 bg-gradient-to-br from-emerald-50 to-white" : "border-orange-500/25 bg-gradient-to-br from-orange-50 to-white"
+        "relative isolate overflow-hidden rounded-3xl border p-4 transition-[border-color] duration-300 sm:p-5",
+        calm ? "border-emerald-500/25" : "border-orange-500/25"
       )}
     >
-      <p className={cn("mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider", calm ? "text-emerald-700" : "text-orange-700")}>
+      <span aria-hidden="true" className={cn(layer, "-z-10 bg-gradient-to-br from-emerald-50 to-white", calm ? "opacity-100" : "opacity-0")} />
+      <span aria-hidden="true" className={cn(layer, "-z-10 bg-gradient-to-br from-orange-50 to-white", calm ? "opacity-0" : "opacity-100")} />
+      <p className={cn("mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider transition-colors duration-300", calm ? "text-emerald-700" : "text-orange-700")}>
         <ScanLine className="h-4 w-4" aria-hidden="true" />
         {t("At the gate")}
       </p>
-      {/* New words fade in where they stand (switching type / time changed the card in one frame) */}
+      {/* New words fade in where they stand; the card's height glides to fit them */}
+      <AutoHeight>
       <div key={plan.kind + plan.title} className="soft-swap">
       <div className="flex items-start gap-3.5">
         <span
           className={cn(
-            "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white",
-            calm
-              ? "bg-gradient-to-b from-emerald-500 to-emerald-600 shadow-[0_10px_20px_-12px_rgba(5,150,105,0.8)]"
-              : "bg-gradient-to-b from-[#ff6a55] to-[#d23420] shadow-[0_10px_20px_-12px_rgba(210,52,32,0.8)]"
+            "relative isolate flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-white transition-shadow duration-300",
+            calm ? "shadow-[0_10px_20px_-12px_rgba(5,150,105,0.8)]" : "shadow-[0_10px_20px_-12px_rgba(210,52,32,0.8)]"
           )}
           aria-hidden="true"
         >
+          <span className={cn(layer, "-z-10 bg-gradient-to-b from-emerald-500 to-emerald-600", calm ? "opacity-100" : "opacity-0")} />
+          <span className={cn(layer, "-z-10 bg-gradient-to-b from-[#ff6a55] to-[#d23420]", calm ? "opacity-0" : "opacity-100")} />
           {plan.kind === "ENTRY" ? <LogIn className="h-6 w-6" /> : plan.kind === "TWO" ? <ScanLine className="h-6 w-6" /> : <CheckCircle2 className="h-6 w-6" />}
         </span>
         <div className="min-w-0 flex-1">
@@ -1025,6 +1048,7 @@ function ScanPlanCard({ plan }: { plan: ScanPlan | null }) {
         </ol>
       )}
       </div>
+      </AutoHeight>
     </div>
   );
 }
