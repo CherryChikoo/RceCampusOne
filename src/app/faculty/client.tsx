@@ -33,7 +33,7 @@ function PhoneStats({ items }: { items: { label: string; value: number; icon: Re
             <div
               key={it.label}
               className={cn(
-                "flex min-w-0 items-center gap-3 px-3.5 py-3.5",
+                "flex min-w-0 items-center gap-2.5 px-3 py-3.5",
                 i % 2 === 0 && "border-r border-orange-500/10",
                 i < 2 && "border-b border-orange-500/10"
               )}
@@ -49,7 +49,8 @@ function PhoneStats({ items }: { items: { label: string; value: number; icon: Re
               </span>
               <span className="min-w-0">
                 <span className={cn("stat-number block text-[26px] font-normal leading-none tabular-nums", zero ? "text-zinc-500" : "text-zinc-100")}>{it.value}</span>
-                <span className="mt-1 block truncate text-[13px] font-medium text-zinc-400">{t(it.label)}</span>
+                {/* Wraps to a second line rather than being cut ("Approved today" on a 360px phone) */}
+                <span className="mt-1 block break-words text-[13px] font-medium leading-tight text-zinc-400">{t(it.label)}</span>
               </span>
             </div>
           );
@@ -152,12 +153,13 @@ export function FacultyDashboardClient({ user }: Props) {
               <CardHeader className="pb-2 sm:pb-2">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <CardTitle className="font-medium">My students&apos; recent passes</CardTitle>
-<div className="max-w-full overflow-x-auto scrollbar-none">
+<div className="min-w-0">
                     <SlideTabs
                       label="Filter requests"
                       value={activeTab}
                       onChange={setActiveTab}
-                      className="w-[440px]"
+                      // Phones: the card's full width (a fixed 440px was cut at the edge)
+                      className="w-full sm:w-[440px]"
                       options={[
                         { id: "ALL", label: "All" },
                         { id: "PENDING", label: "Pending" },

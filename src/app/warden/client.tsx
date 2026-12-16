@@ -117,12 +117,12 @@ export function WardenDashboardClient({ user }: Props) {
               <CardHeader className="pb-2 sm:pb-2">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <CardTitle className="font-medium">Requests</CardTitle>
-<div className="max-w-full overflow-x-auto scrollbar-none">
+<div className="min-w-0">
                     <SlideTabs
                       label="Filter requests"
                       value={activeTab}
                       onChange={setActiveTab}
-                      className="w-[440px]"
+                      className="w-full sm:w-[440px]"
                       options={[
                         { id: "ALL", label: "All" },
                         { id: "PENDING", label: "Pending" },

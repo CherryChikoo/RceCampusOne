@@ -1,6 +1,7 @@
 "use client";
 
 import { SlideTabs } from "@/components/ui/slide-tabs";
+import { FilterSelect } from "@/components/ui/filter-select";
 import { PassFullDetails } from "@/components/passes/pass-full-details";
 import { useState } from "react";
 import Link from "next/link";
@@ -21,6 +22,7 @@ import {
   LogOut,
   Clock,
   Building2,
+  ListFilter,
 } from "lucide-react";
 import { useAppStore } from "@/stores/app-store";
 import { DashboardSkeleton } from "@/components/ui/dashboard-skeleton";
@@ -147,7 +149,16 @@ export function FacultyAdminDashboardClient({ user }: Props) {
                   </Link>
                 </div>
                 <div className="pt-3">
-<div className="max-w-full overflow-x-auto scrollbar-none">
+{/* Phones: six choices don't fit as tabs — the same filter as a dropdown */}
+<FilterSelect icon={<ListFilter />} label="Filter requests" value={activeTab} onChange={(v) => setActiveTab(v as typeof activeTab)} className="w-full sm:hidden">
+                      <option value="ALL">All</option>
+                      <option value="FACULTY">Faculty</option>
+                      <option value="STUDENTS">Students</option>
+                      <option value="PENDING">Pending</option>
+                      <option value="APPROVED">Approved</option>
+                      <option value="REJECTED">Rejected</option>
+                    </FilterSelect>
+<div className="hidden max-w-full overflow-x-auto scrollbar-none sm:block">
                     <SlideTabs
                       label="Filter requests"
                       value={activeTab}

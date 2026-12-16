@@ -45,7 +45,9 @@ export function SlideTabs<T extends string>({
           aria-selected={value === o.id}
           onClick={() => onChange(o.id)}
           className={cn(
-            "flex h-9 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-semibold transition-colors",
+            "flex h-9 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition-colors",
+            // Four or more options on a phone: tighter, so every word fits (they were cut at the edge)
+            n >= 4 ? "px-1 text-[12px] tracking-tight sm:px-3 sm:text-sm sm:tracking-normal" : "px-3 text-sm",
             value === o.id ? "text-white" : "text-zinc-400 hover:text-zinc-100"
           )}
         >

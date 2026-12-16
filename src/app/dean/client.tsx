@@ -176,12 +176,12 @@ export function DeanDashboardClient({ user, title }: Props & { title?: string })
                 </div>
                 <div className="flex flex-wrap items-center gap-2 pt-2">
                   {/* Category Filter: All / Faculty / Students */}
-<div className="max-w-full overflow-x-auto scrollbar-none">
+<div className="min-w-0">
                     <SlideTabs
                       label="Filter by requester"
                       value={activityCategory}
                       onChange={setActivityCategory}
-                      className="w-[300px]"
+                      className="w-full sm:w-[300px]"
                       options={[
                         { id: "ALL", label: "All" },
                         { id: "FACULTY", label: "Faculty", pill: "from-[#5b8cff] to-[#2f5bd8] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_18px_-10px_rgba(47,91,216,0.7)]" },
@@ -191,12 +191,12 @@ export function DeanDashboardClient({ user, title }: Props & { title?: string })
 </div>
 
                   {/* Status Tabs */}
-<div className="max-w-full overflow-x-auto scrollbar-none">
+<div className="min-w-0">
                     <SlideTabs
                       label="Filter by status"
                       value={activeTab}
                       onChange={setActiveTab}
-                      className="w-[440px]"
+                      className="w-full sm:w-[440px]"
                       options={[
                         { id: "ALL", label: "All" },
                         { id: "PENDING", label: "Pending" },
