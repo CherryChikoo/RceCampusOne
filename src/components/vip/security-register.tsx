@@ -338,7 +338,7 @@ export function VipRegister() {
               );
             })}
           </div>
-          <SearchBox value={q} onChange={setQ} placeholder={t("Search name, host, VIP number…")} />
+          <SearchBox value={q} onChange={setQ} placeholder={t("Name or VIP number")} />
           {list.length ? (
             <GuestRows guests={list} now={now} onOpen={setShown} />
           ) : (

@@ -224,7 +224,7 @@ export function FacultyBookView({ canMarkIn }: { canMarkIn: boolean }) {
 
   return (
     <div className="space-y-4">
-      <RegisterToolbar filters={f} searchPlaceholder="Search name, department, employee ID…" />
+      <RegisterToolbar filters={f} searchPlaceholder="Name or employee ID" />
       {msg && <Banner tone={msg === t("Return marked.") ? "success" : "error"} onClose={() => setMsg(null)}>{msg}</Banner>}
       <Shell loading={loading} error={error} onRetry={reload} empty={!!data && data.rows.length === 0}>
         {/* Phones */}
@@ -400,7 +400,7 @@ export function StudentBookView() {
 
   return (
     <div className="space-y-4">
-      <RegisterToolbar filters={f} searchPlaceholder="Search name, roll number, department…" />
+      <RegisterToolbar filters={f} searchPlaceholder="Name or roll number" />
       <Shell loading={loading} error={error} onRetry={reload} empty={!!data && data.rows.length === 0}>
         {/* Phones */}
         {data?.rows.length > 0 && (
@@ -532,7 +532,7 @@ export function VisitorsBookView({ canRegister, canAdminEdit = false }: { canReg
     <div className="space-y-4">
       <RegisterToolbar
         filters={f}
-        searchPlaceholder="Search name, phone, person to visit…"
+        searchPlaceholder="Name or phone"
         action={
           canRegister ? (
             <Link
@@ -902,7 +902,7 @@ export function HostelOutingView({ hostel }: { hostel: "BOYS" | "LADIES" }) {
 
   return (
     <div className="space-y-4">
-      <RegisterToolbar filters={f} searchPlaceholder="Search name, roll number, room…" />
+      <RegisterToolbar filters={f} searchPlaceholder="Name or roll number" />
       {data?.unassignedHostellers > 0 && (
         <p className="rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-xs text-amber-400">
           {t("{n} hosteller(s) have no Boys / Ladies hostel set in their profile and are not listed here. Set it in Admin → Users.", { n: data.unassignedHostellers })}
