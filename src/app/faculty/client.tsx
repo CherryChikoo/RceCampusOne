@@ -3,6 +3,8 @@
 import { SlideTabs } from "@/components/ui/slide-tabs";
 import { PassFullDetails } from "@/components/passes/pass-full-details";
 import { StatGroup, StatCard, StatusBadge } from "@/components/ui/primitives";
+import { useT } from "@/components/providers/language-provider";
+import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateTime } from "@/lib/utils";
 import { Users, Clock, CheckCircle2, ClipboardCheck, LogIn, LogOut, QrCode } from "lucide-react";
@@ -16,8 +18,46 @@ import { useStoreReady } from "@/components/providers/store-hydrator";
 import { GreetingHero } from "@/components/dashboard/greeting-hero";
 import { useWarmMentorRequests } from "@/components/requests/mentor-request-card";
 
-/** Phones: a stat card as one compact row (icon, then number and label) */
-const PHONE_ROW = "max-sm:flex-row max-sm:items-center max-sm:gap-3.5 max-sm:py-3.5";
+/**
+ * Phones: the four counts in ONE card, 2 × 2 with thin dividers (icon, number, label) — the separate
+ * tall cards with their own headings took a whole screen. Tablets and laptops keep the stat cards.
+ */
+function PhoneStats({ items }: { items: { label: string; value: number; icon: React.ReactNode; sub?: string }[] }) {
+  const t = useT();
+  return (
+    <section aria-label={t("Overview")} className="glass-card rounded-3xl p-1 sm:hidden">
+      <div className="grid grid-cols-2">
+        {items.map((it, i) => {
+          const zero = it.value === 0;
+          return (
+            <div
+              key={it.label}
+              className={cn(
+                "flex min-w-0 items-center gap-3 px-3.5 py-3.5",
+                i % 2 === 0 && "border-r border-orange-500/10",
+                i < 2 && "border-b border-orange-500/10"
+              )}
+            >
+              <span
+                className={cn(
+                  "flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#ff7a66] via-[#f4503c] to-[#d6331f] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_18px_-10px_rgba(232,73,46,0.55)] [&>svg]:h-[18px] [&>svg]:w-[18px]",
+                  zero && "opacity-45 saturate-[0.85]"
+                )}
+                aria-hidden="true"
+              >
+                {it.icon}
+              </span>
+              <span className="min-w-0">
+                <span className={cn("stat-number block text-[26px] font-normal leading-none tabular-nums", zero ? "text-zinc-500" : "text-zinc-100")}>{it.value}</span>
+                <span className="mt-1 block truncate text-[13px] font-medium text-zinc-400">{t(it.label)}</span>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 interface Props {
   user: { name: string; email: string; role: string; profileId: string };
@@ -83,21 +123,28 @@ export function FacultyDashboardClient({ user }: Props) {
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 lg:gap-6">
           {/* Left: stats + students */}
           <div className="xl:col-span-2 space-y-4 lg:space-y-6 min-w-0">
-            {/* Phones: compact rows (icon beside the number), all one height — tall stacked cards took a whole screen */}
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-4">
+            <PhoneStats
+              items={[
+                { label: "My Students", value: stats.totalStudents, icon: <Users /> },
+                { label: "Approved today", value: stats.approvedToday, icon: <CheckCircle2 /> },
+                { label: "Exits today", value: stats.exitsToday, icon: <LogOut /> },
+                { label: "Entries today", value: stats.entriesToday, icon: <LogIn /> },
+              ]}
+            />
+            <div className="hidden grid-cols-1 gap-6 sm:grid lg:grid-cols-4 lg:gap-4">
               <StatGroup title="Your students" gridClassName="grid-cols-1">
-                <StatCard title="My Students" className={PHONE_ROW} value={stats.totalStudents} icon={<Users />} description="Assigned to you" />
+                <StatCard title="My Students" value={stats.totalStudents} icon={<Users />} description="Assigned to you" />
               </StatGroup>
               <StatGroup title="Today" className="lg:col-span-3" gridClassName="sm:grid-cols-3">
                 <StatCard
                   title="Approved"
-                  className={`col-span-2 sm:col-span-1 ${PHONE_ROW}`}
+                  className="col-span-2 sm:col-span-1"
                   value={stats.approvedToday}
                   icon={<CheckCircle2 />}
                   description={`${stats.rejectedToday} rejected today`}
                 />
-                <StatCard title="Exits" className={PHONE_ROW} value={stats.exitsToday} icon={<LogOut />} description="Gate scans" />
-                <StatCard title="Entries" className={PHONE_ROW} value={stats.entriesToday} icon={<LogIn />} description="Gate scans" />
+                <StatCard title="Exits" value={stats.exitsToday} icon={<LogOut />} description="Gate scans" />
+                <StatCard title="Entries" value={stats.entriesToday} icon={<LogIn />} description="Gate scans" />
               </StatGroup>
             </div>
 
