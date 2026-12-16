@@ -10,7 +10,7 @@
  * Also the screens' compact empty / loading / error boxes, so the three lists
  * look the same.
  */
-import { AlertCircle, Clock, Loader2, RefreshCw, type LucideIcon } from "lucide-react";
+import { AlertCircle, Clock, Loader2, MessageSquareText, Phone, RefreshCw, type LucideIcon } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { cn } from "@/lib/utils";
 
@@ -115,13 +115,24 @@ export function PersonCard({
       <PersonAvatar name={name} />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 break-words text-base font-semibold leading-snug text-zinc-100 sm:text-lg">{name || "—"}</span>
-        {phone && <span className="block truncate text-sm font-medium text-zinc-200 tabular-nums">{phone}</span>}
-        {details && <span className="line-clamp-2 break-words text-sm font-medium text-zinc-300">{details}</span>}
+        {/* Each detail its own colour: phone blue, purpose violet, time green */}
+        {phone && (
+          <span className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-sky-700 tabular-nums">
+            <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{phone}</span>
+          </span>
+        )}
+        {details && (
+          <span className="mt-0.5 flex items-start gap-1.5 text-sm font-medium text-violet-700">
+            <MessageSquareText className="mt-[0.2em] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="line-clamp-2 break-words">{details}</span>
+          </span>
+        )}
         {chips && <span className="mt-1 flex flex-wrap items-center gap-1.5">{chips}</span>}
         {(time || since) && (
           <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
             {time && (
-              <span className="inline-flex items-center gap-1 font-medium text-zinc-300 tabular-nums">
+              <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-700 tabular-nums">
                 <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {time}
               </span>
