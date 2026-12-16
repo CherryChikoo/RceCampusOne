@@ -179,18 +179,9 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
         {bar}
       </>
     );
-  // One page only: nothing to page through — the count sits right under the list (not docked at the
-  // bottom of the screen, which left an empty gap between a short list and the bar)
-  if (pages <= 1) {
-    // Nothing in the list: the empty card already says so — no bar at all
-    if (total === 0) return <span ref={anchorRef} hidden aria-hidden="true" />;
-    return (
-      <div className="mt-3">
-        <span ref={anchorRef} hidden aria-hidden="true" />
-        {bar}
-      </div>
-    );
-  }
+  // Nothing in the list: the empty card already says so — no bar at all. Otherwise the bar is always
+  // docked at the bottom of the screen (one page: just the count; no Previous / Next that do nothing)
+  if (total === 0) return <span ref={anchorRef} hidden aria-hidden="true" />;
 
   // End of the list: a clear "Next page" right where the reader arrives (when there is one)
   const nextLabel = (
