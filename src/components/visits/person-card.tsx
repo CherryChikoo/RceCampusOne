@@ -133,7 +133,7 @@ export function PersonCard({
         {(time || since) && (
           <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
             {time && (
-              <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-700 tabular-nums">
+              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-emerald-600 px-2 py-0.5 text-[13px] font-bold text-white tabular-nums shadow-[0_4px_10px_-6px_rgba(5,150,105,0.7)]">
                 <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {time}
               </span>
