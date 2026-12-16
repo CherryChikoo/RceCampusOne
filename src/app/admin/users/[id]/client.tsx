@@ -937,8 +937,8 @@ export function UserDetailClient({
                         </li>
                       ))}
                     {permissions.length === 0 && movements.length === 0 && (
-                      <li className="py-12 text-center text-sm text-zinc-500">
-                        No activity recorded yet.
+                      <li>
+                        <EmptyState icon={<History />} title="No activity yet" description="Passes and gate movements will appear here." />
                       </li>
                     )}
                   </ul>

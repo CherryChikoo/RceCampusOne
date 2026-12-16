@@ -4,7 +4,7 @@ import { SlideTabs } from "@/components/ui/slide-tabs";
 import { useWarmMentorRequests } from "@/components/requests/mentor-request-card";
 import { useState } from "react";
 import Link from "next/link";
-import { StatGroup, StatCard, StatusBadge, Modal } from "@/components/ui/primitives";
+import { StatGroup, StatCard, StatusBadge, Modal, EmptyState } from "@/components/ui/primitives";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/utils";
@@ -214,9 +214,7 @@ export function DirectorDashboardClient({ user, title }: Props & { title?: strin
               </CardHeader>
               <CardContent className="pt-2 sm:pt-2">
                 {filteredActivity.length === 0 ? (
-                  <p className="py-12 text-center text-sm text-zinc-500">
-                    No pass activity found matching the selected filter.
-                  </p>
+                  <EmptyState icon={<History />} title="No pass activity" description="Nothing matches the selected filter. Try another filter or day." />
                 ) : (
                   <RequestList flat key={`${activityCategory}-${activeTab}`} className="animate-fade-in">
                     {filteredActivity.map((item: any) => (

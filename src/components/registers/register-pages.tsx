@@ -48,7 +48,7 @@ import { hasInsideChoice, startsWithOut } from "@/lib/registers/inside-choice";
 import { prefetchEntryList } from "./entry-list-cache";
 import { useLiveTopics } from "@/lib/realtime/live";
 import dynamic from "next/dynamic";
-import { Modal } from "@/components/ui/primitives";
+import { EmptyState, Modal } from "@/components/ui/primitives";
 import { Switch } from "@/components/ui/switch";
 import { AddGuardTile } from "./add-guard";
 import { CoolieListTile } from "./coolie-list";
@@ -487,9 +487,9 @@ export function RegistersHub({
       )}
 
       {!accessView && list.length === 0 && (
-        <p className="rounded-3xl border border-zinc-800/80 bg-zinc-900 px-4 py-10 text-center text-sm text-zinc-500 shadow-card">
-          {t("No register matches your search.")}
-        </p>
+        <div className="rounded-3xl border border-zinc-800/80 bg-zinc-900 shadow-card">
+          <EmptyState icon={<Search />} title={t("No register matches your search.")} description={t("Check the spelling or try another word.")} />
+        </div>
       )}
       {!accessView && (only
         ? // One tab = one list of its books (coloured like their usual group, no group heading)

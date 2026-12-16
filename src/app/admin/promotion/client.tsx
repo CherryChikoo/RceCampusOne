@@ -22,7 +22,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Modal, StatCard } from "@/components/ui/primitives";
+import { EmptyState, Modal, StatCard } from "@/components/ui/primitives";
 import { ThemedSelect } from "@/components/ui/themed-select";
 import { PagerBar } from "@/components/ui/pager-bar";
 import { BackButton } from "@/components/ui/back-button";
@@ -575,7 +575,11 @@ export function PromotionClient() {
                   <Loader2 className="h-4 w-4 animate-spin" /> Loading
                 </li>
               )}
-              {list?.students.length === 0 && <li className="px-4 py-10 text-center text-sm text-zinc-500">No students</li>}
+              {list?.students.length === 0 && (
+                <li>
+                  <EmptyState icon={<UsersRound />} title="No students" description="No students match this course, year and section." />
+                </li>
+              )}
               {list?.students.map((s) => {
                 const on = ticked.has(s.id);
                 return (

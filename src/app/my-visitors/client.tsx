@@ -10,7 +10,8 @@
  */
 import { Banner } from "@/components/ui/banner";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, Clock, ConciergeBell, KeyRound, Loader2, Phone, UserRound } from "lucide-react";
+import { CheckCircle2, ChevronDown, Clock, ConciergeBell, KeyRound, Loader2, Phone, UserRound, Users } from "lucide-react";
+import { EmptyState } from "@/components/ui/primitives";
 import { Card, CardContent } from "@/components/ui/card";
 import { dt, RowActions, IconAction } from "@/components/ui/data-table";
 import { cn, formatDateTime, formatTime } from "@/lib/utils";
@@ -336,15 +337,23 @@ export function MyVisitorsClient() {
               </button>
             </div>
           ) : rows.length === 0 ? (
-            <p className="px-4 py-12 text-center text-sm text-zinc-500">
-              {list.loading
-                ? "Loading your visitors…"
-                : !date
-                ? "No visitors yet."
-                : date === istDateString()
-                ? "No visitors have come to meet you today."
-                : "No visitors came to meet you on this day."}
-            </p>
+            list.loading ? (
+              <p className="flex items-center justify-center gap-2 px-4 py-12 text-sm font-medium text-zinc-500">
+                <Loader2 className="h-4 w-4 animate-spin text-orange-500" aria-hidden="true" /> Loading your visitors…
+              </p>
+            ) : (
+              <EmptyState
+                icon={<Users />}
+                title={!date ? "No visitors yet" : date === istDateString() ? "No visitors today" : "No visitors on this day"}
+                description={
+                  !date
+                    ? "Visitors who come to meet you will be listed here."
+                    : date === istDateString()
+                    ? "No visitors have come to meet you today. You will get an alert when someone arrives."
+                    : "No visitors came to meet you on this day."
+                }
+              />
+            )
           ) : (
             <>
               {/* Phones: stacked rows */}

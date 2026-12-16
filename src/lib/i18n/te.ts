@@ -489,6 +489,7 @@ export const te: Record<string, string> = {
   "Tap + to add an entry straight away, or open a register to see its records.":
     "వెంటనే నమోదు చేయడానికి + నొక్కండి, లేదా రికార్డులు చూడటానికి రిజిస్టర్‌ను తెరవండి.",
   "No register matches your search.": "మీ శోధనకు సరిపోయే రిజిస్టర్ లేదు.",
+  "Check the spelling or try another word.": "స్పెల్లింగ్ సరిచూసి, లేదా వేరే పదంతో వెతకండి.",
   "Saved. Ready for the next one.": "సేవ్ అయింది. తదుపరి వ్యక్తి కోసం సిద్ధం.",
   "{n} saved": "{n} సేవ్ అయ్యాయి",
   Done: "పూర్తయింది",
