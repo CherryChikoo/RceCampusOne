@@ -30,6 +30,7 @@ import { SlideTabs } from "@/components/ui/slide-tabs";
 import { actionErrorMessage } from "@/lib/deployment";
 import { cn, formatDateTime } from "@/lib/utils";
 import { yearLabel } from "@/lib/students/study";
+import { IconBadge } from "@/components/ui/icon-badge";
 import {
   deleteCourse,
   getLastPromotion,
@@ -413,9 +414,9 @@ export function PromotionClient() {
             onClick={() => setEditing({ code: "", name: "", years: 4 })}
             className="flex min-h-[190px] flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-zinc-800 bg-zinc-900/50 text-zinc-400 transition-colors hover:border-orange-500/50 hover:text-orange-500"
           >
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-orange-500/10 text-orange-500">
+            <IconBadge size="sm" className="h-11 w-11">
               <Plus className="h-5 w-5" />
-            </span>
+            </IconBadge>
             <span className="text-sm font-semibold">Add course</span>
           </button>
         </div>
@@ -637,9 +638,9 @@ export function PromotionClient() {
             {grads.map((g) => (
               <Card key={`${g.year}|${g.course}`} glow>
                 <CardContent className="flex items-center gap-4 p-5">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-purple-500/10 text-purple-600">
+                  <IconBadge tone="violet" size="sm" className="rounded-2xl h-11 w-11">
                     <GraduationCap className="h-5 w-5" />
-                  </span>
+                  </IconBadge>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-zinc-100">{courseName(g.course)}</p>
                     <p className="mt-0.5 flex items-baseline gap-2">

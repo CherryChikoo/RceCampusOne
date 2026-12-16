@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { lockPageScroll } from "@/lib/ui/scroll-lock";
 import { Ban, CheckCheck, CheckCircle2, ChevronRight, Clock, Hourglass, LogIn, LogOut, XCircle, type LucideIcon } from "lucide-react";
 import Link from "next/link";
+import { IconBadge } from "./icon-badge";
 
 // ──────────────────────────────────────────────────────────────
 // Badge
@@ -347,9 +348,9 @@ interface EmptyStateProps {
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center justify-center py-12 sm:py-16 px-4 text-center">
-      <div className="rounded-2xl bg-zinc-800/50 p-3.5 sm:p-4 text-zinc-500 mb-3 sm:mb-4">
+      <IconBadge tone="neutral" size="xl" className="mb-3 sm:mb-4 rounded-2xl">
         {icon}
-      </div>
+      </IconBadge>
       <h3 className="text-base sm:text-lg font-semibold text-zinc-200 mb-1">{title}</h3>
       <p className="text-xs sm:text-sm text-zinc-500 text-center max-w-sm mb-4">
         {description}

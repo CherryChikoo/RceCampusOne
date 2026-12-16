@@ -13,6 +13,7 @@ import { Modal } from "@/components/ui/primitives";
 import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { actionErrorMessage } from "@/lib/deployment";
 import { BUILDER_FIELD_TYPES, LIST_FIELD_TYPES, isSignatureField, parseLists, slugForKey, type BuilderFieldType } from "@/lib/registers/custom";
+import { IconBadge } from "@/components/ui/icon-badge";
 import {
   createCustomRegister,
   deleteCustomRegister,
@@ -342,9 +343,9 @@ export function RegisterManager({ base, inline = false }: { base: string; inline
           <p className="px-4 py-10 text-center text-sm text-zinc-500">{t("Loading…")}</p>
         ) : rows.length === 0 ? (
           <div className="px-4 py-12 text-center">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-orange-500/10 text-orange-400">
+            <IconBadge size="md" className="mx-auto">
               <ClipboardList className="h-5 w-5" />
-            </span>
+            </IconBadge>
             <p className="mt-3 text-sm font-medium text-zinc-100">{t("No registers created yet")}</p>
             <p className="mt-1 text-sm text-zinc-500">{t("Tap “Create register” to design the first one.")}</p>
           </div>
@@ -355,9 +356,9 @@ export function RegisterManager({ base, inline = false }: { base: string; inline
               return (
                 <li key={r.id} className="px-4 py-3.5 sm:px-5">
                   <div className="flex items-start gap-3">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-500/10 text-orange-400">
+                    <IconBadge size="sm" className="rounded-2xl h-11 w-11">
                       <ClipboardList className="h-5 w-5" />
-                    </span>
+                    </IconBadge>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="truncate text-[15px] font-medium text-zinc-100">{r.title}</span>

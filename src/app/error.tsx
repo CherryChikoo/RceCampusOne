@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
+import { IconBadge } from "@/components/ui/icon-badge";
 
 export default function RouteError({
   error,
@@ -18,9 +19,9 @@ export default function RouteError({
   return (
     <div role="alert" className="min-h-[60vh] flex items-center justify-center p-4">
       <div className="max-w-md w-full rounded-3xl border border-zinc-800/80 bg-zinc-900 p-6 sm:p-8 text-center shadow-card">
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-500/10 text-red-400">
+        <IconBadge tone="red" size="lg" className="mx-auto">
           <AlertTriangle className="h-6 w-6" />
-        </span>
+        </IconBadge>
         <h2 className="mt-4 text-xl font-medium tracking-tight text-zinc-100">Something went wrong</h2>
         <p className="mt-2 text-sm leading-relaxed text-zinc-500">
           An unexpected error occurred while loading this page. You can try again, or reload if the problem persists.

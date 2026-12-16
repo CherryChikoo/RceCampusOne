@@ -19,6 +19,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { actionErrorMessage } from "@/lib/deployment";
 import { formatInstant } from "./format";
 import { ThemedSelect } from "@/components/ui/themed-select";
+import { IconBadge } from "@/components/ui/icon-badge";
 import {
   changeMyPin,
   enrollGateDevice,
@@ -273,9 +274,9 @@ export function GateTabletPanel({
       <Card>
         <CardContent className="space-y-4 p-4 sm:p-5">
           <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-500/10 text-orange-500">
+            <IconBadge size="md" className="rounded-2xl">
               <Tablet className="h-6 w-6" />
-            </span>
+            </IconBadge>
             <div className="min-w-0">
               <p className="text-lg font-semibold text-zinc-100">{t("Gate tablet")}</p>
               {info.thisTablet && <p className="truncate text-sm font-medium text-emerald-600">{info.thisTablet.name}</p>}

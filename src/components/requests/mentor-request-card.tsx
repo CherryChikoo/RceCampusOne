@@ -16,6 +16,7 @@ import { useAppStore } from "@/stores/app-store";
 import { handleMentorDecision } from "@/server/actions/approvals";
 import { formatDate, formatDateTime, formatTime, cn } from "@/lib/utils";
 import type { MentorRequestItem } from "@/lib/permissions/mentor-types";
+import { IconBadge } from "@/components/ui/icon-badge";
 
 /**
  * Loads the mentor's "To approve" list quietly in the background (from the home
@@ -209,9 +210,9 @@ export function MentorDoneRow({ item }: { item: MentorRequestItem }) {
   }
   return (
     <div className={dt.mobileRow}>
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-[#b4412c]">
+      <IconBadge size="sm" className="h-10 w-10 rounded-xl">
         <Icon className="h-5 w-5" aria-hidden="true" />
-      </span>
+      </IconBadge>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="break-words text-[15px] font-semibold text-zinc-100">{item.student.name}</span>

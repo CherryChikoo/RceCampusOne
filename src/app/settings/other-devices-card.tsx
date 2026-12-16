@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/primitives";
 import { showToast } from "@/lib/toast";
 import { signOutOtherDevices } from "@/server/actions/sessions";
+import { IconBadge } from "@/components/ui/icon-badge";
 
 /** Settings (everyone except Security): sign out of every other device, keep this one */
 export function OtherDevicesCard() {
@@ -58,9 +59,9 @@ export function OtherDevicesCard() {
       </CardContent>
       <Modal open={open} onClose={close} className="max-w-md">
         <div className="flex flex-col items-center justify-center p-2 sm:p-4 text-center">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-orange-500/10 text-orange-500">
+          <IconBadge size="lg" className="mb-4">
             <MonitorOff className="h-7 w-7" />
-          </div>
+          </IconBadge>
           <h2 className="mb-6 text-xl font-medium text-zinc-100">{t("Sign out of all other devices?")}</h2>
           {error && (
             <div role="alert" className="mb-5 flex w-full items-center gap-2.5 rounded-2xl border border-red-500/25 bg-white px-4 py-3 text-sm font-semibold text-red-600 shadow-[0_10px_24px_-18px_rgba(217,45,32,0.55)]">

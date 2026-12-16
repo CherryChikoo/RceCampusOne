@@ -72,6 +72,7 @@ import { useStoreReady } from "@/components/providers/store-hydrator";
 import { Part } from "@/components/users/form-part";
 import { Banner } from "@/components/ui/banner";
 import { useT } from "@/components/providers/language-provider";
+import { IconBadge } from "@/components/ui/icon-badge";
 
 interface Props {
   user: { name: string; email: string; role: string; profileId: string };
@@ -146,9 +147,9 @@ export function StudentDashboardClient({ user }: Props) {
     return (
         <div className="flex items-center justify-center min-h-[60vh]">
           <div className="w-full max-w-md text-center p-6 sm:p-8 rounded-3xl bg-zinc-900 border border-zinc-800 shadow-card">
-            <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-500/10 text-amber-400">
+            <IconBadge tone="amber" size="lg" className="mx-auto mb-4">
               <AlertCircle className="h-7 w-7" />
-            </span>
+            </IconBadge>
             <h2 className="text-lg font-medium text-zinc-100 mb-1">Student Record Not Found</h2>
             <p className="text-sm text-zinc-500 leading-relaxed mb-6">
               Please contact the campus administrator to initialize your student profile.
@@ -282,9 +283,9 @@ function RejectedView({ permission, onDone }: { permission: any; onDone: () => v
   return (
     <div className="space-y-5 sm:space-y-6 animate-scale-in" role="alert">
       <div className="text-center px-2">
-        <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-500/10 text-red-400">
+        <IconBadge tone="red" size="lg" className="mx-auto mb-4">
           <XCircle className="h-7 w-7" />
-        </span>
+        </IconBadge>
         <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-zinc-100">
           Request rejected: {passDirection(permission)}
         </h1>

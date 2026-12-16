@@ -36,6 +36,7 @@ import { GoBackButton } from "@/components/ui/go-back-button";
 import { PassExtraDetails } from "@/components/passes/pass-extra";
 import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
 import { formatDelay } from "@/lib/passes/return-scan";
+import { IconBadge } from "@/components/ui/icon-badge";
 
 interface Props {
   user: { name: string; email: string; role: string };
@@ -336,9 +337,9 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
         <div className="min-w-0">
           <GoBackButton className="mb-3" />
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-500/10 text-orange-400">
+            <IconBadge size="sm" className="rounded-2xl h-11 w-11">
               <ScanLine className="h-5 w-5" />
-            </span>
+            </IconBadge>
             <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-zinc-100">
               {t("Scan & Register")}
             </h1>
@@ -349,9 +350,9 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
         {state === "done" && (
           <Card className="border-emerald-500/30 animate-scale-in">
             <CardContent className="p-6 sm:p-8 text-center">
-              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-400">
+              <IconBadge tone="emerald" size="xl" className="mx-auto mb-4">
                 <CheckCircle2 className="h-9 w-9" />
-              </div>
+              </IconBadge>
               <h2 className="text-xl font-medium text-zinc-100">{success}</h2>
               <p className="mt-1.5 text-base text-zinc-300 break-words">
                 <span className="font-medium text-zinc-100">{verifyResult?.student?.profile?.name}</span>

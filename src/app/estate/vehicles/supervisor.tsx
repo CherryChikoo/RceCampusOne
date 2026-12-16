@@ -17,6 +17,7 @@ import { callGate } from "@/lib/gate-call";
 import { useLiveTopics } from "@/lib/realtime/live";
 import { cn } from "@/lib/utils";
 import { ActionDialog, ConfirmOut, GRADIENT, LiveTimer, StateChip, VehicleThumb, clock, clockText, dur, runQuick, type Dialog, type QuickFn } from "./client";
+import { IconBadge } from "@/components/ui/icon-badge";
 
 const LIVE = [`reg:${VEHICLE_BOOK}`];
 
@@ -327,9 +328,9 @@ function longDay(d: string) {
 function Empty({ text }: { text: string }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-3xl border border-zinc-800 bg-white px-5 py-12 text-center">
-      <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-500/10 text-orange-500">
+      <IconBadge size="xl" className="rounded-2xl">
         <Truck className="h-8 w-8" aria-hidden="true" />
-      </span>
+      </IconBadge>
       <p className="text-lg font-semibold text-zinc-100">{text}</p>
     </div>
   );

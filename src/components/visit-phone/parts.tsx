@@ -4,15 +4,11 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/components/providers/language-provider";
 import { cn } from "@/lib/utils";
+import { IconBadge, type IconTone } from "@/components/ui/icon-badge";
 
 type Tone = "wait" | "ok" | "bad" | "info";
 
-const TONE: Record<Tone, string> = {
-  wait: "bg-amber-500/10 text-amber-600",
-  ok: "bg-emerald-500/10 text-emerald-600",
-  bad: "bg-red-500/10 text-red-500",
-  info: "bg-orange-500/10 text-orange-500",
-};
+const TONE: Record<Tone, IconTone> = { wait: "amber", ok: "emerald", bad: "red", info: "coral" };
 
 /** One big message on the phone: a round icon, a heading and a few words. */
 export function StateCard({
@@ -30,9 +26,7 @@ export function StateCard({
 }) {
   return (
     <Card className={cn("p-6 text-center", className)}>
-      <span className={cn("mx-auto flex h-20 w-20 items-center justify-center rounded-full [&>svg]:h-10 [&>svg]:w-10", TONE[tone])} aria-hidden="true">
-        {icon}
-      </span>
+      <IconBadge tone={TONE[tone]} size="2xl" className="mx-auto">{icon}</IconBadge>
       <h1 className="mt-4 text-2xl font-semibold tracking-tight text-zinc-100">{title}</h1>
       {children && <div className="mt-2 space-y-3 text-base leading-relaxed text-zinc-400">{children}</div>}
     </Card>

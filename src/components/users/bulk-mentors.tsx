@@ -18,6 +18,7 @@ import { DEPARTMENTS } from "@/lib/constants";
 import { yearLabel } from "@/lib/students/study";
 import { assignMentorsBulk, assignWardenBulk, type BulkFilters } from "@/server/actions/mentor-bulk";
 import { cn } from "@/lib/utils";
+import { IconBadge } from "@/components/ui/icon-badge";
 
 const MAX_PICKED = 1000;
 // The whole college (about 5,000 students) in one go: a few database steps whatever the number
@@ -575,9 +576,9 @@ function WardenModal({
                     on ? "border-orange-500/60 bg-orange-50 shadow-[0_0_0_3px_rgba(255,99,74,0.12)]" : "border-zinc-800 bg-white hover:border-orange-500/40"
                   )}
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-[#d23420]">
+                  <IconBadge size="sm" className="h-10 w-10 rounded-xl">
                     <BedDouble className="h-5 w-5" aria-hidden="true" />
-                  </span>
+                  </IconBadge>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-semibold text-zinc-100">{w.name}</span>
                     <span className="block truncate text-sm text-zinc-400">

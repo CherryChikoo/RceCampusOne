@@ -26,6 +26,7 @@ import { useLiveTopics } from "@/lib/realtime/live";
 import type { Translate } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { RecordPopup } from "@/components/registers/register-pages";
+import { IconBadge } from "@/components/ui/icon-badge";
 
 // Any save in the Work Vehicles Book (Security's In / Out, or ours) refreshes the screen
 const LIVE = [`reg:${VEHICLE_BOOK}`];
@@ -245,9 +246,9 @@ export function VehiclesView({ canPay }: { canPay: boolean }) {
       <section className={cn("space-y-3", view !== "working" && "hidden")}>
         {ok && ok.working.length === 0 && (
           <div className="glass-card flex flex-col items-center gap-3 rounded-3xl px-5 py-10 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-500/10 text-orange-500">
+            <IconBadge size="lg" className="rounded-2xl">
               <Truck className="h-7 w-7" aria-hidden="true" />
-            </span>
+            </IconBadge>
             <p className="text-base font-semibold text-zinc-100">{t("No vehicle is working now.")}</p>
             {ok.total > 0 && (
               <button

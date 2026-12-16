@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { Compass } from "lucide-react";
+import { IconBadge } from "@/components/ui/icon-badge";
 
 export default function NotFound() {
   return (
     <div className="min-h-[60vh] flex items-center justify-center p-4">
       <div className="max-w-md w-full rounded-3xl border border-zinc-800/80 bg-zinc-900 p-6 sm:p-8 text-center shadow-card">
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-orange-500/10 text-orange-400">
+        <IconBadge size="lg" className="mx-auto">
           <Compass className="h-6 w-6" />
-        </span>
+        </IconBadge>
         <h2 className="mt-4 text-xl font-medium tracking-tight text-zinc-100">Page not found</h2>
         <p className="mt-2 text-sm leading-relaxed text-zinc-500">
           The page you are looking for does not exist, or you do not have access to it.

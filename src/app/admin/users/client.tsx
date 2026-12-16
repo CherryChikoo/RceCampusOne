@@ -109,6 +109,7 @@ import { useDebounced } from "@/hooks/use-paged-list";
 import { TableFade } from "@/components/ui/table-fade";
 import { DEPARTMENTS } from "@/lib/constants";
 import { Rows3, House, UserCheck, SlidersHorizontal, LogOut } from "lucide-react";
+import { IconBadge } from "@/components/ui/icon-badge";
 
 interface Props {
   user: { name: string; email: string; role: string };
@@ -1143,9 +1144,9 @@ export function UserManagementClient({
         className="max-w-md"
       >
         <div className="flex flex-col items-center justify-center p-2 sm:p-4 text-center">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-500/10 text-red-400">
+          <IconBadge tone="red" size="lg" className="mb-4">
             <AlertTriangle className="h-7 w-7" />
-          </div>
+          </IconBadge>
           <h2 className="mb-2 text-xl font-medium text-zinc-100">Delete User?</h2>
           <p className="mb-6 text-sm text-zinc-500 leading-relaxed">
             This permanently removes the account and its login. It cannot be undone. Accounts with gate-pass history
@@ -1218,9 +1219,9 @@ export function UserManagementClient({
         {selectedUserDetails?.details ? (
           <div className="space-y-5">
             <div className="flex items-center gap-4 border-b border-zinc-800 pb-4 min-w-0">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-500/10 text-orange-400">
+              <IconBadge size="md" className="rounded-2xl">
                 <User className="h-6 w-6" />
-              </div>
+              </IconBadge>
               <div className="min-w-0">
                 <h2 className="text-lg font-medium text-zinc-100 truncate">{selectedUserDetails.details.profile.name}</h2>
                 <p className="text-sm text-zinc-500 break-all">{selectedUserDetails.details.profile.email} • {selectedUserDetails.details.profile.phone || "No phone"}</p>

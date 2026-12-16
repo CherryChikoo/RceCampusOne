@@ -10,6 +10,7 @@ import { resetActivity } from "@/lib/signed-out";
 import { timeoutSignal } from "@/lib/timeout-signal";
 import { currentShift } from "@/lib/gate-shifts";
 import { cn } from "@/lib/utils";
+import { IconBadge } from "@/components/ui/icon-badge";
 
 type Card = { id: string; name: string; rank: string; avatar: string | null };
 type CardsData = { gate: string; shift: string; planned: boolean; onDuty: Card[]; all: Card[] };
@@ -23,9 +24,9 @@ export function GateNotSetUp() {
   return (
     <div className={cn(PAGE, "flex items-center justify-center")}>
       <div className="w-full max-w-md rounded-[28px] border border-[#ececee] bg-white p-8 text-center shadow-[0_24px_60px_-28px_rgba(16,24,40,0.18)]">
-        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-orange-500/10 text-orange-500">
+        <IconBadge size="xl" className="mx-auto">
           <ShieldAlert className="h-8 w-8" />
-        </span>
+        </IconBadge>
         <h1 className="mt-5 text-2xl font-semibold tracking-tight text-zinc-100">{t("This tablet is not set up for the gate")}</h1>
         <Link href="/login?email=1" className={cn("mt-7 flex h-14 w-full items-center justify-center rounded-2xl text-lg font-medium", CORAL)}>
           {t("Sign in")}

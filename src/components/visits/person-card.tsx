@@ -10,6 +10,7 @@
  * Also the screens' compact empty / loading / error boxes, so the three lists
  * look the same.
  */
+import { IconBadge } from "@/components/ui/icon-badge";
 import { AlertCircle, Clock, Loader2, MessageSquareText, Phone, RefreshCw, type LucideIcon } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { cn } from "@/lib/utils";
@@ -172,9 +173,7 @@ export function ListEmpty({ icon: Icon, title, hint }: { icon: LucideIcon; title
   return (
     // Centred and big: easy to see at a glance that the list is empty
     <div className="flex flex-col items-center gap-3 rounded-3xl border-[1.5px] border-dashed border-zinc-700 bg-zinc-900 px-6 py-12 text-center shadow-card sm:py-16">
-      <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-orange-500/10 text-orange-500" aria-hidden="true">
-        <Icon className="h-10 w-10" />
-      </span>
+      <IconBadge size="2xl"><Icon className="h-10 w-10" /></IconBadge>
       <span className="block text-xl font-bold text-zinc-100 sm:text-2xl">{title}</span>
       {hint && <span className="block max-w-md text-base text-zinc-500">{hint}</span>}
     </div>
