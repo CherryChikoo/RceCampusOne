@@ -9,6 +9,7 @@ import { useT } from "@/components/providers/language-provider";
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { RegisteredBy } from "@/components/visits/registered-by";
 import { BarChart3, CalendarRange, CheckCircle2, ChevronRight, FileText, Info, Loader2, LogIn, PencilLine, Phone, Plus, Trash2, UserPlus } from "lucide-react";
 import { adminDeleteVisitor, adminUpdateVisitor } from "@/server/actions/outsiders";
 import { ConfirmDialog } from "@/components/ui/alert-dialog";
@@ -703,10 +704,7 @@ export function VisitorDetails({
       <FactList title={t("Visitor")} facts={[{ label: t("Address"), value: v.address, wide: true }]} />
 
       {/* Who wrote it down */}
-      <p className="border-t border-zinc-800 pt-3 text-xs text-zinc-500">
-        {t("Registered by")} <span className="font-medium text-zinc-300">{v.recordedByName || "—"}</span>
-        {v.createdAt ? ` · ${formatInstant(v.createdAt)}` : ""}
-      </p>
+      <RegisteredBy name={v.recordedByName} at={v.createdAt ? formatInstant(v.createdAt) : null} />
       {canAdminEdit && (
         <div className="flex flex-col gap-2 border-t border-zinc-800 pt-4 sm:flex-row">
           <button

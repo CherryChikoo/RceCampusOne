@@ -14,8 +14,9 @@ import { PagerBar } from "@/components/ui/pager-bar";
 import { cn, formatDateTime, formatTime, upperLatin } from "@/lib/utils";
 import { exitedWithoutHost } from "@/components/visits/visit-exit";
 import { VisitExitDialog } from "@/components/visits/visit-code";
+import { RegisteredBy } from "@/components/visits/registered-by";
 import { MeetingChips, meetingFact, receptionFact } from "@/components/visits/visit-chips";
-import { AlertCircle, BellRing, CalendarRange, CheckCircle2, History, KeyRound, Loader2, LogOut, MapPin, PencilLine, Phone, RotateCcw, Search, UserPlus, Users } from "lucide-react";
+import { AlertCircle, BellRing, CalendarRange, CheckCircle2, History, KeyRound, Loader2, LogIn, LogOut, MapPin, PencilLine, Phone, RotateCcw, Search, UserPlus, Users } from "lucide-react";
 import { callGate } from "@/lib/gate-call";
 import { loadGateData, prefetchGateData, seedGateData, useGateData } from "@/lib/gate-cache";
 import { FactList, InOutCard } from "@/components/registers/record-layout";
@@ -919,14 +920,21 @@ export function OutsidersClient() {
                           />
                           <StatusBadge status={mov.status} pass={mov} />
                         </div>
-                        <div className="grid grid-cols-2 gap-2 pl-[52px] text-xs">
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-zinc-300">{t("Entry Time")}</div>
-                            <div className="mt-0.5 text-sm font-semibold text-zinc-100 tabular-nums">{formatDateTime(new Date(mov.entryTime))}</div>
+                        {/* Entry and exit as two tinted blocks: green in, coral out (grey while still inside) */}
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="min-w-0 rounded-2xl border-[1.5px] border-emerald-500/30 bg-emerald-50 px-3 py-2">
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700">
+                              <LogIn className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate">{t("Entry Time")}</span>
+                            </div>
+                            <div className="mt-1 text-sm font-bold leading-snug text-zinc-100 tabular-nums">{formatDateTime(new Date(mov.entryTime))}</div>
                           </div>
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-zinc-300">{t("Exit Time")}</div>
-                            <div className="mt-0.5 text-sm font-semibold text-zinc-100 tabular-nums">{mov.exitTime ? formatDateTime(new Date(mov.exitTime)) : "-"}</div>
+                          <div className={`min-w-0 rounded-2xl border-[1.5px] px-3 py-2 ${mov.exitTime ? "border-orange-500/30 bg-orange-50" : "border-zinc-700/60 bg-zinc-950"}`}>
+                            <div className={`flex items-center gap-1.5 text-xs font-bold ${mov.exitTime ? "text-orange-700" : "text-zinc-500"}`}>
+                              <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate">{t("Exit Time")}</span>
+                            </div>
+                            <div className={`mt-1 text-sm font-bold leading-snug tabular-nums ${mov.exitTime ? "text-zinc-100" : "text-zinc-500"}`}>{mov.exitTime ? formatDateTime(new Date(mov.exitTime)) : "—"}</div>
                           </div>
                         </div>
                       </button>
@@ -1062,9 +1070,7 @@ export function OutsidersClient() {
 
             {/* Who wrote it down */}
             {selectedOutsider.recordedByName && (
-              <p className="border-t border-zinc-800 pt-3 text-xs text-zinc-500">
-                {t("Registered by")} <span className="font-medium text-zinc-300">{selectedOutsider.recordedByName}</span>
-              </p>
+              <RegisteredBy name={selectedOutsider.recordedByName} />
             )}
 
             {selectedOutsider.status === "INSIDE" && (
