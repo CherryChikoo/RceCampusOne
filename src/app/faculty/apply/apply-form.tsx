@@ -274,25 +274,31 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
     else scanPlan = oneExit(t("You come back at {back}, after college closes at {close}. No return scan needed.", { back: clock12(endTime), close: closeText }));
   }
 
-  // Pre-fill on the client (avoids a server / client mismatch). Permission going out: the next
-  // quarter hour. Coming in late: one hour after college opens (or the next quarter hour if that
-  // has already passed today); they can change it.
-  useEffect(() => {
-    if (!isPermission) {
-      setStartTime((v) => v || nextIstTime(15));
-      return;
-    }
-    if (type === "EXIT") {
-      setStartTime(nextIstTime(15));
-      return;
-    }
+  // Pre-fill the time. Permission going out: the next quarter hour. Coming in late: one hour after
+  // college opens (or the next quarter hour if that has already passed today); they can change it.
+  function prefillTime(): string {
+    if (!isPermission) return startTime || nextIstTime(15);
+    if (type === "EXIT") return nextIstTime(15);
     const [h, m] = collegeOpen.split(":").map(Number);
     const lateMin = Math.min(h * 60 + m + PERMISSION_MINUTES, 23 * 60 + 45);
     const late = `${String(Math.floor(lateMin / 60)).padStart(2, "0")}:${String(lateMin % 60).padStart(2, "0")}`;
-    setStartTime(startDate === istDateString() && late <= nextIstTime(1) ? nextIstTime(15) : late);
-    // Only when the request / direction changes, not on every date edit
+    return startDate === istDateString() && late <= nextIstTime(1) ? nextIstTime(15) : late;
+  }
+  // Only when the request / direction / date changes. The first fill waits for the browser (the
+  // server's clock would not match); later changes fill in the SAME render as the switch, so the
+  // Back by box and the gate card change once (an effect drew them with the old time first: a flash)
+  const prefillKey = `${isPermission}|${type}|${startDate}`;
+  const [prefilledFor, setPrefilledFor] = useState<string | null>(null);
+  if (prefilledFor !== null && prefilledFor !== prefillKey) {
+    setPrefilledFor(prefillKey);
+    setStartTime(prefillTime());
+  }
+  useEffect(() => {
+    setPrefilledFor(prefillKey);
+    setStartTime(prefillTime());
+    // First fill only (on the browser)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPermission, type, startDate]);
+  }, []);
 
   // Step 2 recap of step 1, as small labelled cells
   const shortDate = (d: string) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "");
