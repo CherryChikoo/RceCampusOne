@@ -275,24 +275,21 @@ export function CoolieListTile() {
           rememberOpenedRegister("COOLIE_LIST");
           setChoice(true);
         }}
-        className="group flex h-full flex-col gap-2.5 rounded-3xl border border-zinc-800/80 bg-white p-4 shadow-card transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-orange-500/30 hover:shadow-[0_18px_34px_-24px_rgba(207,62,37,0.55)] active:translate-y-0 active:scale-[0.99] sm:p-5"
+        className="flex h-full min-h-[8.5rem] flex-col gap-2 rounded-3xl border-[1.5px] border-orange-500/25 bg-zinc-900 p-3.5 shadow-card transition-[background-color,transform] hover:bg-zinc-950 active:scale-[0.98]"
       >
-        <span className="flex items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-500/15 text-orange-600 ring-1 ring-inset ring-white/60">
-            <Users className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-zinc-100">{t("Coolie list")}</span>
-          <span className="h-10 w-10 shrink-0" aria-hidden="true" />
+        {/* The same card as the other Security registers */}
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-500/15 text-orange-600">
+          <Users className="h-6 w-6" aria-hidden="true" />
         </span>
-        <span className="line-clamp-2 text-[13px] leading-relaxed text-zinc-500">{t("Add, edit details, mark not working")}</span>
+        <span className="text-balance break-words text-base font-bold leading-snug text-zinc-100 [hyphens:manual] sm:text-lg">{t("Coolie list")}</span>
       </Link>
       <button
         type="button"
         onClick={() => setAdding(true)}
         aria-label={`${t("Add coolie or contractor")} — ${t("Coolie list")}`}
-        className={cn(plusCls, "absolute right-4 top-[18px] sm:right-5 sm:top-[22px]")}
+        className="absolute right-2.5 top-2.5 flex h-11 w-11 items-center justify-center rounded-full bg-orange-600 text-white shadow-[0_4px_10px_-6px_rgba(207,62,37,0.6)] transition-[background-color,transform] hover:bg-orange-700 active:scale-95"
       >
-        <Plus className="h-[18px] w-[18px]" />
+        <Plus className="h-5 w-5" />
       </button>
 
       <Modal open={choice} onClose={() => setChoice(false)} title={t("Coolie list")} className="max-w-md">
