@@ -111,10 +111,7 @@ function GuestCard({ g, now }: { g: VipGuest; now: number }) {
 
       <div className="mt-3 grid grid-cols-1 gap-x-6 border-t border-zinc-800 pt-1 sm:grid-cols-2">
         <Fact icon={<UserRound className="h-5 w-5" />} label={t("Meeting")}>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>{g.host.name}</span>
-            {g.host.title && <span className="text-sm text-zinc-400">{g.host.title}</span>}
-          </span>
+          <HostTag host={g.host} size="lg" />
         </Fact>
         <Fact icon={<CalendarClock className="h-5 w-5" />} label={t("Time")}>
           {vipRange(g.visitAt, vipEndsAt(g), t)} <span className="text-sm text-zinc-400">· {durationText(g.durationMin, t)}</span>
@@ -164,6 +161,30 @@ function GuestCard({ g, now }: { g: VipGuest; now: number }) {
 }
 
 
+/** The host's colour by designation: Principal / Director gold, Dean violet, HOD blue, Admin coral, others green */
+function hostTone(title: string) {
+  const s = title.toLowerCase();
+  if (/principal|director/.test(s)) return { name: "text-[#8a5d00]", pill: "bg-gradient-to-b from-[#fbf1d6] to-[#f1dfae] text-[#7a5600] ring-[#d9b45a]/60", icon: "text-[#b08a2e]" };
+  if (/dean/.test(s)) return { name: "text-violet-800", pill: "bg-violet-500/10 text-violet-800 ring-violet-500/30", icon: "text-violet-600" };
+  if (/\bhod\b|head of/.test(s)) return { name: "text-sky-800", pill: "bg-sky-500/10 text-sky-800 ring-sky-500/30", icon: "text-sky-600" };
+  if (/admin/.test(s)) return { name: "text-[#b4321f]", pill: "bg-orange-500/10 text-[#b4321f] ring-orange-500/30", icon: "text-orange-600" };
+  return { name: "text-emerald-800", pill: "bg-emerald-500/10 text-emerald-800 ring-emerald-500/30", icon: "text-emerald-600" };
+}
+
+/** Whom the guest meets: the name in the designation's colour, the designation as a matching pill */
+function HostTag({ host, size = "base" }: { host: VipGuest["host"]; size?: "base" | "lg" }) {
+  const tone = hostTone(host.title || "");
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      <span className={cn("inline-flex min-w-0 items-center gap-1.5 font-bold", size === "lg" ? "text-lg" : "text-base", tone.name)}>
+        <UserRound className={cn("h-4 w-4 shrink-0", tone.icon)} aria-hidden="true" />
+        <span className="min-w-0 break-words">{host.name}</span>
+      </span>
+      {host.title && <span className={cn("inline-flex max-w-full rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset", tone.pill)}>{host.title}</span>}
+    </span>
+  );
+}
+
 /** The guests as rows and columns (tablets and up) or tappable rows (phones), like the other registers */
 function GuestRows({ guests, now, onOpen }: { guests: VipGuest[]; now: number; onOpen: (g: VipGuest) => void }) {
   const t = useT();
@@ -194,8 +215,7 @@ function GuestRows({ guests, now, onOpen }: { guests: VipGuest[]; now: number; o
                   </p>
                 </td>
                 <td className={dt.td}>
-                  <p className="truncate text-base text-zinc-100">{g.host.name}</p>
-                  {g.host.title && <p className="truncate text-sm text-zinc-500">{g.host.title}</p>}
+                  <HostTag host={g.host} />
                 </td>
                 <td className={dt.td}>
                   <p className="whitespace-nowrap text-base text-zinc-100">{vipRange(g.visitAt, vipEndsAt(g), t)}</p>
@@ -222,10 +242,9 @@ function GuestRows({ guests, now, onOpen }: { guests: VipGuest[]; now: number; o
                 <span className="mt-1 flex">
                   <Chip g={g} now={now} />
                 </span>
-                {/* Each detail its own colour: whom they meet blue, time green, VIP no. gold */}
-                <span className="mt-1.5 flex items-center gap-1.5 text-base font-semibold text-sky-700">
-                  <UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="min-w-0 truncate">{g.host.name}</span>
+                {/* Each detail its own colour: whom they meet (by designation), time green, VIP no. gold */}
+                <span className="mt-1.5 block">
+                  <HostTag host={g.host} />
                 </span>
                 <span className="mt-1 flex flex-wrap items-center gap-1.5">
                   <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2 py-0.5 text-sm font-semibold text-emerald-700 tabular-nums">
