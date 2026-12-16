@@ -425,7 +425,8 @@ export function PassesSection({ role, today: todayAtLoad, initialView, initialDa
         {(!data && !list.error) || (list.switching && rows.length === 0) ? (
           <RequestRowsPlaceholder />
         ) : data && rows.length === 0 ? (
-          <div className="glass-card flex animate-[fadeIn_260ms_cubic-bezier(0.22,1,0.36,1)_both] flex-col items-center gap-3 rounded-3xl px-5 py-12 text-center">
+          // Fills the rest of the screen (content centred), so no blank band is left under a short page
+          <div className="glass-card flex min-h-[max(18rem,calc(100dvh-20rem))] animate-[fadeIn_260ms_cubic-bezier(0.22,1,0.36,1)_both] flex-col items-center justify-center gap-3 rounded-3xl px-5 py-12 text-center">
             {/* A premium badge in the colour of the case: all clear green, filters amber, scans blue, history violet */}
             {view === "DECIDE" ? (
               viewOnly ? (
