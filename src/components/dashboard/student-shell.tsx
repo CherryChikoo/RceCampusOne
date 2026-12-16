@@ -65,7 +65,7 @@ export function StudentShell({
           </Link>
 
           <div className="flex shrink-0 items-center gap-1.5 min-[420px]:gap-2">
-          <NotificationBell />
+          <NotificationBell listenOnly />
           {/* Settings: its own button */}
           <Link
             href="/settings"

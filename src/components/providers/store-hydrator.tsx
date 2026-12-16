@@ -55,7 +55,10 @@ export function StoreHydrator({ user }: { user: StoreUser }) {
     // A pass being watched on screen (waiting / QR) has its own watcher, which reloads on the same
     // ping: leaving it to that one means one reload, not two in a row
     if (changed.includes("*") || changed.some((c) => c.startsWith("pass:") && !isPassWatched(c.slice(5)))) void useAppStore.getState().refresh(true);
-  }, user.role !== "SECURITY" && user.role !== "SECURITY_SUPERVISOR" && user.role !== "ESTATE_MANAGER" && user.role !== "CIVIL_ENGINEER" && user.role !== "CIVIL_SUPERVISOR" && user.role !== "RECEPTION");
+  }, user.role !== "SECURITY" && user.role !== "SECURITY_SUPERVISOR" && user.role !== "ESTATE_MANAGER" && user.role !== "CIVIL_ENGINEER" && user.role !== "CIVIL_SUPERVISOR" && user.role !== "RECEPTION", {
+    // Students (the large group): no connection of their own; they hear pings while their pass waits / shows its QR
+    passive: user.role === "STUDENT",
+  });
   // If that live connection quietly died (laptop asleep, Wi-Fi change), new
   // requests must still show without reloading the page
   useSafetyReload(reloadRequests, {

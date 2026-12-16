@@ -13,6 +13,13 @@
  * (Supabase's free plan allows 200 connections at once); coming back
  * reconnects and refreshes once, in case something changed meanwhile.
  *
+ * To stay well inside the 200:
+ * - A screen nobody has touched for 10 minutes also closes its connection (the next touch
+ *   reconnects and refreshes once). Gate screens (guards, Reception) and a pass being watched
+ *   (waiting for approval, QR at the gate) stay connected: they are watched without touching.
+ * - "Passive" listeners (a student's bell) never open a connection themselves; they only hear
+ *   pings while something else keeps it open (the student's pass waiting or showing its QR).
+ *
  * The server sends topic names only (see src/lib/realtime/notify.ts); each
  * screen reloads its own data when one of its topics arrives.
  */
@@ -37,11 +44,19 @@ type Chan = {
   failures: number;
   /** The next retry, while one is waiting */
   retryTimer: ReturnType<typeof setTimeout> | null;
-  /** Closed while the tab was hidden: refresh once when it comes back */
+  /** Closed while the tab was hidden (or the screen idle): refresh once when it comes back */
   dropped: boolean;
+  /** Listeners that need the connection (passive ones only listen while it is open) */
+  active: number;
+  /** Listeners watched without touching (gate screens, a pass on screen): never closed for being idle */
+  keepAlive: number;
 };
 
+type ListenOpts = { passive?: boolean; keepAlive?: boolean };
+
 const HIDDEN_DISCONNECT_MS = 60_000;
+/** A visible screen nobody has touched for this long closes its live connection */
+const IDLE_DISCONNECT_MS = 10 * 60_000;
 
 const chans = new Map<string, Chan>();
 let client: SupabaseClient | null = null;
@@ -138,7 +153,7 @@ export function liveSince(): number | null {
 const RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 30_000];
 function scheduleRetry(name: string) {
   const c = chans.get(name);
-  if (!c || c.retryTimer || signedOut || !c.listeners.size) return;
+  if (!c || c.retryTimer || signedOut || !c.active || idleDropped) return;
   const delay = RETRY_DELAYS_MS[c.failures] ?? 60_000;
   c.failures++;
   c.retryTimer = setTimeout(() => {
@@ -156,7 +171,7 @@ function setLive(c: Chan, live: boolean) {
 
 async function connect(name: string) {
   const c = chans.get(name);
-  if (!c || c.channel || c.connecting || c.refused || signedOut || !c.listeners.size) return;
+  if (!c || c.channel || c.connecting || c.refused || signedOut || !c.active || idleDropped) return;
   if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
   c.connecting = true;
   try {
@@ -176,7 +191,7 @@ async function connect(name: string) {
       scheduleRetry(name);
       return;
     }
-    if (c.channel || !c.listeners.size || chans.get(name) !== c) return;
+    if (c.channel || !c.active || chans.get(name) !== c) return;
     let joined = false;
     const joinStartedAt = Date.now();
     const ch = client.channel(name, { config: { private: true } });
@@ -214,8 +229,75 @@ function disconnect(c: Chan) {
   if (ch && client) void client.removeChannel(ch);
 }
 
+// ── Idle screens ─────────────────────────────────────────────
+let lastActive = Date.now();
+/** Closed because nobody touched the screen: the next touch reconnects */
+let idleDropped = false;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+const ACTIVITY_EVENTS = ["pointerdown", "keydown", "wheel", "touchstart", "scroll"] as const;
+
+/** Closed for being idle right now (screens then check less often instead of polling) */
+export function isLiveIdle(): boolean {
+  return idleDropped;
+}
+
+/** Gate screens and a watched pass are looked at without touching: they stay connected */
+function mustStayLive(): boolean {
+  for (const [name, c] of chans) if (c.active && (c.keepAlive > 0 || name === LIVE_CHANNEL)) return true;
+  return false;
+}
+
+function armIdle() {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = setTimeout(onIdle, Math.max(1_000, IDLE_DISCONNECT_MS - (Date.now() - lastActive)));
+}
+
+function onIdle() {
+  idleTimer = null;
+  if (!chans.size) return;
+  if (Date.now() - lastActive < IDLE_DISCONNECT_MS || mustStayLive()) return armIdle();
+  // (A hidden tab is closed by the visibility timer already)
+  if (document.visibilityState !== "visible") return armIdle();
+  idleDropped = true;
+  for (const c of chans.values()) {
+    if (!c.channel) continue;
+    disconnect(c);
+    c.dropped = true;
+  }
+}
+
+/** Reconnects what was closed (hidden tab or idle screen) and refreshes those screens once */
+function reconnectDropped() {
+  for (const [name, c] of chans) {
+    if (c.channel || c.refused || !c.active) continue;
+    void connect(name);
+    if (c.dropped) {
+      c.dropped = false;
+      emit(c, ["*"]);
+    }
+  }
+}
+
+let lastArmAt = 0;
+function onActivity() {
+  lastActive = Date.now();
+  if (idleDropped) {
+    idleDropped = false;
+    reconnectDropped();
+  }
+  // The timer is re-armed at most every 15 s (scrolling fires many events)
+  if (lastActive - lastArmAt > 15_000) {
+    lastArmAt = lastActive;
+    armIdle();
+  }
+}
+
 function onVisibility() {
   if (document.visibilityState === "visible") {
+    // Coming back counts as a touch
+    lastActive = Date.now();
+    idleDropped = false;
+    armIdle();
     const away = hiddenAt ? Date.now() - hiddenAt : 0;
     hiddenAt = 0;
     if (away > 10_000) for (const c of chans.values()) if (c.channel && c.live) emit(c, ["*"]);
@@ -223,14 +305,7 @@ function onVisibility() {
       clearTimeout(hiddenTimer);
       hiddenTimer = null;
     }
-    for (const [name, c] of chans) {
-      if (c.channel || c.refused || !c.listeners.size) continue;
-      void connect(name);
-      if (c.dropped) {
-        c.dropped = false;
-        emit(c, ["*"]);
-      }
-    }
+    reconnectDropped();
   } else if ((hiddenAt ||= Date.now()) && !hiddenTimer && [...chans.values()].some((c) => c.channel)) {
     hiddenTimer = setTimeout(() => {
       hiddenTimer = null;
@@ -243,17 +318,26 @@ function onVisibility() {
   }
 }
 
-function listen(name: string, listener: Listener, onStatus?: (live: boolean) => void) {
+function listen(name: string, listener: Listener, onStatus?: (live: boolean) => void, opts: ListenOpts = {}) {
   let c = chans.get(name);
   if (!c) {
-    c = { listeners: new Set(), statusListeners: new Set(), channel: null, connecting: false, live: false, refused: false, dropped: false, failures: 0, retryTimer: null };
+    c = { listeners: new Set(), statusListeners: new Set(), channel: null, connecting: false, live: false, refused: false, dropped: false, failures: 0, retryTimer: null, active: 0, keepAlive: 0 };
     chans.set(name, c);
   }
   if (chans.size === 1 && !c.listeners.size && typeof document !== "undefined") {
     document.addEventListener("visibilitychange", onVisibility);
+    for (const ev of ACTIVITY_EVENTS) window.addEventListener(ev, onActivity, { passive: true, capture: true });
+    lastActive = Date.now();
+    armIdle();
   }
   const chan = c;
+  const passive = !!opts.passive;
+  const keep = !passive && !!opts.keepAlive;
   chan.listeners.add(listener);
+  if (!passive) chan.active++;
+  if (keep) chan.keepAlive++;
+  // A screen that needs the connection opened: it counts as a touch (navigating)
+  if (!passive && idleDropped) onActivity();
   if (onStatus) {
     chan.statusListeners.add(onStatus);
     onStatus(chan.live);
@@ -261,11 +345,23 @@ function listen(name: string, listener: Listener, onStatus?: (live: boolean) => 
   void connect(name);
   return () => {
     chan.listeners.delete(listener);
+    if (!passive) chan.active--;
+    if (keep) chan.keepAlive--;
     if (onStatus) chan.statusListeners.delete(onStatus);
-    if (chan.listeners.size) return;
+    if (chan.listeners.size) {
+      // Only passive listeners left: they don't keep the connection open
+      if (!chan.active) disconnect(chan);
+      return;
+    }
     disconnect(chan);
     chans.delete(name);
-    if (!chans.size && typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
+    if (!chans.size && typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", onVisibility);
+      for (const ev of ACTIVITY_EVENTS) window.removeEventListener(ev, onActivity, { capture: true });
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = null;
+      idleDropped = false;
+    }
   };
 }
 
@@ -311,10 +407,16 @@ export function useLiveTopics(topics: string[], onChange: (changed: string[]) =>
     const matches = matcher(key.split("|"));
     // Short: a burst of pings (several saves at once) still causes one reload, without a felt delay
     const batch = batcher((list) => cb.current(list), 250);
-    const remove = listen(LIVE_CHANNEL, (changed) => {
-      const hit = changed.filter(matches);
-      if (hit.length) batch.push(hit);
-    });
+    // Gate screens are watched without touching: never closed for being idle
+    const remove = listen(
+      LIVE_CHANNEL,
+      (changed) => {
+        const hit = changed.filter(matches);
+        if (hit.length) batch.push(hit);
+      },
+      undefined,
+      { keepAlive: true }
+    );
     return () => {
       batch.cancel();
       remove();
@@ -327,7 +429,9 @@ export function useLiveTopics(topics: string[], onChange: (changed: string[]) =>
  * approved or scanned). Returns whether the live connection is up, so the
  * screen can check less often while it is.
  */
-export function useOwnLive(onChange: (changed: string[]) => void, enabled = true): boolean {
+export function useOwnLive(onChange: (changed: string[]) => void, enabled = true, opts: ListenOpts = {}): boolean {
+  const passive = !!opts.passive;
+  const keepAlive = !!opts.keepAlive;
   const cb = useRef(onChange);
   useEffect(() => {
     cb.current = onChange;
@@ -357,7 +461,7 @@ export function useOwnLive(onChange: (changed: string[]) => void, enabled = true
         return;
       }
       tries = 0;
-      remove = listen(personalTopic(s.userId), (changed) => { if (!handleSignOutPing(changed)) cb.current(changed); }, setLive);
+      remove = listen(personalTopic(s.userId), (changed) => { if (!handleSignOutPing(changed)) cb.current(changed); }, setLive, { passive, keepAlive });
     };
     const scheduleAttach = () => {
       if (timer || cancelled || remove) return;
@@ -388,6 +492,6 @@ export function useOwnLive(onChange: (changed: string[]) => void, enabled = true
       remove?.();
       setLive(false);
     };
-  }, [enabled]);
+  }, [enabled, passive, keepAlive]);
   return enabled && live;
 }

@@ -87,7 +87,7 @@ export function usePassWatch(
     // This pass changed: reload at once. Reconnected (changes may have been missed): check first.
     if (changed.includes(`pass:${permissionId}`)) reloadNow.current?.();
     else if (changed.includes("*")) checkNow.current?.();
-  }, enabled && !!permissionId);
+  }, enabled && !!permissionId, { keepAlive: true });
   const liveRef = useRef(live);
   const reschedule = useRef<(() => void) | null>(null);
   useEffect(() => {

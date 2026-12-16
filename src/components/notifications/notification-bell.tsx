@@ -131,7 +131,8 @@ function SwipeAway({ children, onGone }: { children: React.ReactNode; onGone: ()
   );
 }
 
-export function NotificationBell({ showTest = true }: { showTest?: boolean } = {}) {
+/** listenOnly: no live connection of its own (students); hears pings while another screen keeps it open */
+export function NotificationBell({ showTest = true, listenOnly = false }: { showTest?: boolean; listenOnly?: boolean } = {}) {
   const t = useT();
   const router = useRouter();
   const [items, setItems] = useState<Note[]>([]);
@@ -190,10 +191,16 @@ export function NotificationBell({ showTest = true }: { showTest?: boolean } = {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [load]);
 
-  // The person's own live topic: "notify" when one arrives ("*" after a reconnect)
-  useOwnLive((changed) => {
-    if (changed.includes("notify") || changed.includes("*")) void load();
-  });
+  // The person's own live topic: "notify" when one arrives ("*" after a reconnect).
+  // Students (7,000+) don't open a connection for the bell: it loads when the page opens or comes
+  // back, and hears pings while their pass screen keeps the connection open.
+  useOwnLive(
+    (changed) => {
+      if (changed.includes("notify") || changed.includes("*")) void load();
+    },
+    true,
+    { passive: listenOnly }
+  );
 
   // The on-screen alert leaves by itself
   useEffect(() => {

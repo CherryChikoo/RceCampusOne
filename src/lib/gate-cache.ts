@@ -5,7 +5,7 @@
  *
  * Opening a screen shows the data it had last time at once. It is fetched
  * again only when needed, so switching between sections sends no requests:
- * - the server said this data changed (a live ping, see useGateLiveSync), or
+ * - the server said this data changed (a live ping, see onGatePing in realtime/live.ts), or
  * - the live connection is not up, and the copy is older than 15 s, or
  * - the copy is older than 5 minutes (a safety net).
  * A screen that is open refreshes quietly when its data changes; the old

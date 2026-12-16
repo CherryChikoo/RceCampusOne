@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { isLiveIdle } from "./live";
 
 /**
  * Safety net for screens that normally update from live pings (new requests,
@@ -32,7 +33,8 @@ export function useSafetyReload(
       timer = setTimeout(() => {
         if (document.visibilityState === "visible") void reloadRef.current();
         next();
-      }, isLiveRef.current() ? whenLiveMs : whenDownMs);
+        // Closed on purpose (nobody touching the screen): the slow pace, the next touch refreshes anyway
+      }, isLiveRef.current() || isLiveIdle() ? whenLiveMs : whenDownMs);
     };
     next();
     const onOnline = () => void reloadRef.current();
