@@ -76,7 +76,7 @@ export function BillsView({ role }: { role?: string }) {
         <ToolbarDate value={date} max={todayIst} allowAll onChange={(v) => { setDate(v); setPage(1); }} />
       </div>
       {/* Which days are shown, and the way back to today */}
-      <ViewingDay date={date} today={todayIst} onToday={() => { setDate(todayIst); setPage(1); }} />
+      <ViewingDay gap="pt-5 sm:pt-6" date={date} today={todayIst} onToday={() => { setDate(todayIst); setPage(1); }} />
 
       {reminders && (reminders.bills.noneEarlier > 0 || reminders.bills.unpaidEarlier > 0) && (
         <div role="status" className={cn("grid grid-cols-1 gap-3", reminders.bills.noneEarlier > 0 && reminders.bills.unpaidEarlier > 0 && "md:grid-cols-2")}>

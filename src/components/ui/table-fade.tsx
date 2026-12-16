@@ -45,11 +45,14 @@ export function LoadingVeil({ show, label = "Loading…" }: { show: boolean; lab
         show ? "pointer-events-auto opacity-100" : "opacity-0"
       )}
     >
-      {/* The same coral "Loading…" as Security's lists */}
-      <div className="flex justify-center pt-20">
-        <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-orange-600 shadow-[0_8px_20px_-12px_rgba(207,62,37,0.55)] ring-1 ring-orange-200">
+      {/* The same coral "Loading…" as Security's lists. Centred in a short list (one or two rows: it sat
+          below them, over the page bar), near the top of a long one (at most 5rem down) */}
+      <div className="flex h-full flex-col items-center">
+        <span className="max-h-20 min-h-0 flex-1" />
+        <span className="inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-orange-600 shadow-[0_8px_20px_-12px_rgba(207,62,37,0.55)] ring-1 ring-orange-200">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {label}
         </span>
+        <span className="min-h-0 flex-1" />
       </div>
     </div>
   );

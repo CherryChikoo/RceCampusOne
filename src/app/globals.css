@@ -544,6 +544,15 @@ html.signed-out body {
 .animate-fade-in {
   animation: fadeIn 0.24s var(--ease-smooth) both;
 }
+/* Words that change in place (a card whose text follows a choice): a soft dip, never a blink to blank */
+@keyframes softSwap {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+.soft-swap { animation: softSwap 0.22s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .soft-swap { animation: none; }
+}
 
 .animate-slide-in {
   animation: slideIn 0.15s var(--ease-smooth) forwards;

@@ -199,7 +199,7 @@ export function CooliePaymentsView({ canPay, role, startUnverified }: { canPay: 
         <ToolbarDate allowAll value={date} max={today()} onChange={(v) => { setDate(v); setPage(1); setPicked(new Set()); }} />
       </div>
       {/* Which days are shown, and the way back to today */}
-      {!unverifiedOnly && <ViewingDay date={date} today={today()} onToday={() => { setDate(today()); setState("ALL"); setUnverifiedOnly(false); setPage(1); setPicked(new Set()); }} />}
+      {!unverifiedOnly && <ViewingDay gap="pt-5 sm:pt-6" date={date} today={today()} onToday={() => { setDate(today()); setState("ALL"); setUnverifiedOnly(false); setPage(1); setPicked(new Set()); }} />}
       <CoolieReminderCards
         onShowUnpaid={canPay ? () => { setDate(""); setState("UNPAID"); setUnverifiedOnly(false); setBook("ALL"); setPage(1); setPicked(new Set()); } : undefined}
         onShowUnverified={() => { setDate(""); setState("ALL"); setUnverifiedOnly(true); setBook("ALL"); setPage(1); setPicked(new Set()); }}

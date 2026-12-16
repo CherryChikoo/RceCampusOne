@@ -15,7 +15,7 @@ function dayLabel(d: string) {
  * Says plainly which days the list shows — Today, another day, or all dates — and, when
  * it is not today, offers a clear "Back to today". Tablet-sized (44 px button).
  */
-export function ViewingDay({ date, today, onToday }: { date: string; today: string; onToday: () => void }) {
+export function ViewingDay({ date, today, onToday, gap = "pt-4" }: { date: string; today: string; onToday: () => void; /** The page's spacing above it (space-y-N → pt-N): kept inside the fold, so nothing jumps */ gap?: string }) {
   const t = useT();
   // On today nothing is shown: the strip slides in only when looking at earlier records
   // (and slides out again, still showing what it said, on Back to today)
@@ -25,7 +25,10 @@ export function ViewingDay({ date, today, onToday }: { date: string; today: stri
   const shown = open ? date : last;
   const text = shown ? dayLabel(shown) : t("All dates");
   return (
-    <Collapse open={open} lite>
+    // Always on the page, folded to nothing on Today: it opens and closes with one smooth slide
+    // (height + fade, the spacing above it included), so the list below glides instead of jumping
+    <Collapse open={open} className="!mt-0">
+    <div className={gap}>
     <div
       role="status"
       data-keep
@@ -49,6 +52,7 @@ export function ViewingDay({ date, today, onToday }: { date: string; today: stri
           <CalendarDays className="h-4 w-4" aria-hidden="true" /> {t("Back to today")}
         </button>
       )}
+    </div>
     </div>
     </Collapse>
   );

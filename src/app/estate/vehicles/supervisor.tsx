@@ -205,7 +205,7 @@ export function SupervisorVehiclesView() {
       {tab === "finished" && (
         <div className="space-y-3">
           <ToolbarDate value={day} max={todayStr} allowAll onChange={(v) => { setDay(v); setPage(1); }} />
-          <ViewingDay date={day || todayStr} today={todayStr} onToday={() => { setDay(todayStr); setPage(1); }} />
+          <ViewingDay gap="pt-3" date={day || todayStr} today={todayStr} onToday={() => { setDay(todayStr); setPage(1); }} />
         </div>
       )}
       {ok && tab === "finished" && (

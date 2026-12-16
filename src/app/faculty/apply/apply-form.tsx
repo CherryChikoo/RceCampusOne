@@ -590,23 +590,30 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
                 />
                 <input type="hidden" name="startTime" value={startTime} />
               </div>
-              {type === "EXIT" && (
-                <div className="min-w-0">
+              {/* Back by: folds open / shut when switching Going out / Coming in late (no jump) */}
+              <div
+                aria-hidden={type !== "EXIT"}
+                className={cn(
+                  "grid min-w-0 transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+                  type === "EXIT" ? "grid-rows-[1fr] opacity-100" : "-mt-4 grid-rows-[0fr] opacity-0 sm:mt-0"
+                )}
+              >
+                <div className="min-h-0 overflow-hidden">
                   <p className={LABEL}>{t("Back by")}</p>
                   {noReturn ? (
                     // After college hours: no return (the scan card below explains)
-                    <div className="flex h-12 items-center gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-50 px-4 text-[15px] font-semibold text-emerald-800">
+                    <div key="none" className="soft-swap flex h-12 items-center gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-50 px-4 text-[15px] font-semibold text-emerald-800">
                       <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
                       {t("Not needed")}
                     </div>
                   ) : (
-                    <div className="flex h-12 items-center gap-2 rounded-2xl bg-zinc-950 px-4 text-[15px] font-semibold text-zinc-100">
+                    <div key="time" className="soft-swap flex h-12 items-center gap-2 rounded-2xl bg-zinc-950 px-4 text-[15px] font-semibold text-zinc-100">
                       <Clock className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
                       {backBy || "—"}
                     </div>
                   )}
                 </div>
-              )}
+              </div>
             </>
           )}
         </div>
@@ -908,7 +915,7 @@ function StepBar({ step, onPick, nextReady }: { step: 1 | 2; onPick: (n: 1 | 2) 
                 <span
                   className={cn(
                     "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors duration-300",
-                    on ? "bg-white/25 text-white" : done ? "bg-emerald-500 text-white" : "border-2 border-[#cdc2b8] bg-white text-zinc-400"
+                    on ? "bg-white text-[#d23420] shadow-[0_2px_6px_-2px_rgba(120,20,10,0.55)]" : done ? "bg-emerald-500 text-white" : "border-2 border-[#cdc2b8] bg-white text-zinc-400"
                   )}
                 >
                   {done ? <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /> : it.n}
@@ -973,7 +980,7 @@ function ScanPlanCard({ plan }: { plan: ScanPlan | null }) {
     <div
       aria-live="polite"
       className={cn(
-        "rounded-3xl border p-4 sm:p-5",
+        "rounded-3xl border p-4 transition-[border-color] duration-300 sm:p-5",
         calm ? "border-emerald-500/25 bg-gradient-to-br from-emerald-50 to-white" : "border-orange-500/25 bg-gradient-to-br from-orange-50 to-white"
       )}
     >
@@ -981,6 +988,8 @@ function ScanPlanCard({ plan }: { plan: ScanPlan | null }) {
         <ScanLine className="h-4 w-4" aria-hidden="true" />
         {t("At the gate")}
       </p>
+      {/* New words fade in where they stand (switching type / time changed the card in one frame) */}
+      <div key={plan.kind + plan.title} className="soft-swap">
       <div className="flex items-start gap-3.5">
         <span
           className={cn(
@@ -1009,6 +1018,7 @@ function ScanPlanCard({ plan }: { plan: ScanPlan | null }) {
           ))}
         </ol>
       )}
+      </div>
     </div>
   );
 }

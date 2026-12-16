@@ -163,7 +163,7 @@ export function VehiclesView({ canPay }: { canPay: boolean }) {
         <ToolbarDate value={day} max={today()} allowAll onChange={(v) => { setDay(v); setPage(1); setWorkingPage(1); }} />
       </div>
       {/* An earlier day picked: said plainly, one tap back */}
-      {day && <ViewingDay date={day} today={today()} onToday={() => { setDay(""); setUnpaidOnly(false); setPage(1); setWorkingPage(1); }} />}
+      <ViewingDay gap="pt-5 sm:pt-6" date={day || today()} today={today()} onToday={() => { setDay(""); setUnpaidOnly(false); setPage(1); setWorkingPage(1); }} />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard title={t("Working now")} value={ok ? ok.counts.working : 0} icon={<Truck />} tone="entry" />
