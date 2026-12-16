@@ -13,17 +13,20 @@ export default async function UserDetailsPage({
   const { id } = await params;
   const currentUser = await requireRole("ADMIN", "FACULTY", "WARDEN");
 
-  const targetUser = await getUserFullHistory(id);
+  // Admin only: when this person was last signed out of all devices, and by whom.
+  // Loaded alongside the history (not after it), so the page opens sooner.
+  const [targetUser, signedOut] = await Promise.all([
+    getUserFullHistory(id),
+    currentUser.role === "ADMIN"
+      ? prisma.profile
+          .findUnique({ where: { id }, select: { userId: true } })
+          .then((p) => (p ? readSignedOutInfo(p.userId) : null))
+          .catch(() => null)
+      : Promise.resolve(null),
+  ]);
 
   if (!targetUser) {
     notFound();
-  }
-
-  // Admin only: when this person was last signed out of all devices, and by whom
-  let signedOut = null;
-  if (currentUser.role === "ADMIN") {
-    const p = await prisma.profile.findUnique({ where: { id }, select: { userId: true } });
-    signedOut = p ? await readSignedOutInfo(p.userId) : null;
   }
 
   return (

@@ -23,7 +23,7 @@ function hasUnsavedInput(): boolean {
 /**
  * Keeps open tabs on the current deployment:
  * - compares its build version with /api/version when the tab becomes visible again (and every
- *   15 minutes). A newer one loads by itself only when the tab was away 10 minutes or more AND
+ *   on the first tap after 15 quiet minutes — no timer, so an unused screen sends nothing). A newer one loads by itself only when the tab was away 10 minutes or more AND
  *   nothing is in progress (no typed form, no pass waiting / showing its QR); otherwise nothing
  *   is shown: the next tap on a link in the portal opens that page fresh, on the new version;
  * - if a server action still fails with "not found on the server" (an old build), reloads — or,
@@ -36,9 +36,11 @@ export function VersionWatcher() {
     let checking = false;
     let hiddenAt = 0;
     let offered = false;
+    let lastCheck = 0;
     const check = async (awayMs = 0) => {
       if (checking || document.visibilityState !== "visible") return;
       checking = true;
+      lastCheck = Date.now();
       try {
         const res = await fetch("/api/version", { cache: "no-store" });
         if (res.ok) {
@@ -70,6 +72,10 @@ export function VersionWatcher() {
       void check(away);
     };
     const onFocus = () => void check();
+    // A screen kept open all day (gate tablets): checked again on the first tap after 15 minutes
+    const onTap = () => {
+      if (Date.now() - lastCheck >= 15 * 60_000) void check();
+    };
     const onRejection = (e: PromiseRejectionEvent) => {
       if (isStaleDeploymentError(e.reason)) reloadForNewDeployment();
     };
@@ -90,8 +96,7 @@ export function VersionWatcher() {
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", onFocus);
     window.addEventListener("unhandledrejection", onRejection);
-    // Also checked on focus / tab return, so a slow timer is enough
-    const interval = setInterval(() => void check(), 15 * 60_000);
+    window.addEventListener("pointerdown", onTap, { passive: true });
     void check();
 
     return () => {
@@ -99,7 +104,7 @@ export function VersionWatcher() {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("unhandledrejection", onRejection);
-      clearInterval(interval);
+      window.removeEventListener("pointerdown", onTap);
     };
   }, []);
 

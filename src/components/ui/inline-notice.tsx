@@ -6,7 +6,7 @@ import { showToast } from "@/lib/toast";
 import { useSecurityLook } from "@/lib/ui/security-look";
 import { cn } from "@/lib/utils";
 
-const LEAVE_MS = 220;
+const LEAVE_MS = 340;
 
 /**
  * A "done" message right where the person is working (e.g. above the search box): a clear green
@@ -43,7 +43,9 @@ export function InlineNotice({ message }: { message: string | null | undefined }
     <div
       role="status"
       data-keep=""
-      className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${leaving ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"}`}
+      // Leaving: folds its height, fades and lifts, and the page gap under it closes with it (mb-0
+      // overrides the parent's space-y gap), so the list below glides up instead of jumping
+      className={`grid transition-[grid-template-rows,opacity,margin,transform] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] ${leaving ? "grid-rows-[0fr] !mb-0 -translate-y-1 opacity-0" : "grid-rows-[1fr] translate-y-0 opacity-100"}`}
     >
       <div className="min-h-0 overflow-hidden">
         <div

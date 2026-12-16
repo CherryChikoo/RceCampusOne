@@ -329,7 +329,6 @@ export function EntryRegisterView({
         applied();
         setData({ entries: res.entries, total: res.total, pageSize: res.pageSize, canOverrideVisit: res.canOverrideVisit });
         if (!silent) setSwapNo((n) => n + 1);
-        if (!silent) setSwapNo((n) => n + 1);
         // The page's last records just went out: its last page was sent instead
         if (res.page !== filters.page) filters.setPage(res.page);
         if (silent) setError(null);
@@ -457,7 +456,18 @@ export function EntryRegisterView({
     }
   }
 
-  async function run(action: () => Promise<any>, done: string) {
+  /**
+   * A record that just left the Inside now list (closed / let out): taken off the
+   * screen at once, then the list is fetched again quietly (no dimming, no fade),
+   * so the closed record never flashes back.
+   */
+  function dropInside(id: string) {
+    if (!insideOnly) return false;
+    setData((d) => (d && d.entries.some((x) => x.id === id) ? { ...d, entries: d.entries.filter((x) => x.id !== id), total: Math.max(0, d.total - 1) } : d));
+    return true;
+  }
+
+  async function run(action: () => Promise<any>, done: string, leaves?: string) {
     setBusy(true);
     setFormError(null);
     try {
@@ -473,7 +483,7 @@ export function EntryRegisterView({
         setTimeout(() => setNotice(null), 4000);
         setMode(null);
         setSelected(null);
-        const entries = await load(true);
+        const entries = await load(true, !!leaves && dropInside(leaves));
         // Registers with a list (e.g. coolies): show the saved record and its list
         if (res?.id && def.groups?.length) {
           const saved = entries?.find((e) => e.id === res.id);
@@ -520,7 +530,7 @@ export function EntryRegisterView({
       } else {
         setNotice(t("{side} recorded.", { side: next.label }));
         setTimeout(() => setNotice(null), 4000);
-        await load(true);
+        await load(true, next.direction === "OUT" && dropInside(e.id));
       }
     } catch (err) {
       setError(actionErrorMessage(err, t("Could not save. Please try again.")));
@@ -1293,7 +1303,7 @@ export function EntryRegisterView({
             canOverrideVisit={!!data?.canOverrideVisit}
             busy={busy}
             asAdmin={canAdminEdit && !canCreate}
-            onSubmit={(payload) => run(() => callGate("completeRegisterEntry", [selected.id, payload, token]), t("Record closed."))}
+            onSubmit={(payload) => run(() => callGate("completeRegisterEntry", [selected.id, payload, token]), t("Record closed."), selected.id)}
           />
         )}
         {mode === "record" && selected && (
@@ -1304,7 +1314,7 @@ export function EntryRegisterView({
             visit={selected.visit ?? null}
             canOverrideVisit={!!data?.canOverrideVisit}
             busy={busy}
-            onSubmit={(payload) => run(() => callGate("completeRegisterEntry", [selected.id, payload, token]), t("Saved."))}
+            onSubmit={(payload) => run(() => callGate("completeRegisterEntry", [selected.id, payload, token]), t("Saved."), pendingActions(def, selected.current).next?.direction === "OUT" ? selected.id : undefined)}
           />
         )}
       </Modal>

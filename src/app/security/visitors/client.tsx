@@ -4,7 +4,7 @@ import { ThemedSelect } from "@/components/ui/themed-select";
 import { useT } from "@/components/providers/language-provider";
 import { actionErrorMessage } from "@/lib/deployment";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { HostPicker, loadHosts } from "@/components/visits/host-picker";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -140,9 +140,15 @@ export function OutsidersClient() {
   // Inside now: one page (20, newest first) of the visitors on campus; each search / page is kept
   const insideQuery = outsidersQuery(listQuery, page);
   const insideList = useGateData<any>(view === "inside" ? insideQuery.key : null, insideQuery.fetch, insideQuery.topics, { keepPrevious: true });
-  const insidePage: { rows: any[]; total: number; pageSize: number; page: number } | null = insideList.data?.success
-    ? { rows: insideList.data.inside ?? [], total: insideList.data.total, pageSize: insideList.data.pageSize, page: insideList.data.page }
-    : null;
+  // Visitors let out here: off the list at once (the fresh list follows quietly), so a closed record never flashes back
+  const [goneIds, setGoneIds] = useState<ReadonlySet<string>>(() => new Set());
+  const insidePage: { rows: any[]; total: number; pageSize: number; page: number } | null = useMemo(() => {
+    if (!insideList.data?.success) return null;
+    const all: any[] = insideList.data.inside ?? [];
+    const rows = goneIds.size ? all.filter((r) => !goneIds.has(r.id)) : all;
+    return { rows, total: Math.max(0, insideList.data.total - (all.length - rows.length)), pageSize: insideList.data.pageSize, page: insideList.data.page };
+  }, [insideList.data, goneIds]);
+  const markGone = (id: string) => setGoneIds((g) => new Set(g).add(id));
   // The page's last visitors left: the server sent the last page; show it under its own number
   const servedPage = insidePage?.page;
   useEffect(() => {
@@ -352,6 +358,7 @@ export function OutsidersClient() {
     try {
       const res: any = await callGate("markOutsiderExited", [person.id], 20_000);
       if (res?.success) {
+        markGone(person.id);
         setSuccess(t("Marked as exited")); setTimeout(() => setSuccess(null), 3000);
         reloadLists();
       } else if (res?.needsCode) {
@@ -373,6 +380,7 @@ export function OutsidersClient() {
   const markExitWithCode = async (person: any, input: { code?: string; overrideReason?: string }) => {
     const res: any = await callGate("markOutsiderExited", [person.id, input], 20_000);
     if (res?.success) {
+      markGone(person.id);
       setSuccess(t("Marked as exited")); setTimeout(() => setSuccess(null), 3000);
       reloadLists();
     } else if (res?.locked) {

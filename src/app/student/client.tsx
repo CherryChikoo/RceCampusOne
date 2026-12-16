@@ -105,7 +105,7 @@ export function StudentDashboardClient({ user }: Props) {
       return useAppStore.getState().lastSyncAt !== before;
     },
     5000,
-    // QR on screen: the quicker safety check (one indexed lookup); waiting for approval stays at 20 s
+    // QR on screen: the quicker safety check (one indexed lookup); waiting for approval: once a minute
     state === "QR_CODE" ? QR_LIVE_CHECK_MS : undefined
   );
   // Never reloaded automatically while the pass is waiting or showing its QR

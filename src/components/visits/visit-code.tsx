@@ -69,11 +69,11 @@ export function VisitCodeFields({
             autoFocus
             value={value.visitOverride}
             onChange={(e) => onChange({ visitOverride: e.target.value })}
-            className="flex min-h-[88px] w-full rounded-2xl border-2 border-zinc-700 bg-zinc-900 px-4 py-3 text-base font-medium text-zinc-100 outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15"
+            className="flex min-h-[88px] w-full resize-none rounded-2xl border-2 border-zinc-700 bg-zinc-900 px-4 py-3 text-base font-medium leading-snug text-zinc-100 outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15"
           />
           {!locked && (
-            <button type="button" onClick={() => onChange({ visitCode: "" })} className="flex min-h-12 items-center gap-2 text-base font-bold text-orange-600 underline underline-offset-2">
-              <KeyRound className="h-5 w-5" aria-hidden="true" /> {t("Enter the code instead")}
+            <button type="button" onClick={() => onChange({ visitCode: "" })} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-orange-500 bg-white px-4 text-base font-bold text-orange-700 transition-colors hover:bg-orange-50 active:scale-[0.99]">
+              <KeyRound className="h-5 w-5 shrink-0" aria-hidden="true" /> {t("Enter the code instead")}
             </button>
           )}
         </div>

@@ -41,33 +41,33 @@ export function MeetingChips({ meeting }: { meeting: MeetingInfo }) {
   const attended = !!meeting.receptionAt;
   return (
     <span className="flex max-w-full flex-wrap items-center gap-1.5 text-sm font-semibold">
-      {meeting.open && meeting.needsCode ? (
+      {/* Meeting: its own line, the icon in line with the phone above; the code state a short chip under it */}
+      <span className="flex w-full min-w-0 items-start gap-1.5 text-zinc-200">
+        <Users className="mt-[0.2em] h-3.5 w-3.5 shrink-0 text-orange-500" aria-hidden="true" />
+        <span className="min-w-0 break-words">{t("Meeting: {name}", { name: hostNameLabel(meeting.hostName, t) })}</span>
+      </span>
+      {meeting.open && meeting.needsCode && (
         meeting.locked ? (
-          <span className="inline-flex max-w-full items-start gap-1.5 rounded-full bg-red-600 px-3 py-1 text-white">
-            <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 break-words">{`${t("Code locked")} · ${t("Meeting: {name}", { name: hostNameLabel(meeting.hostName, t) })}`}</span>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
+            <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {t("Code locked")}
           </span>
         ) : (
-          <span className="inline-flex max-w-full items-start gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-amber-800">
-            <KeyRound className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 break-words">{`${t("Exit code needed")} · ${t("Meeting: {name}", { name: hostNameLabel(meeting.hostName, t) })}`}</span>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
+            <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {t("Exit code needed")}
           </span>
         )
-      ) : (
-        <span className="inline-flex max-w-full items-start gap-1.5 text-zinc-200">
-          <Users className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
-          <span className="min-w-0 break-words">{t("Meeting: {name}", { name: hostNameLabel(meeting.hostName, t) })}</span>
-        </span>
       )}
       {meeting.open && !meeting.needsCode && meeting.met && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-semibold text-white">
+        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {t("Meeting completed")}
         </span>
       )}
       {attended && (
-        <span className="inline-flex max-w-full items-start gap-1.5 rounded-full bg-teal-100 px-3 py-1 text-teal-800">
-          <ConciergeBell className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="inline-flex max-w-full items-start gap-1 rounded-lg bg-teal-100 px-2 py-0.5 text-xs font-bold text-teal-800">
+          <ConciergeBell className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-words">{`${t("Attended at Reception")} · ${t(receptionOutcomeLabel(meeting.receptionOutcome))}`}</span>
         </span>
       )}

@@ -5,14 +5,20 @@ import { useOwnLive } from "@/lib/realtime/live";
 import { goToSignIn, isLoggingOut, isLoginEnded, recoverFromUnauthorized } from "@/lib/signed-out";
 
 /**
- * While the live connection is up, a safety check now and then is enough. Kept
- * short: a phone's live connection can die silently (screen dimmed at the gate),
- * and the student must not stay on the QR after the guard has scanned it.
+ * Waiting for approval with the live connection up: the ping brings the answer at
+ * once, so a safety check once a minute is enough (thousands of students may be
+ * waiting at the same time — every check is a request).
  */
-const LIVE_CHECK_MS = 20_000;
+const LIVE_CHECK_MS = 60_000;
+/**
+ * QR on screen after its first quick minutes: kept shorter — a phone's live
+ * connection can die silently (screen dimmed at the gate), and the student must
+ * not stay on the QR after the guard has scanned it.
+ */
+const QR_LATE_CHECK_MS = 20_000;
 /** QR on screen (waiting for the gate scan): a quicker safety check — pass-status is one indexed lookup */
 export const QR_LIVE_CHECK_MS = 9_000;
-/** The quick check only runs this long after the QR appears (the live ping does the real work); then 20 s */
+/** The quick check only runs this long after the QR appears (the live ping does the real work); then QR_LATE_CHECK_MS */
 const QR_QUICK_FOR_MS = 2 * 60_000;
 
 /** Passes being watched right now: the one owner of their live pings (the store hydrator leaves them alone) */
@@ -38,7 +44,7 @@ const MAX_POLL_MS = 30_000;
  * - Live (normal): the server pings this user's private topic when the pass
  *   changes (after the change is saved); the screen reloads straight away —
  *   no status check first, so approval → QR and scan → form are one round
- *   trip. A safety check of the fingerprint runs every 20 s (every 9 s while the QR is shown).
+ *   trip. A safety check of the fingerprint runs once a minute while waiting for approval (QR shown: every 9 s, then 20 s).
  * - Not live (no connection yet, or none free): it checks the fingerprint
  *   every `intervalMs` instead, slowing down to every 30 s.
  *
@@ -158,6 +164,12 @@ export function usePassWatch(
       if (again && !stopped) void check();
     };
 
+    // Live: QR quick checks first, then every 20 s; waiting for approval once a minute
+    const liveGap = () => {
+      const ms = liveMsRef.current;
+      if (ms >= LIVE_CHECK_MS) return ms;
+      return Date.now() - startedAt < QR_QUICK_FOR_MS ? ms : Math.max(ms, QR_LATE_CHECK_MS);
+    };
     // The next check comes sooner when there is no live connection
     const schedule = () => {
       if (stopped) return;
@@ -167,7 +179,7 @@ export function usePassWatch(
         if (!liveRef.current) pollMs = Math.min(MAX_POLL_MS, Math.round(pollMs * 1.5));
         // Rescheduled meanwhile (connection changed): that timer carries on
         if (!timer) schedule();
-      }, liveRef.current ? (Date.now() - startedAt < QR_QUICK_FOR_MS ? liveMsRef.current : Math.max(liveMsRef.current, LIVE_CHECK_MS)) : pollMs);
+      }, liveRef.current ? liveGap() : pollMs);
     };
 
     // The server said this pass changed: no need to ask for its fingerprint first

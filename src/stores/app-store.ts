@@ -222,7 +222,9 @@ function handleSessionChanged() {
 
 // ─── Store ──────────────────────────────────────────────────────────────────
 
-let syncTimer: ReturnType<typeof setInterval> | null = null;
+/** Taps / keys: a screen not refreshed for SYNC_INTERVAL_MS refreshes on the next one (no timer) */
+let activityHandler: (() => void) | null = null;
+let lastActivitySync = 0;
 /** The preload request currently running, shared by concurrent refresh() calls */
 let refreshInFlight: Promise<void> | null = null;
 /** A forced refresh asked for while another was running: runs right after it */
@@ -257,12 +259,21 @@ function retryFirstLoad(get: () => AppStore, attempt = 0) {
 function startBackgroundSync(refresh: (force?: boolean) => Promise<void>) {
   stopBackgroundSync();
 
-  // Periodic sync (every SYNC_INTERVAL_MS, only while the tab is visible)
-  syncTimer = setInterval(() => {
-    if (typeof document !== 'undefined' && document.visibilityState === "visible") {
-      refresh();
-    }
-  }, SYNC_INTERVAL_MS);
+  // No timer: changes arrive as live pings. A safety refresh happens only when the
+  // person uses the screen (first tap / key after SYNC_INTERVAL_MS) or returns to the tab,
+  // so an open but unused screen sends nothing.
+  lastActivitySync = Date.now();
+  activityHandler = () => {
+    const now = Date.now();
+    if (now - lastActivitySync < SYNC_INTERVAL_MS) return;
+    if (typeof document !== 'undefined' && document.visibilityState !== "visible") return;
+    lastActivitySync = now;
+    void refresh();
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener("pointerdown", activityHandler, { passive: true });
+    window.addEventListener("keydown", activityHandler);
+  }
 
   // Visibility change — refresh immediately when user returns to tab
   visibilityHandler = () => {
@@ -289,9 +300,10 @@ export function resumeAfterFailedSignOut() {
 }
 
 function stopBackgroundSync() {
-  if (syncTimer) {
-    clearInterval(syncTimer);
-    syncTimer = null;
+  if (activityHandler) {
+    window.removeEventListener("pointerdown", activityHandler);
+    window.removeEventListener("keydown", activityHandler);
+    activityHandler = null;
   }
   if (visibilityHandler) {
     document.removeEventListener("visibilitychange", visibilityHandler);

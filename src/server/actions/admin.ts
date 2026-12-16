@@ -1309,11 +1309,15 @@ export async function getUserFullHistory(profileId: string): Promise<any> {
   const user = await requireRole("ADMIN", "FACULTY", "FACULTY_ADMIN", "WARDEN");
   if (typeof profileId !== "string" || !profileId) return null;
 
-  // Accept a Student id as well (legacy links): resolve it to the profile (and its role) in one query.
-  const target = await prisma.profile.findFirst({
-    where: { OR: [{ id: profileId }, { student: { id: profileId } }] },
-    select: { id: true, role: true },
-  });
+  // Who may see whom (needs only the signed-in person): started now, alongside the lookups
+  const scopeP = getStaffScope(user).catch(() => null);
+  // Accept a Student id as well (legacy links). Both lookups use their own index and run
+  // together (one OR across the relation made Postgres read the whole profile table).
+  const [byProfile, byStudent] = await Promise.all([
+    prisma.profile.findUnique({ where: { id: profileId }, select: { id: true, role: true } }),
+    prisma.student.findUnique({ where: { id: profileId }, select: { profile: { select: { id: true, role: true } } } }),
+  ]);
+  const target = byProfile ?? byStudent?.profile ?? null;
   if (!target) return null;
   profileId = target.id;
   const pid = profileId;
@@ -1414,7 +1418,7 @@ export async function getUserFullHistory(profileId: string): Promise<any> {
 
   // The permission check runs alongside the loading; nothing is returned unless it passes.
   const [allowed, base] = await Promise.all([
-    getStaffScope(user).then((scope) => canViewProfile(scope, pid)),
+    scopeP.then((scope) => (scope ? canViewProfile(scope, pid) : false)),
     prisma.profile.findUnique({
       where: { id: pid },
       include: {
