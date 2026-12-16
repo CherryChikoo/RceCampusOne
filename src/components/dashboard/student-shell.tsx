@@ -57,9 +57,9 @@ export function StudentShell({
             </span>
             <div className="min-w-0">
               <CampusOneLogo className="block text-[16px] text-zinc-100" />
-              {/* Just the first name (the full name and email on hover) */}
+              {/* First and middle name only (the full name and email on hover) */}
               <p className="truncate text-xs text-zinc-500" title={[userName, userEmail].filter(Boolean).join(" · ")}>
-                {(userName || "").trim().split(/\s+/)[0]}
+                {(userName || "").trim().split(/\s+/).slice(0, 2).join(" ")}
               </p>
             </div>
           </Link>
