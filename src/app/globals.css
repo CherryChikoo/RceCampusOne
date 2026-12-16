@@ -532,7 +532,7 @@ html.signed-out body {
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.15s var(--ease-smooth) forwards;
+  animation: fadeIn 0.24s var(--ease-smooth) both;
 }
 
 .animate-slide-in {

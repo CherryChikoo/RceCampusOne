@@ -172,7 +172,7 @@ export function PersonCard({
 export function ListEmpty({ icon: Icon, title, hint }: { icon: LucideIcon; title: string; hint?: string }) {
   return (
     // Centred and big: easy to see at a glance that the list is empty
-    <div className="flex flex-col items-center gap-3 rounded-3xl border-[1.5px] border-dashed border-zinc-700 bg-zinc-900 px-6 py-12 text-center shadow-card sm:py-16">
+    <div className="flex animate-[fadeIn_260ms_cubic-bezier(0.22,1,0.36,1)_both] flex-col items-center gap-3 rounded-3xl border-[1.5px] border-dashed border-zinc-700 bg-zinc-900 px-6 py-12 text-center shadow-card sm:py-16">
       <IconBadge size="2xl"><Icon className="h-10 w-10" /></IconBadge>
       <span className="block text-xl font-bold text-zinc-100 sm:text-2xl">{title}</span>
       {hint && <span className="block max-w-md text-base text-zinc-500">{hint}</span>}
@@ -180,12 +180,28 @@ export function ListEmpty({ icon: Icon, title, hint }: { icon: LucideIcon; title
   );
 }
 
-export function ListLoading() {
+/**
+ * Loading: grey cards the shape of the real ones (so nothing jumps when the list
+ * arrives). They show only after a short moment — a quick load never flashes them —
+ * and the list then fades in over the same space.
+ */
+export function ListLoading({ rows = 3 }: { rows?: number }) {
   const t = useT();
   return (
-    <div className="flex items-center gap-2 rounded-2xl border border-zinc-800/80 bg-zinc-900 px-4 py-5 text-sm text-zinc-500">
-      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-      {t("Loading…")}
+    <div role="status" aria-label={t("Loading…")} className="animate-[fadeIn_220ms_ease-out_140ms_both] space-y-2.5">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex flex-col gap-3 rounded-2xl border border-zinc-800 bg-zinc-900 p-3 shadow-card sm:flex-row sm:items-center sm:p-4">
+          <span className="flex min-w-0 flex-1 items-start gap-3">
+            <span className="h-11 w-11 shrink-0 animate-pulse rounded-full bg-zinc-800/70" />
+            <span className="min-w-0 flex-1 space-y-2 pt-1">
+              <span className="block h-4 w-2/5 animate-pulse rounded-md bg-zinc-800/80" />
+              <span className="block h-3.5 w-1/3 animate-pulse rounded-md bg-zinc-800/60" />
+              <span className="block h-5 w-1/2 animate-pulse rounded-lg bg-zinc-800/50" />
+            </span>
+          </span>
+          <span className="h-12 w-full animate-pulse rounded-full bg-zinc-800/50 sm:w-36" />
+        </div>
+      ))}
     </div>
   );
 }

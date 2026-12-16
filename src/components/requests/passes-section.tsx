@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Check, ClipboardCheck, XCircle, Shapes, ListFilter } from "lucide-react";
+import { CheckCircle2, Check, ClipboardCheck, XCircle, Shapes, ListFilter, SearchX, ScanLine, History, Hourglass } from "lucide-react";
+import { IconBadge } from "@/components/ui/icon-badge";
 import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/banner";
 import { Modal, Textarea } from "@/components/ui/primitives";
@@ -424,12 +425,35 @@ export function PassesSection({ role, today: todayAtLoad, initialView, initialDa
         {(!data && !list.error) || (list.switching && rows.length === 0) ? (
           <RequestRowsPlaceholder />
         ) : data && rows.length === 0 ? (
-          <div className="glass-card flex flex-col items-center gap-3 rounded-3xl px-5 py-12 text-center">
-            <span className="icon-tile flex h-14 w-14 items-center justify-center rounded-2xl">
-              <ClipboardCheck className="h-7 w-7" aria-hidden="true" />
-            </span>
+          <div className="glass-card flex animate-[fadeIn_260ms_cubic-bezier(0.22,1,0.36,1)_both] flex-col items-center gap-3 rounded-3xl px-5 py-12 text-center">
+            {/* A premium badge in the colour of the case: all clear green, filters amber, scans blue, history violet */}
+            {view === "DECIDE" ? (
+              viewOnly ? (
+                <IconBadge tone="sky" size="xl"><Hourglass /></IconBadge>
+              ) : (
+                <IconBadge tone="emerald" size="xl"><ClipboardCheck /></IconBadge>
+              )
+            ) : filtersOn ? (
+              <IconBadge tone="amber" size="xl"><SearchX /></IconBadge>
+            ) : isScan ? (
+              <IconBadge tone="sky" size="xl"><ScanLine /></IconBadge>
+            ) : (
+              <IconBadge tone="violet" size="xl"><History /></IconBadge>
+            )}
             <p className="text-base font-semibold text-zinc-100">
               {view === "DECIDE" ? (viewOnly ? t("No pending passes") : t("Nothing waiting for you")) : isScan ? t("No gate scans") : t("No passes found")}
+            </p>
+            {/* What this means and what happens next, in one short line */}
+            <p className="max-w-sm text-sm leading-relaxed text-zinc-500">
+              {view === "DECIDE"
+                ? viewOnly
+                  ? t("Passes waiting for approval in your area will show here.")
+                  : t("New pass requests that need your approval will appear here at once, with an alert.")
+                : filtersOn
+                ? t("Nothing matches these filters. Try another day or clear the filters.")
+                : isScan
+                ? t("Gate exits and entries will show here as they are scanned.")
+                : t("Passes you have decided will be listed here.")}
             </p>
             {filtersOn && (
               <Button variant="outline" onClick={clearFilters}>

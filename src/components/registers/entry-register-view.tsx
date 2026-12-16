@@ -1200,7 +1200,20 @@ export function EntryRegisterView({
             </p>
           </div>
         )}
-        {!data && !error && <p className="px-4 py-12 text-center text-sm text-zinc-500">{t("Loading…")}</p>}
+        {/* Loading: grey rows the shape of the real ones (after a short moment, so a quick load never flashes them) */}
+        {!data && !error && (
+          <div role="status" aria-label={t("Loading…")} className="animate-[fadeIn_220ms_ease-out_140ms_both] divide-y divide-zinc-800/70">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex items-center gap-3 px-4 py-3.5">
+                <span className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-zinc-800/70" />
+                <span className="min-w-0 flex-1 space-y-2">
+                  <span className="block h-4 w-2/5 animate-pulse rounded-md bg-zinc-800/80" />
+                  <span className="block h-3.5 w-1/4 animate-pulse rounded-md bg-zinc-800/60" />
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
       )}
 

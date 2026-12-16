@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { lockPageScroll } from "@/lib/ui/scroll-lock";
 import { Ban, CheckCheck, CheckCircle2, ChevronRight, Clock, Hourglass, LogIn, LogOut, XCircle, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { IconBadge } from "./icon-badge";
+import { IconBadge, type IconTone } from "./icon-badge";
 
 // ──────────────────────────────────────────────────────────────
 // Badge
@@ -343,12 +343,14 @@ interface EmptyStateProps {
   title: string;
   description: string;
   action?: React.ReactNode;
+  /** The badge colour (coral by default: the portal's premium raised disc) */
+  tone?: IconTone;
 }
 
-export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
+export function EmptyState({ icon, title, description, action, tone = "coral" }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center py-12 sm:py-16 px-4 text-center">
-      <IconBadge tone="neutral" size="xl" className="mb-3 sm:mb-4 rounded-2xl">
+    <div className="flex animate-[fadeIn_260ms_cubic-bezier(0.22,1,0.36,1)_both] flex-col items-center justify-center py-12 sm:py-16 px-4 text-center">
+      <IconBadge tone={tone} size="xl" className="mb-3 sm:mb-4">
         {icon}
       </IconBadge>
       <h3 className="text-base sm:text-lg font-semibold text-zinc-200 mb-1">{title}</h3>

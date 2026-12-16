@@ -338,9 +338,17 @@ export function MyVisitorsClient() {
             </div>
           ) : rows.length === 0 ? (
             list.loading ? (
-              <p className="flex items-center justify-center gap-2 px-4 py-12 text-sm font-medium text-zinc-500">
-                <Loader2 className="h-4 w-4 animate-spin text-orange-500" aria-hidden="true" /> Loading your visitors…
-              </p>
+              <div role="status" aria-label="Loading" className="animate-[fadeIn_220ms_ease-out_140ms_both] divide-y divide-zinc-800/70">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="flex items-center gap-3 px-4 py-3.5">
+                    <span className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-zinc-800/70" />
+                    <span className="min-w-0 flex-1 space-y-2">
+                      <span className="block h-4 w-2/5 animate-pulse rounded-md bg-zinc-800/80" />
+                      <span className="block h-3.5 w-1/4 animate-pulse rounded-md bg-zinc-800/60" />
+                    </span>
+                  </div>
+                ))}
+              </div>
             ) : (
               <EmptyState
                 icon={<Users />}
@@ -357,7 +365,7 @@ export function MyVisitorsClient() {
           ) : (
             <>
               {/* Phones: stacked rows */}
-              <ul className={`sm:hidden ${dt.mobileList}`}>
+              <ul className={`sm:hidden animate-fade-in ${dt.mobileList}`}>
                 {rows.map((v) => {
                   const open = expanded === v.id;
                   return (
@@ -400,7 +408,7 @@ export function MyVisitorsClient() {
               </ul>
 
               {/* Tablet and up: table */}
-              <div className={`hidden sm:block ${dt.wrap}`}>
+              <div className={`hidden sm:block animate-fade-in ${dt.wrap}`}>
                 <table className={cn(dt.table, "[border-spacing:0_4px]")}>
                   <thead>
                     <tr>

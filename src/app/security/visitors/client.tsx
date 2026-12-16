@@ -836,7 +836,7 @@ export function OutsidersClient() {
               hint={searchQuery ? undefined : t("Visitors currently on campus will appear here.")}
             />
           ) : (
-            <ul className="space-y-2.5">
+            <ul className="animate-fade-in space-y-2.5">
               {paginatedInside.map((person) => {
                 const meeting = person.visitPass && person.visitPass.status !== "EXITED" ? person.visitPass : null;
                 return (
