@@ -31,6 +31,7 @@ import {
 import { AccountSwitchDialog, DisabledNote, forgetDisabledNote, type DisabledInfo, type SwitchTarget } from "@/components/users/account-switch";
 import { showToast } from "@/lib/toast";
 import { matchesEveryWord } from "@/lib/search/words";
+import { CountPill } from "@/components/ui/count-pill";
 
 interface Props {
   user?: { name: string; email: string; role: string; profileId: string };
@@ -183,9 +184,7 @@ export function FacultyAdminFacultyClient({ user }: Props) {
         <div className="min-w-0">
           <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-zinc-100 flex items-center gap-3 flex-wrap">
             <span>Faculty Directory</span>
-            <span className="rounded-full bg-orange-500/10 px-2.5 py-0.5 text-xs font-medium text-orange-400">
-              {nonHodFaculty.length} Total
-            </span>
+            <CountPill value={nonHodFaculty.length} label="Total" />
           </h1>
         </div>
 

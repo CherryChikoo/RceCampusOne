@@ -34,6 +34,7 @@ import { AccountSwitchDialog, DisabledNote, forgetDisabledNote, type DisabledInf
 import { showToast } from "@/lib/toast";
 import { dt, PersonCell, RowActions, IconAction } from "@/components/ui/data-table";
 import { PagerBar } from "@/components/ui/pager-bar";
+import { CountPill } from "@/components/ui/count-pill";
 
 interface ExecutiveFacultyClientProps {
   role: OversightRole;
@@ -118,9 +119,7 @@ export function ExecutiveFacultyClient({ role }: ExecutiveFacultyClientProps) {
             All Faculty Directory
           </h1>
         </div>
-        <span className="inline-flex w-fit shrink-0 items-center rounded-full bg-orange-500/10 px-3.5 py-1.5 text-xs font-medium text-orange-400">
-          {metrics.total} Total Faculty
-        </span>
+        <CountPill value={metrics.total} label="Total Faculty" />
       </div>
 
       {/* Metrics Stat Cards */}

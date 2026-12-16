@@ -35,6 +35,7 @@ import { StudentHead } from "@/components/students/student-row";
 import { PagerBar } from "@/components/ui/pager-bar";
 import { ordinal, studyLabel, yearLabel } from "@/lib/students/study";
 import { SlideTabs } from "@/components/ui/slide-tabs";
+import { CountPill } from "@/components/ui/count-pill";
 
 interface Props {
   role: OversightRole;
@@ -136,9 +137,7 @@ export function ExecutiveStudentsClient({ role, roleTitle }: Props) {
             {mentees ? "My Mentees" : "All Students Directory"}
           </h1>
         </div>
-        <span className="inline-flex w-fit shrink-0 items-center rounded-full bg-orange-500/10 px-3.5 py-1.5 text-xs font-medium text-orange-400">
-          {metrics.total} Enrolled
-        </span>
+        <CountPill value={metrics.total} label="Enrolled" />
       </div>
 
       {/* Metrics Stat Cards */}

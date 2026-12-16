@@ -45,6 +45,7 @@ import { useDebounced, usePagedList } from "@/hooks/use-paged-list";
 import type { getExecutiveStudents } from "@/server/actions/executive";
 import { ordinal, yearLabel } from "@/lib/students/study";
 import { getDepartmentCode } from "@/lib/constants";
+import { CountPill } from "@/components/ui/count-pill";
 
 type StudentsPage = Awaited<ReturnType<typeof getExecutiveStudents>>;
 const PAGE_SIZE = 20;
@@ -275,9 +276,7 @@ export function WardenStudentsClient({ user }: Props) {
           <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-zinc-100 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>My Students</span>
-              <span className="rounded-full bg-orange-500/10 px-2.5 py-0.5 text-xs font-medium text-orange-400">
-                {studentsTotal} Total
-              </span>
+              <CountPill value={studentsTotal} label="Total" />
             </h1>
           </div>
 

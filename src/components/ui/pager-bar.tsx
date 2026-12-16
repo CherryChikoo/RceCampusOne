@@ -144,7 +144,8 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
           </>
         )}
       </p>
-      <div className="flex shrink-0 items-center gap-1.5">
+      {/* One page: just the count (no Previous / 1 / Next that do nothing) */}
+      <div className={cn("flex shrink-0 items-center gap-1.5", pages <= 1 && !inline && "hidden")}>
         {go(current - 1, <><ChevronLeft className={big ? "h-5 w-5" : "h-4 w-4"} /><span className={big ? "hidden sm:inline" : "hidden md:inline"}>{t("Previous")}</span></>, {
           disabled: current <= 1,
           ariaLabel: t("Previous page"),
@@ -178,6 +179,18 @@ export function PagerBar({ page, pageSize, total, onPageChange, hrefForPage, ite
         {bar}
       </>
     );
+  // One page only: nothing to page through — the count sits right under the list (not docked at the
+  // bottom of the screen, which left an empty gap between a short list and the bar)
+  if (pages <= 1) {
+    // Nothing in the list: the empty card already says so — no bar at all
+    if (total === 0) return <span ref={anchorRef} hidden aria-hidden="true" />;
+    return (
+      <div className="mt-3">
+        <span ref={anchorRef} hidden aria-hidden="true" />
+        {bar}
+      </div>
+    );
+  }
 
   // End of the list: a clear "Next page" right where the reader arrives (when there is one)
   const nextLabel = (
