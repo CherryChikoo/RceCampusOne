@@ -3,7 +3,7 @@ import { SlideTabs } from "@/components/ui/slide-tabs";
 import { FilterSelect } from "@/components/ui/filter-select";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, History, ListFilter, LogIn, LogOut } from "lucide-react";
+import { CalendarDays, ChevronRight, History, ListFilter, LogIn, LogOut } from "lucide-react";
 import { prefetchPassDetails } from "@/components/passes/pass-full-details";
 import { useT } from "@/components/providers/language-provider";
 import { Banner } from "@/components/ui/banner";
@@ -25,7 +25,7 @@ type Tab = "ALL" | "APPROVED" | "PENDING" | "REJECTED" | "EXPIRED" | "CANCELLED"
 type Kind = "" | "EXIT" | "ENTRY";
 const PAGE_SIZE = 10;
 const NO_ROWS: any[] = [];
-type PassesPage = { rows?: any[]; total?: number; page?: number; counts?: Record<Tab, number>; error?: string };
+type PassesPage = { rows?: any[]; total?: number; page?: number; counts?: Record<Tab, number>; monthUsage?: { permissions: number; halfDays: number } | null; error?: string };
 const NO_COUNTS: Record<Tab, number> = { ALL: 0, APPROVED: 0, PENDING: 0, REJECTED: 0, EXPIRED: 0, CANCELLED: 0 };
 
 /**
@@ -150,6 +150,18 @@ export function PassHistory({ pinnedId, onOpen }: { pinnedId: string | null; onO
         />
       </div>
 
+      {/* This month: 1-Hour Permissions (one that ran into a second hour counts as 2) and Half-Day CLs */}
+      {list.data?.monthUsage && (
+        <p className="glass-card flex items-center gap-2.5 rounded-2xl px-4 py-2.5 text-[13px] font-medium text-zinc-400">
+          <CalendarDays className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
+          <span className="min-w-0">
+            <span className="font-semibold text-zinc-200">{t("This month")}</span>
+            {" · "}
+            {t("{n} 1-hour permissions · {h} half-day CL", { n: String(list.data.monthUsage.permissions), h: String(list.data.monthUsage.halfDays) })}
+          </span>
+        </p>
+      )}
+
       {list.error && (
         <Banner
           tone="error"
@@ -198,7 +210,14 @@ export function PassHistory({ pinnedId, onOpen }: { pinnedId: string | null; onO
                       {p.type === "ENTRY" ? <LogIn className="h-[18px] w-[18px]" aria-hidden="true" /> : <LogOut className="h-[18px] w-[18px]" aria-hidden="true" />}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-semibold text-zinc-100">{reqType || (p.type === "ENTRY" ? t("Coming in") : t("Going out"))}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-[15px] font-semibold text-zinc-100">{reqType || (p.type === "ENTRY" ? t("Coming in") : t("Going out"))}</span>
+                        {p.overstay && !p.overstay.undone && (
+                          <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                            {p.overstay.outcome === "TWO_HOURS" ? t("2 hours · counts as 2") : t("Was 1 hour")}
+                          </span>
+                        )}
+                      </span>
                       <span className="mt-0.5 block truncate text-[13px] font-medium text-zinc-400">
                         {when}
                         {p.purpose ? ` · ${p.purpose}` : ""}

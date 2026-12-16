@@ -72,6 +72,14 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
   const pinned: any = outOnPass ?? pendingPass ?? activeApprovedPass;
   // Past the planned return (end of the last day of the pass): the QR still works, shown as delayed
   const outDelay = outOnPass ? delayMinutes(returnDueAt(outOnPass)) : 0;
+  // While out: the delay (and what a 1-Hour Permission becomes) moves on every 30 s — on this phone only, no network
+  const isOut = !!outOnPass;
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!isOut) return;
+    const id = setInterval(() => setTick((n) => n + 1), 30_000);
+    return () => clearInterval(id);
+  }, [isOut]);
 
   // Waiting for approval: reloads the moment the pass is approved or rejected
   // (live ping, or a tiny status check every 4 s while there is no live connection)

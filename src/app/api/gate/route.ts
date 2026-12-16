@@ -62,6 +62,7 @@ import { getVisitHostOptions, listMyVisits } from "@/server/actions/visits";
 import { generateLiveQrToken } from "@/server/actions/permissions";
 import { getUsers, getActivityData, getAccountSyncStatus } from "@/server/actions/admin";
 import { getPassFullDetails } from "@/server/actions/pass-details";
+import { undoOverstay } from "@/server/actions/overstay";
 import { getGuardFormLookups, getGuardPinBook, getGateTabletInfo } from "@/server/actions/gate-tablet";
 import { getReceptionFaculty, getReceptionStudents, getReceptionVisitorsToday } from "@/server/actions/reception-directory";
 import { getVipAccess, getMyVipGuests, getVipRegister, getVipDay, saveVipGuest, markVipLeft, cancelVipGuest, getVipAccessList, searchVipCandidates, setVipAccess } from "@/server/actions/vip";
@@ -213,6 +214,8 @@ const GATE_FUNCTIONS = {
   // (e.g. the account check) held up every other load on the screen. Here they run side by side.
   getAccountSyncStatus,
   getPassFullDetails,
+  // Over time on a 1-Hour Permission: the HOD undoes it (with a reason)
+  undoOverstay,
   listCourses,
   listStudentDepartments,
   getLastPromotion,

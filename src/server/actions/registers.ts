@@ -61,6 +61,9 @@ import {
 import { istDateString, istDateToInstant, istDayRangeFromParam, parseDateParam, parsePageParam } from "@/lib/time/ist";
 import { delayMinutes, formatDelay, returnDueAt } from "@/lib/passes/return-scan";
 import { closeSupersededTrips } from "@/lib/passes/close-trips";
+import { applyOverstay, ensureOverstayTable, overstaysFor } from "@/lib/passes/overstay";
+import { getHalfDayTimings } from "@/lib/passes/half-day-config";
+import { overstayTitle, type OverstayCalc } from "@/lib/passes/overstay-rule";
 import { yearLabel } from "@/lib/students/study";
 
 /**
@@ -77,7 +80,7 @@ import { sirosAlreadyInside, sirosInside } from "@/lib/registers/siros-inside";
 import { coolieKey } from "@/lib/registers/inside-key";
 import { getEntryRegister } from "@/lib/registers/catalog";
 import { checkRateLimit } from "@/lib/auth/rate-limiter";
-import { notifyDepartmentVisits, notifyLive, notifyPassHolder, notifyVisitorForDepartment, notifyVisitorForHost } from "@/lib/realtime/notify";
+import { notifyDepartmentVisits, notifyLive, notifyOverstay, notifyPassHolder, notifyVisitorForDepartment, notifyVisitorForHost } from "@/lib/realtime/notify";
 import { departmentHostName, ensureVisitDepartment, resolveDepartment } from "@/lib/visits/department";
 import { everyWord, matchesEveryWord, phoneWords } from "@/lib/search/words";
 import { MAX_CODE_TRIES, PASS_EXIT_SELECT, canOverrideVisitExit, checkVisitExit, closeVisitPass, newVisitCode, notifyHost, resolveHost } from "@/lib/visits/passes";
@@ -617,6 +620,8 @@ export async function getFacultyBook(params: { date?: string; q?: string; page?:
     }),
     prisma.permission.count({ where }),
   ]);
+  // 1-Hour Permissions that ran over: a second hour (counts as 2) or became a Half-Day CL
+  const overstays = await overstaysFor(rows.map((p) => p.id));
 
   return {
     success: true,
@@ -626,6 +631,8 @@ export async function getFacultyBook(params: { date?: string; q?: string; page?:
     rows: rows.map((p) => {
       const out = p.movements.find((m) => m.type === "EXIT");
       const back = p.movements.find((m) => m.type === "ENTRY");
+      const ov = overstays.get(p.id);
+      const ran = ov && !ov.undone ? ov.outcome : null;
       return {
         id: p.id,
         requestDate: iso(p.createdAt),
@@ -634,6 +641,8 @@ export async function getFacultyBook(params: { date?: string; q?: string; page?:
         designation: p.faculty?.designation ?? null,
         department: p.faculty?.department ?? null,
         requestType: facultyRequestTypeLabel(p.requestType) || (p.type === "ENTRY" ? "Entry pass" : "Gate pass"),
+        /** Ran over the hour: TWO_HOURS (counts as 2) / HALF_DAY (was a 1-Hour Permission) */
+        overstay: ran,
         startDate: iso(p.exitDate),
         endDate: iso(p.endDate ?? p.exitDate),
         numberOfDays: p.numberOfDays,
@@ -749,19 +758,26 @@ export async function markFacultyReturn(permissionId: string, gateId?: string) {
     (await prisma.gate.findFirst({ where: { active: true }, orderBy: { createdAt: "asc" }, select: { id: true } }));
   if (!gate) return { error: "No active gate is set up" };
 
+  // A 1-Hour Permission that ran over is settled in this save (its table is made outside the save)
+  // Its table and the college timings are got before the save (never inside it)
+  let overstay: OverstayCalc | null = null;
+  const [overstayOk, hourTimings] = await Promise.all([ensureOverstayTable(), getHalfDayTimings()]);
+
   try {
     await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"faculty-return:" + permissionId}))`;
       const p = await tx.permission.findUnique({
         where: { id: permissionId },
         select: {
-          id: true, facultyId: true, status: true, exitDate: true, endDate: true, expectedReturn: true,
+          id: true, facultyId: true, studentId: true, status: true, exitDate: true, endDate: true, expectedReturn: true,
+          requestType: true, type: true, expectedExit: true,
           qr: { select: { id: true } }, movements: { select: { type: true } },
         },
       });
       if (!p || !p.facultyId) throw new Error("Faculty pass not found");
       if (p.status !== "EXITED") throw new Error("This pass has no recorded exit to return from");
       if (p.movements.some((m) => m.type === "ENTRY")) throw new Error("Return already recorded");
+      if (overstayOk && p.requestType === "ONE_HOUR" && !p.studentId) overstay = await applyOverstay(tx, p, new Date(), hourTimings);
 
       await tx.movement.create({
         data: {
@@ -773,6 +789,7 @@ export async function markFacultyReturn(permissionId: string, gateId?: string) {
           notes: [
             "Faculty return marked in Faculty Book",
             delayMinutes(returnDueAt(p)) > 0 ? `Delayed return: ${formatDelay(delayMinutes(returnDueAt(p)))} late` : null,
+            overstay ? overstayTitle(overstay) : null,
           ].filter(Boolean).join(" · "),
         },
       });
@@ -791,6 +808,7 @@ export async function markFacultyReturn(permissionId: string, gateId?: string) {
   revalidateRegisters();
   notifyLive("gate");
   notifyPassHolder(permissionId);
+  if (overstay) notifyOverstay(permissionId);
   revalidatePath("/security");
   revalidatePath("/security/log");
   return { success: true };

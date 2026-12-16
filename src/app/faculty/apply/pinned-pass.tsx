@@ -8,6 +8,8 @@ import { StatusBadge } from "@/components/ui/primitives";
 import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
 import { facultyWindowText, halfDaySession } from "@/lib/passes/faculty-window";
 import { formatDelay } from "@/lib/passes/return-scan";
+import { OVERSTAY_GRACE_MINUTES, durationText, overstayOutcome } from "@/lib/passes/overstay-rule";
+import { PERMISSION_MINUTES } from "@/lib/passes/faculty-window";
 import { cn, formatDateTime } from "@/lib/utils";
 import { Cell, approverText, isOutOnPass, passDates, type FacultyApproverOptions } from "./parts";
 
@@ -82,6 +84,9 @@ export function PinnedPass({
   const reqType = facultyRequestTypeLabel(pass.requestType);
   const windowText = facultyWindowText(pass);
   const session = halfDaySession(pass);
+  // 1-Hour Permission past its hour: what it becomes if they come back now (the gate settles it)
+  const hourOver = out && pass.requestType === "ONE_HOUR" && delayMin > 0 ? overstayOutcome(delayMin) : null;
+  const toHalfDay = PERMISSION_MINUTES + OVERSTAY_GRACE_MINUTES - delayMin;
 
   return (
     <section className="glass-card relative overflow-hidden rounded-3xl">
@@ -103,9 +108,23 @@ export function PinnedPass({
           </div>
 
           {out && delayMin > 0 && (
-            <p className="rounded-2xl bg-amber-500/15 px-4 py-2.5 text-[15px] font-semibold text-amber-800">
-              {t("Delayed return")} · {formatDelay(delayMin)} {t("late")}
-            </p>
+            <div className="rounded-2xl bg-amber-500/15 px-4 py-2.5 text-[15px] font-semibold text-amber-800">
+              <p>
+                {t("Delayed return")} · {formatDelay(delayMin)} {t("late")}
+              </p>
+              {hourOver && (
+                <p className="mt-0.5 text-[14px]">
+                  {t("Out {time}", { time: durationText(PERMISSION_MINUTES + delayMin) })} ·{" "}
+                  {hourOver === "TWO_HOURS" ? t("now counts as 2 hours (2 passes)") : t("now becomes a Half-Day CL")}
+                </p>
+              )}
+              {hourOver === "TWO_HOURS" && toHalfDay > 0 && (
+                <p className="mt-0.5 text-[13px] font-medium">{t("Back within {min} min, or it becomes a Half-Day CL", { min: String(toHalfDay) })}</p>
+              )}
+              {!hourOver && pass.requestType === "ONE_HOUR" && delayMin <= OVERSTAY_GRACE_MINUTES && (
+                <p className="mt-0.5 text-[13px] font-medium">{t("After {min} min it counts as 2 hours", { min: String(OVERSTAY_GRACE_MINUTES) })}</p>
+              )}
+            </div>
           )}
 
           <dl className="grid grid-cols-2 gap-2 sm:gap-3">

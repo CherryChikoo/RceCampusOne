@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BadgeCheck, CheckCircle2, ClipboardList, DoorOpen, Home, Loader2, LogIn, LogOut, Phone, PhoneOff, QrCode, UserPlus, UserRound, XCircle } from "lucide-react";
+import { BadgeCheck, CheckCircle2, ClipboardList, Timer, Undo2, DoorOpen, Home, Loader2, LogIn, LogOut, Phone, PhoneOff, QrCode, UserPlus, UserRound, XCircle } from "lucide-react";
 import { StatusBadge } from "@/components/ui/primitives";
 import { useT } from "@/components/providers/language-provider";
 import { formatDateTime } from "@/lib/utils";
 import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
 import { facultyWindowText, halfDayText } from "@/lib/passes/faculty-window";
+import { overstayTitle } from "@/lib/passes/overstay-rule";
 import type { getPassFullDetails } from "@/server/actions/pass-details";
 import { callGate } from "@/lib/gate-call";
 import { studyLabel } from "@/lib/students/study";
@@ -74,6 +75,13 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
   const t = useT();
   const [data, setData] = useState<Details | null>(() => freshCopy(permissionId, preview));
   const [error, setError] = useState<string | null>(null);
+
+  const reload = () => {
+    cache.delete(permissionId);
+    load(permissionId)
+      .then((res: any) => (res?.error ? setError(res.error) : setData(res)))
+      .catch(() => setError("Could not load the pass details."));
+  };
 
   useEffect(() => {
     if (freshCopy(permissionId, preview)) return;
@@ -237,7 +245,7 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
       <Section title={t("Request")} icon={<ClipboardList />}>
         <Grid
           items={[
-            [t("Pass type"), p.requestType ? t(facultyRequestTypeLabel(p.requestType)) + (halfDayText(p, t) ? ` · ${halfDayText(p, t)}` : "") : p.passKind === "HOSTEL" ? t("Hostel pass") : p.type === "ENTRY" ? t("Entry pass") : p.endDate ? t("Outing pass") : t("Exit pass")],
+            [t("Pass type"), p.requestType ? passTypeText(p, t) : p.passKind === "HOSTEL" ? t("Hostel pass") : p.type === "ENTRY" ? t("Entry pass") : p.endDate ? t("Outing pass") : t("Exit pass")],
             [t("Purpose"), p.purpose],
             [t("Destination"), p.destination],
             [t("Pass dates"), dates],
@@ -247,8 +255,15 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
             [t("Expected return"), dt(p.expectedReturn)],
             [t("Remarks"), p.remarks],
             [t("Requested on"), dt(p.requestedAt)],
+            [
+              t("This month"),
+              p.monthUsage
+                ? t("{n} 1-hour permissions · {h} half-day CL", { n: String(p.monthUsage.permissions), h: String(p.monthUsage.halfDays) })
+                : null,
+            ],
           ]}
         />
+        {p.overstay && <OverstayBlock id={p.id} o={p.overstay} canUndo={!!p.canUndoOverstay} onDone={reload} />}
         {/* Phone numbers: the student's emergency contact and the parents' (from the student's record) */}
         {(p.contactNumber || (p.parents?.length ?? 0) > 0) && (
           <div className="mt-2 space-y-2 border-t border-zinc-800/60 pt-3">
@@ -403,6 +418,99 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
 }
 
 /** One block of the pass: its own card, with an icon and a clear heading. */
+/** "Half-Day CL · Morning (was a 1-Hour Permission)" / "1-Hour Permission · counted as 2 hours" */
+function passTypeText(p: any, t: (s: string, v?: Record<string, string>) => string): string {
+  const o = p.overstay && !p.overstay.undone ? p.overstay : null;
+  if (o?.outcome === "HALF_DAY") {
+    const session = o.session === "MORNING" ? t("Morning") : o.session === "AFTERNOON" ? t("Afternoon") : null;
+    return [t("Half-Day CL"), session, t("was a 1-Hour Permission")].filter(Boolean).join(" · ");
+  }
+  const base = t(facultyRequestTypeLabel(p.requestType)) + (halfDayText(p, t) ? ` · ${halfDayText(p, t)}` : "");
+  return o?.outcome === "TWO_HOURS" ? `${base} · ${t("counted as 2 hours")}` : base;
+}
+
+/** A 1-Hour Permission that ran over: what it became, why — and Undo for their HOD / the approver */
+function OverstayBlock({ id, o, canUndo, onDone }: { id: string; o: any; canUndo: boolean; onDone: () => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [why, setWhy] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const undone = !!o.undone;
+  const submit = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const res: any = await callGate("undoOverstay", [id, why], 20_000);
+      if (res?.error) setErr(res.error);
+      else onDone();
+    } catch (e: any) {
+      setErr(e?.message || "Could not undo. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={`mt-3 rounded-2xl border px-3.5 py-3 ${undone ? "border-zinc-800/60 bg-zinc-950" : "border-amber-500/30 bg-amber-50"}`}>
+      <div className="flex items-start gap-3">
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white ${undone ? "bg-zinc-500" : "bg-amber-500"}`}>
+          <Timer className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1 text-sm">
+          <span className={`block font-semibold ${undone ? "text-zinc-400 line-through" : "text-amber-900"}`}>{t(overstayTitle(o))}</span>
+          {o.outcome === "TWO_HOURS" && !undone && <span className="mt-1 inline-flex rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-800">{t("Counts as 2 passes")}</span>}
+          <span className="mt-1 block break-words text-zinc-600">{o.reason}</span>
+          {undone && (
+            <span className="mt-1 block font-semibold text-zinc-300">
+              {t("Undone by {name}", { name: o.undone.by || "HOD" })}
+              {o.undone.reason ? ` · ${o.undone.reason}` : ""}
+            </span>
+          )}
+        </span>
+      </div>
+      {canUndo && !undone && !open && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="mt-3 inline-flex h-11 items-center gap-2 rounded-full border border-amber-500/40 bg-white px-4 text-sm font-semibold text-amber-800 transition-colors hover:bg-amber-100"
+        >
+          <Undo2 className="h-4 w-4" aria-hidden="true" />
+          {t("Undo")}
+        </button>
+      )}
+      {canUndo && !undone && open && (
+        <div className="mt-3 space-y-2">
+          <label className="block text-[13px] font-semibold text-zinc-300" htmlFor={`undo-${id}`}>
+            {t("Why undo? (e.g. scanned late, college work)")}
+          </label>
+          <textarea
+            id={`undo-${id}`}
+            value={why}
+            onChange={(e) => setWhy(e.target.value.slice(0, 300))}
+            rows={2}
+            className="w-full resize-none rounded-2xl border border-zinc-800/60 bg-white px-3.5 py-2.5 text-[15px] text-zinc-100 outline-none focus:border-orange-500"
+          />
+          {err && <p role="alert" className="text-sm font-semibold text-red-600">{t(err)}</p>}
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setOpen(false)} disabled={busy} className="h-11 flex-1 rounded-full border border-zinc-800/60 bg-white px-4 text-sm font-semibold text-zinc-300">
+              {t("Cancel")}
+            </button>
+            <button
+              type="button"
+              onClick={submit}
+              disabled={busy || why.trim().length < 3}
+              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-br from-[#FF7A5C] to-[#FF634A] px-4 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Undo2 className="h-4 w-4" aria-hidden="true" />}
+              {t("Undo")}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Section({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="space-y-2.5 rounded-2xl border border-zinc-800/80 bg-white px-4 py-3.5 [contain:content]">

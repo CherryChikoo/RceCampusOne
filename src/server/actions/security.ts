@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/db/prisma";
 import { raisedFor } from "@/lib/passes/raised-by";
 import type { Prisma } from "@prisma/client";
-import { notifyLive, notifyPassHolder } from "@/lib/realtime/notify";
+import { notifyLive, notifyOverstay, notifyPassHolder } from "@/lib/realtime/notify";
 import { requireRole, getAuthUser, type AuthUser } from "@/lib/auth/helpers";
 import { verifyScannedQr } from "@/lib/qr/token";
 import { revalidatePath } from "next/cache";
@@ -12,6 +12,8 @@ import { istDateString, istDayRangeFromParam, istStartOfDay } from "@/lib/time/i
 import { fillMovementPeople } from "@/lib/people";
 import { canScanReturn, delayMinutes, formatDelay, OPEN_TRIP_WHERE, returnDueAt } from "@/lib/passes/return-scan";
 import { closeSupersededTrips } from "@/lib/passes/close-trips";
+import { applyOverstay, ensureOverstayTable } from "@/lib/passes/overstay";
+import { overstayOf, overstayTitle, type OverstayCalc } from "@/lib/passes/overstay-rule";
 import { PERMISSION_MINUTES, addMinutes, collegeHoursOf, earliestScanAt, facultyNeedsReturn, plannedScanAt, scanDelayMinutes } from "@/lib/passes/faculty-window";
 import { getHalfDayTimings } from "@/lib/passes/half-day-config";
 import { everyWord, phoneWords } from "@/lib/search/words";
@@ -268,7 +270,14 @@ export async function verifyQrScan(token: string) {
   }
 
   // Who approved it, and who raised it (a pass made for the student by staff) — at the same time
-  const [approvedBy, raised] = await Promise.all([approversOf(permission), raisedFor([permission.id])]);
+  // A faculty 1-Hour Permission coming back / arriving late: what it becomes if marked now
+  const hourPass = !!permission.facultyId && !permission.studentId && permission.requestType === "ONE_HOUR" && allowedAction === "ENTRY";
+  const [approvedBy, raised, hourTimings] = await Promise.all([
+    approversOf(permission),
+    raisedFor([permission.id]),
+    hourPass ? getHalfDayTimings() : Promise.resolve(null),
+  ]);
+  const overstayNow = hourTimings ? overstayOf(permission, new Date(), hourTimings) : null;
   const raisedInfo = raised.get(permission.id);
   const holder = permission.student?.profile ?? permission.faculty?.profile ?? null;
   // Coming back on the same pass after the planned return: still allowed — shown as a delayed return
@@ -287,6 +296,8 @@ export async function verifyQrScan(token: string) {
     /** Faculty exit / entry after the planned time: minutes late (0 = on time) and the planned time */
     scanDelayMinutes: scanDelay,
     plannedAt: scanDelay > 0 && plannedAt ? plannedAt.toISOString() : null,
+    /** Faculty 1-Hour Permission that ran over: counts as 2 hours, or becomes a Half-Day CL, when marked now */
+    overstay: overstayNow ? { outcome: overstayNow.outcome, session: overstayNow.session, minutesOut: overstayNow.minutesOut } : null,
     /** Raised by staff for the student: who, and whether the student has no phone (found by roll number) */
     raisedBy: raisedInfo ? { name: raisedInfo.name, role: raisedInfo.role, noPhone: raisedInfo.noPhone } : null,
     /** Who approved the pass: name + role (HOD and Dean both, for two-step passes) */
@@ -635,12 +646,22 @@ export async function registerEntry(
   if (imagePath === null) imagePath = undefined;
 
   // Photo: mandatory for student passes, not needed for faculty passes
-  const photoResult = await resolveGatePhoto(permissionId, imagePath, "entry");
+  // (with it, side by side: whether this is a faculty 1-Hour Permission — see below)
+  const [photoResult, kindOf] = await Promise.all([
+    resolveGatePhoto(permissionId, imagePath, "entry"),
+    prisma.permission.findUnique({ where: { id: permissionId }, select: { requestType: true, facultyId: true, studentId: true } }),
+  ]);
   if ("error" in photoResult) return { error: photoResult.error };
   const storedImage = photoResult.path;
 
   // Set when this is a return after the planned time (kept on the movement)
   let lateNote: string | null = null;
+  // Faculty 1-Hour Permission that ran over: a second hour, or a Half-Day CL (see overstay-rule.ts).
+  // Its table and the college timings are got BEFORE the save (never inside it: no second connection
+  // or table setup while the save holds its locks). Student passes skip this.
+  let overstay: OverstayCalc | null = null;
+  const hourPass = !!kindOf?.facultyId && !kindOf.studentId && kindOf.requestType === "ONE_HOUR";
+  const [overstayOk, hourTimings] = hourPass ? await Promise.all([ensureOverstayTable(), getHalfDayTimings()]) : [false, null];
   try {
     // Interactive transaction: reads + checks + writes are all atomic
     await prisma.$transaction(async (tx) => {
@@ -680,6 +701,12 @@ export async function registerEntry(
         // Faculty coming in later than planned: allowed, recorded as delayed
         const entryLate = permission.facultyId && !permission.studentId ? scanDelayMinutes(permission) : 0;
         if (entryLate > 0) lateNote = `Entry delayed: ${formatDelay(entryLate)}${plannedScanAt(permission) ? ` (planned ${istClock(plannedScanAt(permission)!)})` : ""}`;
+      }
+
+      // Ran over the hour: settled now, with the reason (before any other write of this save)
+      if (overstayOk && hourTimings && permission.facultyId && !permission.studentId && permission.requestType === "ONE_HOUR") {
+        overstay = await applyOverstay(tx, permission, new Date(), hourTimings);
+        if (overstay) lateNote = [lateNote, overstayTitle(overstay)].filter(Boolean).join(" · ");
       }
 
       const gate = await tx.gate.findUnique({ where: { id: gateId } });
@@ -739,7 +766,10 @@ export async function registerEntry(
   } catch (err: any) {
     console.error("[gate] saved, but refresh / notify failed:", err?.message);
   }
-  return { success: true };
+  // (set inside the save above)
+  const settled = overstay as OverstayCalc | null;
+  if (settled) notifyOverstay(permissionId);
+  return { success: true, overstay: settled ? { outcome: settled.outcome, session: settled.session, lateMinutes: settled.lateMinutes } : null };
 }
 
 /**

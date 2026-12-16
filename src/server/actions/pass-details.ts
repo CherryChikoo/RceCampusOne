@@ -19,6 +19,8 @@ import { passTrip } from "@/lib/passes/return-scan";
 import { getHalfDayTimings } from "@/lib/passes/half-day-config";
 import { collegeHoursOf } from "@/lib/passes/faculty-window";
 import { createSignedPhotoUrls } from "@/lib/storage/storage-admin";
+import { facultyMonthUsage, overstaysFor } from "@/lib/passes/overstay";
+import { getDepartmentVariants } from "@/lib/constants";
 
 const ROLE_LABEL: Record<string, string> = {
   FACULTY: "Faculty mentor",
@@ -94,7 +96,8 @@ export async function getPassFullDetails(permissionId: string) {
   // record: the approver is the one saved on the pass itself
   const approvedState = !!p.approvedAt || ["APPROVED", "EXITED", "COMPLETED"].includes(p.status);
   const needsPassApprover = !dualIds.length && !p.approval?.approved && approvedState && !!p.approverId;
-  const [allowedByScope, dualPeople, photoUrls, passApprover, timings, raised] = await Promise.all([
+  const facultyHour = !!p.facultyId && !p.studentId && (p.requestType === "ONE_HOUR" || p.requestType === "HALF_DAY_CL");
+  const [allowedByScope, dualPeople, photoUrls, passApprover, timings, raised, overstays, monthUsage, myFaculty] = await Promise.all([
     accessCheck,
     dualIds.length ? prisma.profile.findMany({ where: { id: { in: dualIds } }, select: { id: true, name: true } }) : Promise.resolve([]),
     createSignedPhotoUrls(p.movements.map((m) => m.imagePath).filter((x): x is string => !!x)).catch(() => new Map<string, string>()),
@@ -110,7 +113,23 @@ export async function getPassFullDetails(permissionId: string) {
     p.facultyId && !p.studentId ? getHalfDayTimings() : Promise.resolve(null),
     // Raised by staff (Raise a pass): who and why
     raisedFor([p.id]),
+    // A 1-Hour Permission that ran over: what it became and why
+    facultyHour ? overstaysFor([p.id]) : Promise.resolve(new Map()),
+    // This month: 1-Hour Permissions (a second hour counts as 2) and Half-Day CLs
+    facultyHour && p.facultyId ? facultyMonthUsage(p.facultyId, p.exitDate) : Promise.resolve(null),
+    // Undo: the HOD of their department (or the Dean / Principal who approved it)
+    facultyHour && ["FACULTY_ADMIN", "DEAN", "DIRECTOR"].includes(user.role)
+      ? prisma.faculty.findUnique({ where: { profileId: user.profileId }, select: { id: true, department: true } })
+      : Promise.resolve(null),
   ]);
+  const overstay = overstays.get(p.id) ?? null;
+  const mineIds = [user.profileId, myFaculty?.id].filter(Boolean);
+  const canUndoOverstay =
+    !!overstay &&
+    !overstay.undone &&
+    (user.role === "ADMIN" ||
+      (user.role === "FACULTY_ADMIN" && !!myFaculty?.department && !!p.faculty?.department && [myFaculty.department, ...getDepartmentVariants(myFaculty.department)].includes(p.faculty.department)) ||
+      ((user.role === "DEAN" || user.role === "DIRECTOR") && [p.approverId, p.hodApproverId, p.deanApproverId].some((x) => !!x && mineIds.includes(x))));
   const raisedBy = raised.get(p.id) ?? null;
   // The person who raised it may always open it (a faculty member raising for a department student they do not mentor)
   const allowed = allowedByScope || raisedBy?.byId === user.profileId;
@@ -199,6 +218,9 @@ export async function getPassFullDetails(permissionId: string) {
       rejectionReason: p.rejectionReason ?? (p.approval && !p.approval.approved ? p.approval.reason : null),
       approvalNote: p.approval?.approved ? p.approval.reason : null,
       approvedBy,
+      overstay,
+      canUndoOverstay,
+      monthUsage,
       raisedBy: raisedBy ? { name: raisedBy.name, role: raisedBy.role, reason: RAISE_REASONS[raisedBy.reason], note: raisedBy.note, noPhone: raisedBy.noPhone, at: raisedBy.at } : null,
       // Hostel outing details
       parentInformed: p.parentInformed,

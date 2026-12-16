@@ -11,7 +11,7 @@ import { callGate } from "@/lib/gate-call";
 import { QrScanner } from "@/components/scan/qr-scanner";
 import { cn, formatDateTime, formatTime } from "@/lib/utils";
 import { PERMISSION_MINUTES, halfDayText } from "@/lib/passes/faculty-window";
-import {
+import { Timer,
   ScanLine,
   Camera,
   CheckCircle2,
@@ -521,6 +521,16 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
                 <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" aria-hidden="true" />
                 <span className="text-xl font-bold leading-tight">
                   {t(isExit ? "Exit delayed · {time}" : "Entry delayed · {time}", { time: formatDelay(verifyResult.scanDelayMinutes) })}
+                </span>
+              </div>
+            )}
+
+            {/* Faculty 1-Hour Permission past its hour: what it becomes when marked now (settled on the scan) */}
+            {verifyResult.overstay && (
+              <div role="status" className="flex items-start gap-2.5 rounded-2xl bg-orange-600 px-4 py-3.5 text-white">
+                <Timer className="mt-0.5 h-6 w-6 shrink-0" aria-hidden="true" />
+                <span className="text-xl font-bold leading-tight">
+                  {verifyResult.overstay.outcome === "TWO_HOURS" ? t("Counts as 2 hours") : t("Becomes Half-Day CL")}
                 </span>
               </div>
             )}

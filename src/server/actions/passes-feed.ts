@@ -8,6 +8,7 @@ import { isMentorRole, isMentorUnavailable, MENTOR_UNAVAILABLE_WHERE } from "@/l
 import { everyWord } from "@/lib/search/words";
 import { containsText, pageOf, pageSizeOf, textOf } from "@/lib/activity/paged";
 import { raisedByMe, withRaised } from "@/lib/passes/raised-by";
+import { withOverstay } from "@/lib/passes/overstay";
 import { istDateString, istDayRangeFromParam, istStartOfDay, parseDateParam } from "@/lib/time/ist";
 
 /**
@@ -273,7 +274,7 @@ export async function getPassesFeed(params?: PassesFeedParams) {
     return {
       view,
       canApprove: decide.canApprove,
-      rows: await withRaised(rows.map((r) => shapePass(r, user))),
+      rows: await withOverstay(await withRaised(rows.map((r) => shapePass(r, user)))),
       total,
       page: current,
       pageSize: PAGE_SIZE,
@@ -374,7 +375,7 @@ export async function getPassesFeed(params?: PassesFeedParams) {
   return {
     view,
     canApprove: decide.canApprove,
-    rows: await withRaised(rows.map((r) => shapePass(r, user))),
+    rows: await withOverstay(await withRaised(rows.map((r) => shapePass(r, user)))),
     total,
     page: current,
     pageSize: PAGE_SIZE,

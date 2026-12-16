@@ -1,6 +1,9 @@
 import { prisma } from "@/lib/db/prisma";
 import { istStartOfDay } from "@/lib/time/ist";
 import { closeAllSupersededTrips } from "@/lib/passes/close-trips";
+import { settleOpenOverstays } from "@/lib/passes/overstay";
+import { getHalfDayTimings } from "@/lib/passes/half-day-config";
+import { notifyOverstay } from "@/lib/realtime/notify";
 
 let lastRunTime = 0;
 // Opportunistic cleanup from request handlers, at most every 5 minutes per
@@ -63,7 +66,17 @@ export async function autoExpireOutdatedPermissions(force: boolean = false) {
     // 3. Trips the person has come back from on another pass (scanned at the gate since)
     const closedTrips = await closeAllSupersededTrips(prisma);
 
-    return { success: true, expiredByTimeLimit, expiredByDayEnd: expiredByDayEnd.count, closedTrips };
+    // 4. Faculty 1-Hour Permissions not back by college closing: counted up to closing (a second hour or a Half-Day CL)
+    let overstays = 0;
+    try {
+      const changed = await settleOpenOverstays(await getHalfDayTimings());
+      for (const id of changed) notifyOverstay(id);
+      overstays = changed.length;
+    } catch (err: any) {
+      console.warn("[autoExpire] over-time settle failed:", err?.message);
+    }
+
+    return { success: true, expiredByTimeLimit, expiredByDayEnd: expiredByDayEnd.count, closedTrips, overstays };
   } catch (error: any) {
     console.error("[autoExpireOutdatedPermissions Error]", error?.message);
     return { success: false, error: "Auto-expire failed" };

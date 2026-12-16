@@ -28,6 +28,8 @@ import { PRINCIPAL_APPROVES } from "@/server/approvable-scope";
 import { after } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { raisedFor, raisedLine } from "@/lib/passes/raised-by";
+import { overstaysFor } from "@/lib/passes/overstay";
+import { overstayTitle } from "@/lib/passes/overstay-rule";
 import { getDepartmentVariants } from "@/lib/constants";
 import { LIVE_CHANNEL, LIVE_EVENT, personalTopic } from "./topics";
 import { isMentorUnavailable } from "@/lib/permissions/mentor";
@@ -425,6 +427,62 @@ export function notifyRaisedFor(permissionId: string, raiserLabel: string, raise
       await saveNotifications(notes, pingUsers);
     } catch (err: any) {
       console.warn("[live] raised pass alert failed:", err?.message);
+    }
+  });
+}
+
+/**
+ * A faculty 1-Hour Permission ran over (a second hour, or a Half-Day CL) — or the HOD undid that.
+ * The faculty member is told why; on a change, also whoever approved it and their department's HODs.
+ */
+export function notifyOverstay(permissionId: string) {
+  if (!permissionId) return;
+  later(async () => {
+    try {
+      const [pass, ov] = await Promise.all([
+        prisma.permission.findUnique({
+          where: { id: permissionId },
+          select: {
+            id: true, approverId: true, hodApproverId: true, deanApproverId: true,
+            faculty: { select: { department: true, profile: { select: { id: true, userId: true, role: true, name: true } } } },
+          },
+        }),
+        overstaysFor([permissionId]),
+      ]);
+      const o = ov.get(permissionId);
+      const fp = pass?.faculty?.profile;
+      if (!pass || !o || !fp) return;
+      await sendMessages([{ topic: personalTopic(fp.userId), topics: [`pass:${pass.id}`] }]);
+      if (o.undone) {
+        await saveNotifications(
+          [{ profileId: fp.id, userId: fp.userId, link: passLinkFor(fp.role), kind: "pass", level: "INFO", title: "Back to a 1-Hour Permission", body: [o.undone.by && `By ${o.undone.by}`, o.undone.reason].filter(Boolean).join(" · ") || null, dedupeKey: `overstay:${pass.id}:undone` }],
+          pingUsers
+        );
+        return;
+      }
+      const title = overstayTitle(o);
+      const notes: NoteInput[] = [
+        { profileId: fp.id, userId: fp.userId, link: passLinkFor(fp.role), kind: "pass", level: "IMPORTANT", title: `Your 1-Hour Permission: ${title.toLowerCase()}`, body: o.reason, dedupeKey: `overstay:${pass.id}` },
+      ];
+      const ids = [pass.approverId, pass.hodApproverId, pass.deanApproverId].filter((x): x is string => !!x);
+      const dept = pass.faculty?.department;
+      const people = await prisma.profile.findMany({
+        where: {
+          active: true,
+          id: { not: fp.id },
+          OR: [
+            ...(ids.length ? [{ id: { in: ids } }, { faculty: { id: { in: ids } } }] : []),
+            ...(dept ? [{ role: "FACULTY_ADMIN" as const, faculty: { department: { in: [dept, ...getDepartmentVariants(dept)] } } }] : []),
+          ],
+        },
+        select: profileSel,
+      });
+      for (const p of people) {
+        notes.push({ profileId: p.id, userId: p.userId, link: requestsLinkFor(p.role), kind: "request", level: "INFO", title: `${fp.name}: ${title.toLowerCase()}`, body: o.reason, dedupeKey: `overstay:${pass.id}:${p.id}` });
+      }
+      await saveNotifications(notes, pingUsers);
+    } catch (err: any) {
+      console.warn("[live] over-time alert failed:", err?.message);
     }
   });
 }

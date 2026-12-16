@@ -1,6 +1,7 @@
 "use server";
 
 import type { Prisma } from "@prisma/client";
+import { facultyMonthUsage, withOverstay } from "@/lib/passes/overstay";
 import { prisma } from "@/lib/db/prisma";
 import { requireRole } from "@/lib/auth/helpers";
 import { revalidatePath } from "next/cache";
@@ -377,7 +378,14 @@ export async function getMyFacultyPasses(params?: { tab?: string; kind?: string;
   const base: Prisma.PermissionWhereInput = { AND: and };
   const where: Prisma.PermissionWhereInput = tab === "ALL" ? base : { AND: [base, { status: { in: [...MY_PASS_TABS[tab]] } }] };
 
-  const groups = await prisma.permission.groupBy({ by: ["status"], where: base, _count: { _all: true } });
+  // This month: 1-Hour Permissions (a second hour counts as 2) and Half-Day CLs — beside the list
+  const [groups, monthUsage] = await Promise.all([
+    prisma.permission.groupBy({ by: ["status"], where: base, _count: { _all: true } }),
+    prisma.faculty
+      .findUnique({ where: { profileId: user.profileId }, select: { id: true } })
+      .then((f) => (f ? facultyMonthUsage(f.id) : null))
+      .catch(() => null),
+  ]);
   const n = (statuses: readonly string[]) => groups.reduce((sum, g) => sum + (statuses.includes(g.status) ? g._count._all : 0), 0);
   const counts = {
     ALL: groups.reduce((sum, g) => sum + g._count._all, 0),
@@ -405,5 +413,6 @@ export async function getMyFacultyPasses(params?: { tab?: string; kind?: string;
       })
     : [];
 
-  return { rows, total, page: current, pageSize, counts };
+  // A 1-Hour Permission that ran over: what it became (tag on the row)
+  return { rows: await withOverstay(rows), total, page: current, pageSize, counts, monthUsage };
 }
