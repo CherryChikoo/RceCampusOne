@@ -40,9 +40,14 @@ export type SirosPerson = {
   phone: string | null;
   /** The one shared coolie list (also every contractor) */
   list: CoolieList;
+  /** Marked "Not working" (doesn't want to work now): can't be put on a new entry until marked working again */
+  notWorking?: boolean;
 };
 
-type PersonData = { no?: number; kind?: string; name?: string; gender?: string | null; phone?: string | null; photoUrl?: string; list?: string; mergedInto?: number };
+/** Who marked the person Not working, when, and why (optional) */
+export type NotWorkingMark = { at: string; by: string; reason?: string };
+
+type PersonData = { no?: number; kind?: string; name?: string; gender?: string | null; phone?: string | null; photoUrl?: string; list?: string; mergedInto?: number; notWorking?: NotWorkingMark | null };
 
 /** One shared list for both coolie books; the number is also in the record's unique token */
 const TOKEN_PREFIX = "siros-person-";
@@ -52,7 +57,7 @@ function toPerson(r: { id: string; data: unknown }): SirosPerson | null {
   if (typeof d.no !== "number" || !d.name || (d.kind !== "COOLIE" && d.kind !== "CONTRACTOR")) return null;
   // Old separate College-list rows not yet moved (or merged into someone) are not part of the shared list
   if (d.list === "COLLEGE" || d.mergedInto !== undefined) return null;
-  return { id: r.id, no: d.no, kind: d.kind, name: d.name, nameEnglish: (d as { nameEnglish?: string }).nameEnglish ?? null, gender: d.gender ?? null, phone: d.phone ?? null, list: "SIROS" };
+  return { id: r.id, no: d.no, kind: d.kind, name: d.name, nameEnglish: (d as { nameEnglish?: string }).nameEnglish ?? null, gender: d.gender ?? null, phone: d.phone ?? null, list: "SIROS", ...(d.notWorking ? { notWorking: true } : {}) };
 }
 
 /** Everyone registered (coolies and contractors), by number. */
@@ -226,6 +231,39 @@ export async function getSirosPersonDetails(no: number, _list?: string) {
       photo,
       registeredAt: row.createdAt.toISOString(),
       registeredBy: row.recordedByName ?? "",
+      notWorking: d.notWorking ?? null,
     },
   };
+}
+
+/**
+ * Mark a coolie / contractor Not working (doesn't want to work now; optional reason) or working again.
+ * Not working: they can't be put on a new entry (the save checks it too) until marked working again.
+ * Free plan: one small write and a live ping.
+ */
+export async function setSirosPersonWorking(input: { no: number; working: boolean; reason?: string }) {
+  const user = await requireRole("SECURITY", "ADMIN");
+  const n = Math.floor(Number(input?.no));
+  if (!Number.isFinite(n) || n < 1) return { error: "Not found" };
+  const row = await prisma.registerEntry.findUnique({
+    where: { clientToken: `${TOKEN_PREFIX}${n}` },
+    select: { id: true, register: true, data: true },
+  });
+  if (!row || row.register !== PEOPLE_KEY) return { error: "Not found" };
+  const old = (row.data ?? {}) as PersonData & Record<string, unknown>;
+  const working = !!input?.working;
+  if (working === !old.notWorking) return { success: true, unchanged: true };
+  const reason = typeof input?.reason === "string" ? input.reason.replace(/\s+/g, " ").trim().slice(0, 200) : "";
+  const mark: NotWorkingMark | null = working ? null : { at: new Date().toISOString(), by: user.name, ...(reason ? { reason } : {}) };
+  try {
+    await prisma.registerEntry.update({
+      where: { id: row.id },
+      data: { data: { ...old, notWorking: mark, workingChangedBy: user.name, workingChangedAt: new Date().toISOString() } },
+    });
+  } catch (err: any) {
+    console.error("[setSirosPersonWorking] failed:", err?.message);
+    return { error: "Could not save. Please try again." };
+  }
+  notifyLive(LIVE_TOPIC);
+  return { success: true };
 }

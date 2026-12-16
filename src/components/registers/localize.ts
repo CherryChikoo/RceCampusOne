@@ -75,6 +75,8 @@ export function registerMessage(t: Translate, msg: string | null | undefined): s
   };
   const coolieIn = /^Coolie (\S+) \((.*)\) is already inside on another entry\. Mark that entry Out first\.$/.exec(msg);
   if (coolieIn) return t("Coolie {no} ({name}) is already inside on another entry. Mark that entry Out first.", { no: coolieIn[1], name: coolieIn[2] });
+  const coolieOff = /^Coolie (\S+) \((.*)\) is marked Not working\.$/.exec(msg);
+  if (coolieOff) return t("Coolie {no} ({name}) is marked Not working.", { no: coolieOff[1], name: coolieOff[2] });
   const personIn = /^(.+) is already inside on another entry\. Mark that entry Out first\.$/.exec(msg);
   if (personIn) return t("{name} is already inside on another entry. Mark that entry Out first.", { name: personIn[1] });
   const required = /^(.+) is required$/.exec(msg);

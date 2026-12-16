@@ -51,6 +51,8 @@ import dynamic from "next/dynamic";
 import { Modal } from "@/components/ui/primitives";
 import { Switch } from "@/components/ui/switch";
 import { AddGuardTile } from "./add-guard";
+import { CoolieListTile } from "./coolie-list";
+import { LAST_OPENED_KEY, rememberOpenedRegister } from "@/lib/registers/last-opened";
 import { setRegisterSecurityHidden } from "@/server/actions/register-visibility";
 import { QuickEntryModal } from "./quick-entry";
 import type { CheckInRegister } from "@/components/visits/arrival-alert";
@@ -186,18 +188,11 @@ function warmQr(register: CheckInRegister) {
   warmCheckInQr(register);
 }
 
-/** The register last opened from the list: coming back shows the list at that register */
-const LAST_OPENED_KEY = "gatepass:last-register";
 const LAST_OPENED_MAX_AGE_MS = 6 * 60 * 60_000;
 
 /** Security sees these two as one "Hostel" tile (Boys / Ladies chosen inside) */
 const HOSTEL_KEYS = ["BOYS_HOSTEL_OUTING", "LADIES_HOSTEL_OUTING"] as const;
 
-function rememberOpenedRegister(key: string) {
-  try {
-    sessionStorage.setItem(LAST_OPENED_KEY, JSON.stringify({ key, at: Date.now() }));
-  } catch {}
-}
 
 export function RegistersHub({
   viewer,
@@ -735,6 +730,8 @@ export function RegistersHub({
         })}
         {/* Head Security (the only guard who sees the Security Passwords book): add a new guard and their login */}
         {isSecurity && group.title === "Staff" && !hidden.includes("GUARD_PINS") && <AddGuardTile />}
+        {/* Labour: the coolie list (edit details, mark Not working) */}
+        {isSecurity && group.title === "Labour" && <CoolieListTile />}
       </ul>
       </section>
         );
@@ -756,7 +753,7 @@ export function RegistersHub({
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-white">
                 <LogIn className="h-6 w-6" aria-hidden="true" />
               </span>
-              <span className="min-w-0 flex-1 truncate text-xl font-bold text-amber-800">{t(insideChoice.out ? "Not back yet" : "Still inside")}</span>
+              <span className="min-w-0 flex-1 text-xl font-bold leading-tight text-amber-800">{t(insideChoice.out ? "Not back yet" : "Still inside")}</span>
               <span className="rounded-full bg-amber-600 px-3 py-1 text-lg font-bold tabular-nums text-white">{insideChoice.open}</span>
             </button>
             <button
@@ -959,13 +956,13 @@ export function RegisterPage({
                     showTab(tab.inside);
                   }}
                   className={cn(
-                    "flex min-h-12 min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-2 py-1.5 text-center text-[13px] font-bold leading-tight transition-colors sm:px-2.5 sm:text-base",
+                    "flex min-h-14 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-center text-[15px] font-bold leading-tight transition-colors sm:gap-2 sm:px-2.5 sm:text-base",
                     // Still inside = amber · All records = blue (a colour of its own)
                     on ? (tab.inside ? "bg-amber-500 text-white shadow-sm" : "bg-sky-700 text-white shadow-sm") : tab.inside ? "text-amber-800 hover:bg-zinc-900" : "text-sky-800 hover:bg-zinc-900"
                   )}
                 >
                   {tab.inside ? <LogIn className="h-5 w-5 shrink-0 max-[419px]:hidden" aria-hidden="true" /> : <FileText className="h-5 w-5 shrink-0 max-[419px]:hidden" aria-hidden="true" />}
-                  <span className="min-w-0 truncate">{tab.label}</span>
+                  <span className="min-w-0 [overflow-wrap:normal]">{tab.label}</span>
                 </button>
               );
             })}

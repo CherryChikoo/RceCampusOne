@@ -76,5 +76,21 @@ export async function sirosAlreadyInside(
       return `Coolie ${no} (${String(w.name ?? "")}) is already inside on another entry. Mark that entry Out first.`;
     }
   }
+  // Marked Not working (doesn't want to work now): not on a new entry until marked working again
+  const nos = [
+    ...new Set(
+      (Array.isArray(data.workers) ? (data.workers as Record<string, unknown>[]) : [])
+        .map((w) => (w?.no !== undefined && w.no !== null ? String(w.no).trim() : ""))
+        .filter((no) => /^\d+$/.test(no))
+    ),
+  ];
+  if (nos.length) {
+    const people = await prisma.registerEntry.findMany({
+      where: { register: "SIROS_PERSON", clientToken: { in: nos.map((no) => `siros-person-${no}`) } },
+      select: { data: true },
+    });
+    const off = people.map((p) => (p.data ?? {}) as { no?: number; name?: string; notWorking?: unknown }).find((d) => !!d.notWorking);
+    if (off) return `Coolie ${off.no} (${off.name ?? ""}) is marked Not working.`;
+  }
   return null;
 }

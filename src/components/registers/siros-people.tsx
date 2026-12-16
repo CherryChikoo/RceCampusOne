@@ -8,7 +8,7 @@
 import { useRef, useState, startTransition } from "react";
 import { usePathname } from "next/navigation";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
-import { Camera, Check, Info, Loader2, Pencil, Plus, Search, UserPlus, Users, X } from "lucide-react";
+import { Ban, Camera, Check, Info, Loader2, Pencil, Plus, RotateCcw, Search, UserPlus, Users, X } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Modal } from "@/components/ui/primitives";
 import { prefetchGateData, useGateData } from "@/lib/gate-cache";
@@ -16,7 +16,7 @@ import { callGate } from "@/lib/gate-call";
 import { actionErrorMessage } from "@/lib/deployment";
 import { cn, formatDate } from "@/lib/utils";
 import { nameMatches } from "@/lib/i18n/translit";
-import { addSirosPerson, updateSirosPerson, type SirosPerson } from "@/server/actions/siros-people";
+import { addSirosPerson, setSirosPersonWorking, updateSirosPerson, type NotWorkingMark, type SirosPerson } from "@/server/actions/siros-people";
 import { coolieKey } from "@/lib/registers/inside-key";
 import type { CoolieList } from "@/lib/registers/definitions";
 
@@ -46,7 +46,7 @@ export function useSirosPeople(enabled: boolean): SirosPeopleData | null {
 /** "12 · Ramu" style label (the number is what the person tells the guard) */
 const tag = (p: { no: number | string; name: string }) => `${p.no} · ${p.name}`;
 
-function NoBadge({ no }: { no: number | string }) {
+export function NoBadge({ no }: { no: number | string }) {
   return (
     <span className="inline-flex h-9 min-w-9 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 px-2 text-sm font-bold tabular-nums text-orange-600">
       {no}
@@ -121,7 +121,8 @@ export function CooliePicker({
 
   const renderRow = (p: SirosPerson) => {
       const on = isAdded(p);
-      const away = !on && isInside(p);
+      const off = !on && !!p.notWorking;
+      const away = !on && !off && isInside(p);
       return (
         <li key={p.id} className={cn("flex min-h-16 items-center gap-3 px-3 py-2", on && "bg-emerald-50")}>
           <NoBadge no={p.no} />
@@ -130,6 +131,11 @@ export function CooliePicker({
             {away && (
               <span className="mt-1 inline-block rounded-full bg-amber-500/15 px-2.5 py-0.5 text-sm font-semibold text-amber-700">
                 {t("Inside — mark Out first")}
+              </span>
+            )}
+            {off && (
+              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2.5 py-0.5 text-sm font-semibold text-red-700">
+                <Ban className="h-3.5 w-3.5" aria-hidden="true" /> {t("Not working")}
               </span>
             )}
           </span>
@@ -141,7 +147,7 @@ export function CooliePicker({
             >
               <Check className="h-5 w-5" aria-hidden="true" /> {t("Added")}
             </button>
-          ) : away ? null : (
+          ) : away || off ? null : (
             <button
               type="button"
               onClick={() => add(p)}
@@ -599,6 +605,7 @@ type PersonDetails = {
   registeredAt: string;
   registeredBy: string;
   inside: boolean;
+  notWorking?: NotWorkingMark | null;
 };
 
 const personKey = (no: number, list: CoolieList) => `siros-person|${list}|${no}`;
@@ -640,6 +647,11 @@ export function SirosPersonDialog({
   const [busy, setBusy] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Not working: the reason box opens first (optional reason), then Confirm
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState("");
+  // Security and Admin screens can mark Not working / working again (the server checks too)
+  const canMark = path.startsWith("/security") || path.startsWith("/admin");
   // Always starts in view mode for the person opened
   const [shownNo, setShownNo] = useState<number | null>(null);
   if (no !== shownNo) {
@@ -647,6 +659,8 @@ export function SirosPersonDialog({
     setEditing(false);
     setEditError(null);
     setNotice(null);
+    setAsking(false);
+    setReason("");
   }
   const everyone = useSirosPeople(no !== null);
   const known = no !== null ? everyone?.people.find((x) => x.no === no && x.list === list) ?? null : null;
@@ -693,6 +707,24 @@ export function SirosPersonDialog({
     setBusy(false);
     setEditing(false);
     setNotice(t("Details saved"));
+  };
+  const notWorking = full ? !!full.notWorking : !!known?.notWorking;
+  const setWorking = async (working: boolean) => {
+    if (!no || busy) return;
+    setBusy(true);
+    setEditError(null);
+    const res: any = await setSirosPersonWorking({ no, working, reason: working ? undefined : reason }).catch((e) => ({
+      error: actionErrorMessage(e, "Could not save. Please try again."),
+    }));
+    if (res?.error) {
+      setBusy(false);
+      return setEditError(t(res.error));
+    }
+    await reload();
+    setBusy(false);
+    setAsking(false);
+    setReason("");
+    setNotice(t(working ? "Marked working again" : "Marked not working"));
   };
   const editInputCls =
     "h-14 w-full rounded-2xl border-[1.5px] border-zinc-600 bg-zinc-950 px-4 text-lg text-zinc-100 outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15";
@@ -805,9 +837,15 @@ export function SirosPersonDialog({
                 <span className="rounded-xl bg-orange-500/10 px-3 py-1 text-lg font-bold tabular-nums text-orange-600">
                   {t("No.")} {base.no}
                 </span>
-                <span className={cn("rounded-xl px-3 py-1 text-sm font-bold", inside ? "bg-emerald-500/15 text-emerald-700" : "bg-zinc-950 text-zinc-400")}>
-                  {inside ? t("Inside now") : t("Not inside")}
-                </span>
+                {notWorking ? (
+                  <span className="inline-flex items-center gap-1 rounded-xl bg-red-600 px-3 py-1 text-sm font-bold text-white">
+                    <Ban className="h-4 w-4" aria-hidden="true" /> {t("Not working")}
+                  </span>
+                ) : (
+                  <span className={cn("rounded-xl px-3 py-1 text-sm font-bold", inside ? "bg-emerald-500/15 text-emerald-700" : "bg-zinc-950 text-zinc-400")}>
+                    {inside ? t("Inside now") : t("Not inside")}
+                  </span>
+                )}
               </p>
             </div>
           </div>
@@ -818,6 +856,72 @@ export function SirosPersonDialog({
             {row(t("Registered on"), full ? formatDate(full.registeredAt) : waiting)}
             {row(t("Registered by"), full ? full.registeredBy || "—" : waiting)}
           </dl>
+          {full?.notWorking && (
+            <div className="rounded-2xl border-2 border-red-300 bg-red-50 px-4 py-3">
+              <p className="flex items-center gap-2 text-base font-bold text-red-700">
+                <Ban className="h-5 w-5 shrink-0" aria-hidden="true" /> {t("Not working since {date}", { date: formatDate(full.notWorking.at) })}
+              </p>
+              <p className="mt-1 text-sm text-red-700/80">{t("Marked by {name}", { name: full.notWorking.by })}</p>
+              {full.notWorking.reason && <p className="mt-1 break-words text-base text-zinc-100">{full.notWorking.reason}</p>}
+            </div>
+          )}
+          {editError && !editing && <p role="alert" className="rounded-2xl border-2 border-red-500 bg-red-50 px-4 py-3 text-base font-bold text-red-700">{editError}</p>}
+          {canMark && base.kind === "COOLIE" && (
+            notWorking ? (
+              <button
+                type="button"
+                onClick={() => setWorking(true)}
+                disabled={busy || !full}
+                className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 text-lg font-bold text-white transition-colors hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-60"
+              >
+                {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <RotateCcw className="h-5 w-5" aria-hidden="true" />} {t("Mark working again")}
+              </button>
+            ) : asking ? (
+              <div className="space-y-2 rounded-2xl border-2 border-red-300 bg-red-50 p-3">
+                <label htmlFor="siros-not-working" className="block text-base font-bold text-zinc-100">
+                  {t("Reason (optional)")}
+                </label>
+                <textarea
+                  id="siros-not-working"
+                  rows={2}
+                  maxLength={200}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  className="flex min-h-[72px] w-full rounded-2xl border-2 border-zinc-700 bg-white px-4 py-3 text-base text-zinc-100 outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => !busy && setAsking(false)}
+                    disabled={busy}
+                    className="flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-zinc-600 bg-white text-base font-bold text-zinc-100 disabled:opacity-60"
+                  >
+                    <X className="h-5 w-5" aria-hidden="true" /> {t("Cancel")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWorking(false)}
+                    disabled={busy}
+                    className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-red-600 text-base font-bold text-white hover:bg-red-700 disabled:opacity-60"
+                  >
+                    {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Ban className="h-5 w-5" aria-hidden="true" />} {t("Not working")}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setNotice(null);
+                  setAsking(true);
+                }}
+                disabled={!full}
+                className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-red-600 bg-white text-lg font-bold text-red-700 transition-colors hover:bg-red-50 active:scale-[0.98] disabled:opacity-60"
+              >
+                <Ban className="h-5 w-5" aria-hidden="true" /> {t("Mark not working")}
+              </button>
+            )
+          )}
           {canEdit && (
             <button
               type="button"
