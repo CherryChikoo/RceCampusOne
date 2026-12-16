@@ -557,7 +557,7 @@ export function EntryRegisterView({
           }}
           className={cn(
             "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-sky-600 font-semibold text-white transition-[background-color,transform] hover:bg-sky-700 active:scale-[0.97]",
-            size === "lg" ? "h-11 px-4 text-sm" : "h-8 px-3 text-xs"
+            size === "lg" ? "h-12 w-full px-5 text-base shadow-[0_8px_18px_-10px_rgba(2,132,199,0.7)] sm:w-auto sm:min-w-[9.5rem]" : "h-8 px-3 text-xs"
           )}
         >
           <LogOut className="h-4 w-4" />
@@ -580,7 +580,7 @@ export function EntryRegisterView({
         className={cn(
           "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full font-semibold text-white transition-[background-color,transform] active:scale-[0.97] disabled:opacity-60",
           next.direction === "OUT" ? "bg-sky-600 hover:bg-sky-700" : "bg-emerald-600 hover:bg-emerald-700",
-          size === "lg" ? "h-11 px-4 text-sm" : "h-8 px-3 text-xs"
+          size === "lg" ? "h-12 w-full px-5 text-base shadow-[0_8px_18px_-10px_rgba(2,132,199,0.7)] sm:w-auto sm:min-w-[9.5rem]" : "h-8 px-3 text-xs"
         )}
       >
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Icon className="h-4 w-4" />}
@@ -1007,7 +1007,7 @@ export function EntryRegisterView({
               const tripKeys = def.movement ? [def.movement.in.timeKey, def.movement.out.timeKey] : [];
               const otherTimes = trip ? times.filter((c) => !tripKeys.includes(c.key)) : times;
               return (
-                <li key={e.id} className="flex items-center">
+                <li key={e.id} className="flex flex-col sm:flex-row sm:items-center">
                   <button
                     type="button"
                     onClick={() => setSelected(e)}
@@ -1094,7 +1094,8 @@ export function EntryRegisterView({
                       <ChevronRight className="h-5 w-5 shrink-0 text-zinc-600" aria-hidden="true" />
                     )}
                   </button>
-                  {hasQuick(e) && <span className="pr-4">{quickButton(e, "lg")}</span>}
+                  {/* Phones: the action full width under the card (like Mark exit on Visitors); tablets: on the right */}
+                  {hasQuick(e) && <span className="block px-4 pb-3.5 sm:px-0 sm:pb-0 sm:pr-4">{quickButton(e, "lg")}</span>}
                 </li>
               );
             })}
@@ -3270,9 +3271,9 @@ function HistoryCards({ def, entry }: { def: EntryRegister; entry: HistoryStep &
           const w = what(step, i === 0);
           const Icon = w.icon;
           return (
-            <li key={step.id} className="overflow-hidden rounded-2xl border-[1.5px] border-zinc-700 bg-zinc-900 shadow-card">
-              {/* Every card the same: what happened (a coloured tag), then When and By on their own divided rows */}
-              <div className="px-4 pb-2.5 pt-3">
+            <li key={step.id} className={cn("overflow-hidden rounded-2xl border-2 bg-zinc-900 shadow-card", historyFrame(w.tone).border)}>
+              {/* Each card framed in the colour of what happened (green In, blue Out…), the tag on a tinted band, then When and By */}
+              <div className={cn("px-4 pb-2.5 pt-3", historyFrame(w.tone).band)}>
                 <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-base font-bold ${w.tone}`}>
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /> {w.text}
                 </span>
@@ -3680,11 +3681,27 @@ function TripLine({ trip, tiles = false }: { trip: Trip & { minutes: number | nu
           )}
         >
           <span className={cn("flex items-center gap-1 text-xs font-bold", pending ? "text-amber-700" : isIn ? "text-emerald-700" : "text-sky-700")}>
-            {isIn ? <LogIn className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-            <span className="truncate">{t(x.label)}</span>
+            {pending ? (
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-500 opacity-60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
+              </span>
+            ) : isIn ? (
+              <LogIn className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span className="truncate">{pending && showSoFar ? t(trip.pending ?? "") : t(x.label)}</span>
           </span>
           {pending ? (
-            <span className="break-words text-sm font-bold leading-snug text-amber-800">{t(trip.pending ?? "")}</span>
+            showSoFar ? (
+              <span className="inline-flex items-center gap-1 whitespace-nowrap text-base font-bold leading-snug text-amber-800 tabular-nums">
+                <Timer className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {durationText(t, soFar ?? 0)}
+              </span>
+            ) : (
+              <span className="break-words text-sm font-bold leading-snug text-amber-800">{t(trip.pending ?? "")}</span>
+            )
           ) : (
             <span className="whitespace-nowrap text-base font-bold leading-snug text-zinc-100 tabular-nums">{x.time}</span>
           )}
@@ -3697,15 +3714,10 @@ function TripLine({ trip, tiles = false }: { trip: Trip & { minutes: number | nu
           {tile(trip.first)}
           {trip.second && tile(trip.second)}
         </span>
-        {(trip.minutes !== null || showSoFar) && (
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-0.5 text-sm font-bold tabular-nums",
-              trip.minutes !== null ? "bg-zinc-950 text-zinc-100 ring-1 ring-inset ring-zinc-700/60" : "bg-amber-500/15 text-amber-800"
-            )}
-          >
-            <Timer className={cn("h-4 w-4 shrink-0", trip.minutes !== null && "text-orange-500")} aria-hidden="true" />
-            {trip.minutes !== null ? durationText(t, trip.minutes) : t("{d} so far", { d: durationText(t, soFar ?? 0) })}
+        {trip.minutes !== null && (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-zinc-950 px-2 py-0.5 text-sm font-bold text-zinc-100 tabular-nums ring-1 ring-inset ring-zinc-700/60">
+            <Timer className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
+            {durationText(t, trip.minutes)}
           </span>
         )}
       </span>
@@ -3852,4 +3864,14 @@ function FormAlert({ children }: { children: React.ReactNode }) {
       <span className="min-w-0 break-words">{children}</span>
     </p>
   );
+}
+
+/** A Record history card's frame: its border and top band in the colour of its tag */
+function historyFrame(tone: string): { border: string; band: string } {
+  if (/emerald/.test(tone)) return { border: "border-emerald-500/45", band: "bg-emerald-50/70" };
+  if (/sky/.test(tone)) return { border: "border-sky-500/45", band: "bg-sky-50/70" };
+  if (/red/.test(tone)) return { border: "border-red-500/45", band: "bg-red-50/70" };
+  if (/amber/.test(tone)) return { border: "border-amber-500/50", band: "bg-amber-50/70" };
+  if (/orange/.test(tone)) return { border: "border-orange-500/45", band: "bg-orange-50/70" };
+  return { border: "border-zinc-600", band: "bg-zinc-950/60" };
 }

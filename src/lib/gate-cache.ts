@@ -167,30 +167,42 @@ export function useGateData<T>(key: string | null, fetcher: () => Promise<T>, to
   const topicsKey = topics.join("|");
 
   const run = useCallback(
-    (force: boolean) => {
+    /**
+     * quiet: a background refresh with a copy already on screen (live ping, tab shown
+     * again, back online) — the new copy just replaces the old one; no busy / refreshing
+     * state, so lists never dim or show a spinner for it (gate screens must not flicker).
+     */
+    (force: boolean, quiet = false) => {
       if (!key || (!force && isFresh(key))) return Promise.resolve();
       // Forced (after a save here): a request already running started before the save,
       // so it is marked old and loads once more when it ends
       if (force) changedAt.set(key, Date.now() - 1);
-      setPending(true);
+      const shows = !quiet || !store.has(key);
+      if (shows) setPending(true);
       return loadGateData(key, fetcher, topicsKey ? topicsKey.split("|") : [])
         .then((res: any) =>
           setError(res == null ? "Could not load. Check the connection and try again." : typeof res === "object" && res.error ? String(res.error) : null)
         )
         .catch((err: any) => setError(err?.message || "Could not load. Check the connection and try again."))
-        .finally(() => setPending(false));
+        .finally(() => {
+          if (shows) setPending(false);
+        });
     },
     // The fetcher is rebuilt every render; `key` holds everything it depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [key, topicsKey]
   );
 
-  // On open (and when the key changes or the data changes on the server): fetch only if needed
+  // On open (and when the key changes or the data changes on the server): fetch only if needed.
+  // The same key again (a ping changed it) with a copy on screen: quietly.
+  const ranKey = useRef<string | null>(null);
   useEffect(() => {
     setError(null);
-    void run(false);
+    const same = ranKey.current === key;
+    ranKey.current = key;
+    void run(false, same);
     // `hasEntry`: a copy dropped while this screen is open (cleared elsewhere) is loaded again, not left on the loading state
-  }, [run, changedNo, hasEntry]);
+  }, [run, key, changedNo, hasEntry]);
 
   // Safety net: nothing on screen, nothing loading, no error — (the copy was dropped by a clear / eviction
   // while a load was ending, or a result went to another key) — load again instead of waiting forever.
@@ -229,7 +241,7 @@ export function useGateData<T>(key: string | null, fetcher: () => Promise<T>, to
   // Screen shown again / back online: fetched if it may be old
   useEffect(() => {
     const again = () => {
-      if (document.visibilityState === "visible") void run(false);
+      if (document.visibilityState === "visible") void run(false, true);
     };
     document.addEventListener("visibilitychange", again);
     window.addEventListener("online", again);
