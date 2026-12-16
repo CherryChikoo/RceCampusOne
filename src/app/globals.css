@@ -719,37 +719,44 @@ html[lang="te"] .security-text {
 .security-text .text-\[17px\] {
   font-size: 1.25rem; /* 20px */
 }
-/* Small phones (360–430px wide): one step smaller, so Telugu words fit on one line and names
-   are not squeezed. Still bigger than the other logins. Tablets and larger keep the sizes above. */
+/* Small phones (360–430px wide): close to the normal sizes, so names and Telugu words fit and
+   cards don't feel crowded. Still a little bigger than the other logins. Tablets keep the sizes above. */
 @media (max-width: 430px) {
   .security-text {
-    --text-xs: 0.875rem; /* 14px */
-    --text-sm: 1rem; /* 16px */
-    --text-base: 1.125rem; /* 18px */
-    --text-lg: 1.25rem; /* 20px */
-    --text-xl: 1.375rem; /* 22px */
-    --text-2xl: 1.5625rem; /* 25px */
-    --text-3xl: 1.875rem; /* 30px */
+    --text-xs: 0.8125rem; /* 13px */
+    --text-sm: 0.9375rem; /* 15px */
+    --text-base: 1rem; /* 16px */
+    --text-lg: 1.0625rem; /* 17px */
+    --text-xl: 1.1875rem; /* 19px */
+    --text-2xl: 1.3125rem; /* 21px */
+    --text-3xl: 1.5625rem; /* 25px */
   }
   html[lang="te"].security-text,
   html[lang="te"] .security-text {
-    --text-xs: 0.9375rem; /* 15px */
-    --text-sm: 1.0625rem; /* 17px */
-    --text-base: 1.1875rem; /* 19px */
-    --text-lg: 1.3125rem; /* 21px */
-    --text-xl: 1.4375rem; /* 23px */
-    --text-2xl: 1.625rem; /* 26px */
-    --text-3xl: 1.9375rem; /* 31px */
+    --text-xs: 0.875rem; /* 14px */
+    --text-sm: 0.9375rem; /* 15px */
+    --text-base: 1.0625rem; /* 17px */
+    --text-lg: 1.125rem; /* 18px */
+    --text-xl: 1.1875rem; /* 19px */
+    --text-2xl: 1.3125rem; /* 21px */
+    --text-3xl: 1.5625rem; /* 25px */
   }
-  .security-text .text-\[13px\] { font-size: 0.9375rem; } /* 15px */
-  .security-text .text-\[14px\] { font-size: 1rem; } /* 16px */
-  .security-text .text-\[15px\] { font-size: 1.0625rem; } /* 17px */
-  .security-text .text-\[17px\] { font-size: 1.1875rem; } /* 19px */
+  .security-text .text-\[11px\] { font-size: 0.8125rem; } /* 13px */
+  .security-text .text-\[12px\] { font-size: 0.8125rem; } /* 13px */
+  .security-text .text-\[13px\] { font-size: 0.875rem; } /* 14px */
+  .security-text .text-\[14px\] { font-size: 0.9375rem; } /* 15px */
+  .security-text .text-\[15px\] { font-size: 1rem; } /* 16px */
+  .security-text .text-\[17px\] { font-size: 1.0625rem; } /* 17px */
+  .security-text .dt-cards { padding: 0.5rem; }
+  .security-text .dt-cards > li + li { margin-top: 0.5rem; }
 }
 /* Form field names above each box ("Parent / Guardian Name *"): 18px */
 .security-text .field-label {
   font-size: 1.125rem;
   line-height: 1.5;
+}
+@media (max-width: 430px) {
+  .security-text .field-label { font-size: 1rem; }
 }
 /* "Loading…" pill: bold and easy to notice at the gate */
 .security-text .loading-pill {

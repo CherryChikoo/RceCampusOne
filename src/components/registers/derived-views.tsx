@@ -131,11 +131,11 @@ function Shell({
 
 /** Phone row: the tappable part of a stacked row (opens the details). */
 const mobileRowBtn =
-  "flex w-full min-h-[72px] items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-zinc-950/70 active:bg-zinc-950";
+  "flex w-full min-h-[72px] items-start gap-3 px-3 py-3 sm:px-4 sm:py-3.5 text-left transition-colors hover:bg-zinc-950/70 active:bg-zinc-950";
 /** Avatar tile with the first letter of the name. */
 function Initial({ name }: { name?: string | null }) {
   return (
-    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-500/10 text-base font-semibold text-orange-400">
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-500/10 text-base font-semibold text-orange-400 max-[419px]:hidden">
       {(name || "?").replace(/^(dr|prof|mr|mrs|ms)\.?\s+/i, "").charAt(0).toUpperCase() || "?"}
     </span>
   );

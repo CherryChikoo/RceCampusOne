@@ -6,9 +6,13 @@
  * who is inside, who is expected and who left today. Updates live; nothing to fill in here.
  */
 import Link from "next/link";
-import { CalendarClock, Car, ChevronRight, Crown, MessageSquareText, Phone, Target, UserRound, Users } from "lucide-react";
+import { useState } from "react";
+import { CalendarClock, Car, ChevronRight, Crown, FileText, LogIn, MessageSquareText, Phone, Target, UserRound, Users } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { GoBackButton } from "@/components/ui/go-back-button";
+import { dt } from "@/components/ui/data-table";
+import { Modal } from "@/components/ui/primitives";
+import { SearchBox } from "@/components/ui/search-box";
 import { useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import { useLiveTopics } from "@/lib/realtime/live";
@@ -156,23 +160,83 @@ function GuestCard({ g, now }: { g: VipGuest; now: number }) {
   );
 }
 
-function Section({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
-  return (
-    <section className="space-y-3">
-      <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.14em] text-zinc-300">
-        {title}
-        <span className="rounded-full bg-[#f6e7bd] px-2.5 py-0.5 text-xs tabular-nums text-[#6b4c00]">{count}</span>
-      </h2>
-      {children}
-    </section>
-  );
-}
-
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-2xl border border-zinc-800 bg-white px-3 py-3 text-center shadow-card">
       <p className={cn("text-3xl font-normal tabular-nums", value ? GOLD_INK : "text-zinc-100")}>{value}</p>
-      <p className="mt-0.5 break-words text-xs font-semibold uppercase leading-tight tracking-[0.08em] text-zinc-400">{label}</p>
+      <p className="mt-0.5 text-[11px] font-semibold uppercase leading-tight tracking-normal text-zinc-400 [overflow-wrap:normal] sm:text-xs sm:tracking-[0.08em]">{label}</p>
+    </div>
+  );
+}
+
+/** The guests as rows and columns (tablets and up) or tappable rows (phones), like the other registers */
+function GuestRows({ guests, now, onOpen }: { guests: VipGuest[]; now: number; onOpen: (g: VipGuest) => void }) {
+  const t = useT();
+  return (
+    <div className="overflow-hidden rounded-[22px] border border-zinc-800 bg-white shadow-card">
+      <div className={cn(dt.wrap, "hidden md:block")}>
+        <table className={dt.table}>
+          <thead>
+            <tr>
+              <th className={dt.th}>{t("Guest")}</th>
+              <th className={dt.th}>{t("Meeting")}</th>
+              <th className={dt.th}>{t("Time")}</th>
+              <th className={dt.th}>{t("People")}</th>
+              <th className={dt.th}>{t("Status")}</th>
+              <th className={dt.thRight}>
+                <span className="sr-only">{t("Open")}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {guests.map((g) => (
+              <tr key={g.id} className={dt.trClickable} onClick={() => onOpen(g)}>
+                <td className={dt.td}>
+                  <p className="truncate text-base font-semibold text-zinc-100">{g.guestName}</p>
+                  <p className="truncate text-sm text-zinc-500">
+                    <span className={cn("font-semibold", GOLD_INK)}>{vipRef(g.ref)}</span>
+                    {g.designation ? <> · {g.designation}</> : null}
+                  </p>
+                </td>
+                <td className={dt.td}>
+                  <p className="truncate text-base text-zinc-100">{g.host.name}</p>
+                  {g.host.title && <p className="truncate text-sm text-zinc-500">{g.host.title}</p>}
+                </td>
+                <td className={dt.td}>
+                  <p className="whitespace-nowrap text-base text-zinc-100">{vipRange(g.visitAt, vipEndsAt(g), t)}</p>
+                  <p className="text-sm text-zinc-500">{durationText(g.durationMin, t)}</p>
+                </td>
+                <td className={cn(dt.td, "text-base tabular-nums")}>{g.people}</td>
+                <td className={dt.td}>
+                  <Chip g={g} now={now} />
+                </td>
+                <td className={dt.tdActions}>
+                  <ChevronRight className="ml-auto h-5 w-5 text-zinc-500" aria-hidden="true" />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className={cn(dt.mobileList, "md:hidden")}>
+        {guests.map((g) => (
+          <li key={g.id}>
+            <button type="button" onClick={() => onOpen(g)} className={cn(dt.mobileRow, "w-full text-left")}>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-lg font-semibold text-zinc-100">{g.guestName}</span>
+                <span className="mt-1 flex">
+                  <Chip g={g} now={now} />
+                </span>
+                <span className="mt-1.5 block text-base text-zinc-300">
+                  {t("Meeting")}: {g.host.name}
+                </span>
+                <span className="block text-sm text-zinc-500">{vipRange(g.visitAt, vipEndsAt(g), t)}</span>
+              </span>
+              <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-zinc-500" aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -181,6 +245,17 @@ export function VipRegister() {
   const t = useT();
   const { guests, inside, expected, done, now, loading, error, reload } = useRegister();
   const problem = error ?? null;
+  // Like the other registers: Still inside (inside + expected) | All records (today), a search and a tap for details
+  const [tab, setTab] = useState<"inside" | "all">("inside");
+  const [q, setQ] = useState("");
+  const [shown, setShown] = useState<VipGuest | null>(null);
+  const needle = q.trim().toLowerCase();
+  const base = tab === "inside" ? [...inside, ...expected] : [...inside, ...expected, ...done];
+  const list = needle
+    ? base.filter((g) => [g.guestName, g.designation, g.organisation, g.host.name, vipRef(g.ref), g.vehicleNo, g.purpose].some((v) => (v ?? "").toLowerCase().includes(needle)))
+    : base;
+  // The open details follow live changes (a host marking the guest out)
+  const shownNow = shown ? (guests ?? []).find((g) => g.id === shown.id) ?? shown : null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 pb-10">
@@ -235,26 +310,49 @@ export function VipRegister() {
           <p className="mt-1 max-w-sm text-[15px] text-zinc-400">{t("When a host adds a VIP guest, the details appear here at once.")}</p>
         </div>
       ) : guests ? (
-        <div className="space-y-6 animate-in fade-in-0 duration-300">
-          <Section title={t("Inside now")} count={inside.length}>
-            {inside.length ? inside.map((g) => <GuestCard key={g.id} g={g} now={now} />) : <p className="text-[15px] text-zinc-400">{t("No VIP guests inside.")}</p>}
-          </Section>
-          {expected.length > 0 && (
-            <Section title={t("Expected")} count={expected.length}>
-              {expected.map((g) => (
-                <GuestCard key={g.id} g={g} now={now} />
-              ))}
-            </Section>
-          )}
-          {done.length > 0 && (
-            <Section title={t("Left or cancelled today")} count={done.length}>
-              {done.map((g) => (
-                <GuestCard key={g.id} g={g} now={now} />
-              ))}
-            </Section>
+        <div className="space-y-4 animate-in fade-in-0 duration-300">
+          <div role="tablist" className="grid grid-cols-2 gap-2 rounded-2xl border-[1.5px] border-zinc-700 bg-zinc-950 p-1.5">
+            {(
+              [
+                { id: "inside" as const, label: t("Still inside"), n: inside.length + expected.length },
+                { id: "all" as const, label: t("All records"), n: guests.length },
+              ]
+            ).map((x) => {
+              const on = tab === x.id;
+              return (
+                <button
+                  key={x.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => setTab(x.id)}
+                  className={cn(
+                    "flex min-h-12 min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-2 py-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-base",
+                    on ? (x.id === "inside" ? "bg-amber-500 text-white shadow-sm" : "bg-sky-700 text-white shadow-sm") : x.id === "inside" ? "text-amber-800" : "text-sky-800"
+                  )}
+                >
+                  {x.id === "inside" ? <LogIn className="h-5 w-5 shrink-0 max-[419px]:hidden" aria-hidden="true" /> : <FileText className="h-5 w-5 shrink-0 max-[419px]:hidden" aria-hidden="true" />}
+                  <span className="min-w-0 truncate">{x.label}</span>
+                  <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] tabular-nums", on ? "bg-white/25" : "bg-white text-zinc-500")}>{x.n}</span>
+                </button>
+              );
+            })}
+          </div>
+          <SearchBox value={q} onChange={setQ} placeholder={t("Search name, host, VIP number…")} />
+          {list.length ? (
+            <GuestRows guests={list} now={now} onOpen={setShown} />
+          ) : (
+            <p className="rounded-[22px] border border-zinc-800 bg-white px-5 py-8 text-center text-base text-zinc-400 shadow-card">
+              {needle ? t("Nothing matches.") : tab === "inside" ? t("No VIP guests inside.") : t("No VIP guests now")}
+            </p>
           )}
         </div>
       ) : null}
+
+      {/* A guest's full details: who, whom they meet, when, and calls */}
+      <Modal open={!!shownNow} onClose={() => setShown(null)} title={shownNow ? shownNow.guestName : ""} className="max-w-xl">
+        {shownNow && <GuestCard g={shownNow} now={now} />}
+      </Modal>
     </div>
   );
 }
