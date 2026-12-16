@@ -59,7 +59,7 @@ export function CoolieListPage() {
           <Users className="h-6 w-6" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold leading-tight text-zinc-100 sm:text-2xl">{t("Coolie list")}</h1>
+          <h1 className="text-xl font-bold leading-tight text-zinc-100 sm:text-2xl">{t("Coolie details")}</h1>
           <p className="text-sm text-zinc-500">{t("Tap a name for details.")}</p>
         </div>
         <button type="button" onClick={() => setAdding(true)} aria-label={t("Add coolie or contractor")} className={plusCls}>
@@ -275,24 +275,24 @@ export function CoolieListTile() {
           rememberOpenedRegister("COOLIE_LIST");
           setChoice(true);
         }}
-        className="flex h-full min-h-[8.5rem] flex-col gap-2 rounded-3xl border-[1.5px] border-orange-500/25 bg-zinc-900 p-3.5 shadow-card transition-[background-color,transform] hover:bg-zinc-950 active:scale-[0.98]"
+        className="flex h-full min-h-[8.5rem] flex-col gap-2 rounded-3xl border-[1.5px] border-teal-500/35 bg-gradient-to-b from-white to-teal-50/60 p-3.5 shadow-card transition-[background-color,transform] hover:bg-zinc-950 active:scale-[0.98]"
       >
-        {/* The same card as the other Security registers */}
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-500/15 text-orange-600">
+        {/* The same card as the other Security registers, in teal (people, not a book) */}
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-500/15 text-teal-700">
           <Users className="h-6 w-6" aria-hidden="true" />
         </span>
-        <span className="text-balance break-words text-base font-bold leading-snug text-zinc-100 [hyphens:manual] sm:text-lg">{t("Coolie list")}</span>
+        <span className="text-balance break-words text-base font-bold leading-snug text-zinc-100 [hyphens:manual] sm:text-lg">{t("Coolie details")}</span>
       </Link>
       <button
         type="button"
         onClick={() => setAdding(true)}
-        aria-label={`${t("Add coolie or contractor")} — ${t("Coolie list")}`}
+        aria-label={`${t("Add coolie or contractor")} — ${t("Coolie details")}`}
         className="absolute right-2.5 top-2.5 flex h-11 w-11 items-center justify-center rounded-full bg-orange-600 text-white shadow-[0_4px_10px_-6px_rgba(207,62,37,0.6)] transition-[background-color,transform] hover:bg-orange-700 active:scale-95"
       >
         <Plus className="h-5 w-5" />
       </button>
 
-      <Modal open={choice} onClose={() => setChoice(false)} title={t("Coolie list")} className="max-w-md">
+      <Modal open={choice} onClose={() => setChoice(false)} title={t("Coolie details")} className="max-w-md">
         <div className="grid grid-cols-1 gap-3">
           <button
             type="button"

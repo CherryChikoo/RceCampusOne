@@ -1916,6 +1916,7 @@ export const te: Record<string, string> = {
   "Emergency contact": "అత్యవసర సంప్రదింపు",
   "Emergency contact number": "అత్యవసర సంప్రదింపు నంబర్",
   "Someone we can call in an emergency": "అత్యవసర సమయంలో మేము ఫోన్ చేయగల వ్యక్తి",
+  "Coolie details": "కూలీ వివరాలు",
   "Add new": "కొత్తది జోడించండి",
   "Add coolie or contractor": "కూలీ లేదా కాంట్రాక్టర్‌ను జోడించండి",
   "Add contractor": "కాంట్రాక్టర్‌ను జోడించండి",
