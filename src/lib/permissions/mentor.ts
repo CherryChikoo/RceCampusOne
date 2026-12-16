@@ -69,12 +69,13 @@ export function isShortNotice(arrival: Date, now = Date.now()): boolean {
   return arrival.getTime() - now < MENTOR_NOTICE_MIN * 60_000;
 }
 
-/** Roles that can be a mentor */
-const MENTOR_ROLES = ["FACULTY", "FACULTY_ADMIN"] as const;
+/** Roles that can be a mentor: faculty, HODs, Deans and Directors (all have a faculty record) */
+export const MENTOR_ROLES = ["FACULTY", "FACULTY_ADMIN", "DEAN", "DIRECTOR"] as const;
+export const isMentorRole = (role: string) => (MENTOR_ROLES as readonly string[]).includes(role);
 
 /**
  * The mentor cannot act: none saved on the pass, or their login is switched
- * off / is not a faculty or HOD login. The HOD then decides instead (else the pass is stuck).
+ * off / is not a faculty, HOD, Dean or Director login. The HOD then decides instead (else the pass is stuck).
  */
 export function isMentorUnavailable(p: { mentorId: string | null; mentor?: { profile: { active: boolean; role: string } } | null }): boolean {
   return !p.mentorId || !p.mentor || !p.mentor.profile.active || !(MENTOR_ROLES as readonly string[]).includes(p.mentor.profile.role);

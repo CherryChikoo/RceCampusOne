@@ -4,7 +4,7 @@ import { requireRole, type AuthUser } from "@/lib/auth/helpers";
 import { getStaffScope, studentWhereForScope } from "@/lib/auth/scope";
 import { getDepartmentVariants } from "@/lib/constants";
 import { getApprovableScope } from "@/server/approvable-scope";
-import { isMentorUnavailable, MENTOR_UNAVAILABLE_WHERE } from "@/lib/permissions/mentor";
+import { isMentorRole, isMentorUnavailable, MENTOR_UNAVAILABLE_WHERE } from "@/lib/permissions/mentor";
 import { everyWord } from "@/lib/search/words";
 import { containsText, pageOf, pageSizeOf, textOf } from "@/lib/activity/paged";
 import { istDateString, istDayRangeFromParam, istStartOfDay, parseDateParam } from "@/lib/time/ist";
@@ -120,7 +120,7 @@ type PassRow = Prisma.PermissionGetPayload<{ select: typeof PASS_SELECT }>;
 /** A row as the screen reads it: the mentor's login details and the parents' numbers stay on the server unless they are needed */
 function shapePass(r: PassRow, me: AuthUser) {
   const { mentor, student, ...rest } = r;
-  const isMentor = me.role === "FACULTY" || me.role === "FACULTY_ADMIN";
+  const isMentor = isMentorRole(me.role);
   const mine = isMentor && r.mentorStatus === "WAITING" && r.status === "PENDING" && mentor?.profileId === me.profileId;
   let shapedStudent: unknown = null;
   if (student) {
@@ -198,9 +198,9 @@ export async function getPassesFeed(params?: PassesFeedParams) {
   // ───────────────────────── To decide ─────────────────────────
   const pendingNow: Prisma.PermissionWhereInput = { status: "PENDING" };
   const whoOnly = (w: Who): Prisma.PermissionWhereInput => (w === "STUDENTS" ? { studentId: { not: null } } : w === "FACULTY" ? { facultyId: { not: null } } : {});
-  /** HODs are mentors too: their own mentees' waiting passes (mentor actions) */
+  /** HODs, Deans and Directors are mentors too: their own mentees' waiting passes (mentor actions) */
   const mineWhere: Prisma.PermissionWhereInput | null =
-    user.role === "FACULTY" || user.role === "FACULTY_ADMIN"
+    isMentorRole(user.role)
       ? { mentor: { profileId: user.profileId }, mentorStatus: "WAITING", status: "PENDING" }
       : null;
   const withMentorBlocked: Prisma.PermissionWhereInput = { mentorStatus: "WAITING", NOT: MENTOR_UNAVAILABLE_WHERE };

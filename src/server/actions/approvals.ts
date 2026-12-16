@@ -10,7 +10,7 @@ import { revalidatePath } from "next/cache";
 import { getApprovableScope } from "@/server/approvable-scope";
 import { APPROVAL_EXPIRY_MINUTES, batchApprovalSchema } from "@/lib/validation/schemas";
 import { istDayRange, istStartOfDay } from "@/lib/time/ist";
-import { hodCanDecide, isMentorUnavailable, MENTOR_AVAILABILITY_SELECT, MENTOR_UNAVAILABLE_WHERE } from "@/lib/permissions/mentor";
+import { hodCanDecide, isMentorUnavailable, MENTOR_ROLES, MENTOR_AVAILABILITY_SELECT, MENTOR_UNAVAILABLE_WHERE } from "@/lib/permissions/mentor";
 import type { MentorRequestItem, MentorRequestsPage } from "@/lib/permissions/mentor-types";
 
 // No in-memory copies of these lists: several server instances run at once,
@@ -601,14 +601,14 @@ export async function getWardenDashboard() {
  * The mentor's decision on a student's pass (1st-3rd years, HOD-approved passes):
  * approve (must tick "Parents informed") or reject (with a reason). Approving
  * hands the pass to the HOD; rejecting ends it. The mentor is a Faculty or an
- * HOD, and must be the one the student chose for this pass.
+ * HOD, Dean or Director, and must be the one the student chose for this pass.
  */
 export async function handleMentorDecision(
   permissionId: string,
   action: "APPROVE" | "REJECT",
   opts: { parentsInformed?: boolean; reason?: string } = {}
 ) {
-  const user = await requireRole("FACULTY", "FACULTY_ADMIN");
+  const user = await requireRole(...MENTOR_ROLES);
 
   if (typeof permissionId !== "string" || !permissionId) return { error: "Invalid request" };
   if (action !== "APPROVE" && action !== "REJECT") return { error: "Invalid action" };
@@ -676,7 +676,7 @@ const MENTOR_DONE_DAYS = 30;
  * days, newest first. `pending` is the waiting count (for the tab / nav badge).
  */
 export async function getMentorRequests(tab: "PENDING" | "DONE", page: number): Promise<MentorRequestsPage> {
-  const user = await requireRole("FACULTY", "FACULTY_ADMIN");
+  const user = await requireRole(...MENTOR_ROLES);
   // "Me" through the mentor relation (no separate lookup first: the counts and the page load together)
   const mine: Prisma.PermissionWhereInput = { mentor: { profileId: user.profileId } };
 

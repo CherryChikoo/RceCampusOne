@@ -69,7 +69,17 @@ export type ExecStudentParams = {
   section?: string;
   /** "ACTIVE" | "DISABLED" */
   status?: string;
+  /** Deans / Directors: only the students they mentor ("My mentees") */
+  mentees?: boolean;
 };
+
+/** Deans and Directors can be mentors: their own mentees */
+const MENTEE_ROLES = ["DEAN", "DIRECTOR"];
+const menteesOf = (profileId: string): Prisma.StudentWhereInput => ({ mentors: { some: { faculty: { profileId } } } });
+/** The list filters, narrowed to my mentees when asked (Deans / Directors only) */
+function withMentees(where: Prisma.StudentWhereInput, params: ExecStudentParams, user: { role: string; profileId: string }): Prisma.StudentWhereInput {
+  return params?.mentees === true && MENTEE_ROLES.includes(user.role) ? { AND: [where, menteesOf(user.profileId)] } : where;
+}
 
 /** The students list’s search + filters (inside what this person may see) as one condition */
 function studentsWhere(params: ExecStudentParams, scope: Prisma.StudentWhereInput): Prisma.StudentWhereInput {
@@ -110,9 +120,10 @@ export async function getExecutiveStudents(params: ExecStudentParams) {
 
   const pageSize = pageSizeOf(params?.pageSize, 15);
   const page = pageOf(params?.page);
-  const where = studentsWhere(params, scope);
+  const where = withMentees(studentsWhere(params, scope), params, user);
+  const mentor = MENTEE_ROLES.includes(user.role);
 
-  const [rows, total, scopeTotal, active, hostellers, departments] = await Promise.all([
+  const [rows, total, scopeTotal, active, hostellers, departments, menteeCount] = await Promise.all([
     prisma.student.findMany({
       where,
       orderBy: { studentRoll: "asc" },
@@ -131,11 +142,14 @@ export async function getExecutiveStudents(params: ExecStudentParams) {
     prisma.student.count({ where: { AND: [scope, { profile: { active: true } }] } }),
     prisma.student.count({ where: { AND: [scope, { studentType: "HOSTELLER" }] } }),
     prisma.student.findMany({ where: scope, distinct: ["department"], select: { department: true }, orderBy: { department: "asc" } }),
+    // Deans / Directors: how many students they mentor (the My mentees tab)
+    mentor ? prisma.student.count({ where: { AND: [menteesOf(user.profileId), { graduatedAt: null }] } }) : Promise.resolve(null),
   ]);
 
   return {
     rows,
     total,
+    menteeCount,
     page,
     pageSize,
     metrics: { total: scopeTotal, active, hostelers: hostellers, dayScholars: scopeTotal - hostellers },
@@ -312,7 +326,7 @@ const GROUP_CAP = 3000;
 /** Students matching the list’s filters, for a group disable / enable (Admin, Director, Dean) */
 export async function getExecutiveStudentGroup(params: ExecStudentParams) {
   const user = await requireRole("DIRECTOR", "DEAN", "ADMIN");
-  const where = studentsWhere(params, await studentScope(user));
+  const where = withMentees(studentsWhere(params, await studentScope(user)), params, user);
   const [rows, total] = await Promise.all([
     prisma.student.findMany({ where, select: { profileId: true }, orderBy: { studentRoll: "asc" }, take: GROUP_CAP }),
     prisma.student.count({ where }),

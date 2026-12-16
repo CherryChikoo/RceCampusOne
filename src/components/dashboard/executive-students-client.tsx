@@ -34,6 +34,7 @@ import { dt, PersonCell, RowActions, IconAction } from "@/components/ui/data-tab
 import { StudentHead } from "@/components/students/student-row";
 import { PagerBar } from "@/components/ui/pager-bar";
 import { ordinal, studyLabel, yearLabel } from "@/lib/students/study";
+import { SlideTabs } from "@/components/ui/slide-tabs";
 
 interface Props {
   role: OversightRole;
@@ -48,6 +49,10 @@ export function ExecutiveStudentsClient({ role, roleTitle }: Props) {
   const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 15;
+  // Deans and Directors are mentors too: All students | My mentees
+  const isMentor = role === "DEAN" || role === "DIRECTOR";
+  const [listView, setListView] = useState<"ALL" | "MENTEES">("ALL");
+  const mentees = isMentor && listView === "MENTEES";
 
   // Typing waits briefly before searching, so each keystroke isn't a request
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -67,6 +72,7 @@ export function ExecutiveStudentsClient({ role, roleTitle }: Props) {
     department: selectedDept,
     year: selectedYear,
     studentType: selectedType,
+    ...(mentees ? { mentees: true } : {}),
   };
   const dir = useGateData<DirectoryPage>(
     `exec-students|${JSON.stringify(params)}`,
@@ -84,7 +90,7 @@ export function ExecutiveStudentsClient({ role, roleTitle }: Props) {
 
   // Group disable / enable (Director and Dean only); ticks clear when the filters change, not on paging
   const canBulk = role === "DIRECTOR" || role === "DEAN";
-  const selection = useAccountSelection(JSON.stringify([debouncedSearch, selectedDept, selectedYear, selectedType]));
+  const selection = useAccountSelection(JSON.stringify([debouncedSearch, selectedDept, selectedYear, selectedType, mentees]));
   const [bulkMode, setBulkMode] = useState<"disable" | "enable" | null>(null);
 
   const paginatedStudents: any[] = data?.rows ?? [];
@@ -127,7 +133,7 @@ export function ExecutiveStudentsClient({ role, roleTitle }: Props) {
             {roleTitle}
           </span>
           <h1 className="mt-3 text-2xl sm:text-3xl font-light tracking-tight text-zinc-100">
-            All Students Directory
+            {mentees ? "My Mentees" : "All Students Directory"}
           </h1>
         </div>
         <span className="inline-flex w-fit shrink-0 items-center rounded-full bg-orange-500/10 px-3.5 py-1.5 text-xs font-medium text-orange-400">
@@ -142,6 +148,21 @@ export function ExecutiveStudentsClient({ role, roleTitle }: Props) {
         <StatCard title="Hostel Residents" value={metrics.hostelers} icon={<Home />} description="Assigned to hostel blocks" />
         <StatCard title="Day Scholars" value={metrics.dayScholars} icon={<Building2 />} description="Local campus commuters" />
       </div>
+
+      {isMentor && (
+        <SlideTabs
+          label="Which students"
+          value={listView}
+          onChange={(v) => {
+            setListView(v);
+            setCurrentPage(1);
+          }}
+          options={[
+            { id: "ALL", label: "All students" },
+            { id: "MENTEES", label: "My mentees", count: data?.menteeCount ?? undefined },
+          ]}
+        />
+      )}
 
       <Card className="overflow-hidden">
         {/* Search & Filter Bar */}
@@ -240,9 +261,11 @@ export function ExecutiveStudentsClient({ role, roleTitle }: Props) {
         <div className={loading ? "opacity-60 transition-opacity" : "transition-opacity"}>
         {total === 0 ? (
           <EmptyState
-            title="No Students Found"
+            title={mentees && !hasFilters ? "No mentees yet" : "No Students Found"}
             description={
-              search || selectedDept !== "ALL" || selectedYear !== "ALL"
+              mentees && !hasFilters
+                ? "Students assigned to you as their mentor will be listed here. The admin or the HOD assigns mentors."
+                : search || selectedDept !== "ALL" || selectedYear !== "ALL"
                 ? "No student matches the specified filter criteria."
                 : "No students are currently enrolled in the system."
             }

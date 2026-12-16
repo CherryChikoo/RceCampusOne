@@ -44,6 +44,7 @@ import { fillMovementPeople } from "@/lib/people";
 import { everyWord, phoneWords } from "@/lib/search/words";
 import { PARENT_FIELDS, PARENT_SELECT, cleanParentDetails, parentDetailsProblem } from "@/lib/students/parents";
 import { notifyStudentEditedByHod, notifyStudentPasswordChanged, notifyRoleChanged, notifyDepartmentHods, notifyAccountStatusChanged } from "@/lib/notifications/account-events";
+import { isMentorRole } from "@/lib/permissions/mentor";
 
 // In-memory caches to make frequent admin dashboard, gates, and user navigation blazing fast
 // No in-memory copies of lists here: the portal runs on several server
@@ -68,7 +69,7 @@ async function mentorsProblem(ids: string[], scope: Awaited<ReturnType<typeof ge
   const found = await prisma.faculty.findMany({ where: { id: { in: ids } }, select: { id: true, department: true, profile: { select: { role: true, active: true } } } });
   if (found.length !== ids.length) return "Selected faculty does not exist";
   for (const f of found) {
-    if (f.profile.role !== "FACULTY" && f.profile.role !== "FACULTY_ADMIN") return "A mentor must be a faculty member or an HOD";
+    if (!isMentorRole(f.profile.role)) return "A mentor must be a faculty member, HOD, Dean or Director";
     if (!f.profile.active && !currentIds.includes(f.id)) return "A mentor must be an active account";
   }
   if (scope.kind === "FACULTY_ADMIN") {

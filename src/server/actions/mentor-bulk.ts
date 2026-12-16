@@ -11,6 +11,7 @@ import { requireRole } from "@/lib/auth/helpers";
 import { getDepartmentVariants } from "@/lib/constants";
 import { MAX_MENTORS } from "@/lib/validation/schemas";
 import { containsText, pageOf, textOf } from "@/lib/activity/paged";
+import { isMentorRole, MENTOR_ROLES } from "@/lib/permissions/mentor";
 
 const PAGE_SIZE = 50;
 const MAX_PICKED = 1000;
@@ -138,7 +139,7 @@ export async function listBulkMentorChoices(params: { department?: string; q?: s
     where: {
       AND: [
         dept,
-        { profile: { active: true, role: { in: ["FACULTY", "FACULTY_ADMIN"] } } },
+        { profile: { active: true, role: { in: [...MENTOR_ROLES] } } },
         q ? { profile: { name: containsText(q) } } : {},
       ],
     },
@@ -208,7 +209,7 @@ export async function assignMentorsBulk(input: BulkAssignInput): Promise<{ error
   });
   if (found.length !== mentorIds.length) return { error: "Selected faculty does not exist." };
   for (const f of found) {
-    if (f.profile.role !== "FACULTY" && f.profile.role !== "FACULTY_ADMIN") return { error: "A mentor must be a faculty member or an HOD." };
+    if (!isMentorRole(f.profile.role)) return { error: "A mentor must be a faculty member, HOD, Dean or Director." };
     if (!f.profile.active) return { error: "A mentor must be an active account." };
     if (!scope.admin && !getDepartmentVariants(f.department).some((d) => scope.variants.includes(d))) {
       return { error: "You can assign faculty from your own department only." };
