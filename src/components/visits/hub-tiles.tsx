@@ -135,7 +135,7 @@ export function HubTiles({ tiles }: { tiles: HubTile[] }) {
               )}
             </span>
             {/* Just the title: one line, large (no second line under it) */}
-            <span className="block w-full min-w-0 truncate text-xl font-bold leading-snug sm:text-2xl lg:text-[1.75rem]">{tile.title}</span>
+            <span className="block w-full min-w-0 text-balance break-words text-xl font-bold leading-tight [hyphens:manual] sm:text-2xl lg:text-[1.75rem]">{tile.title}</span>
           </button>
         );
       })}
