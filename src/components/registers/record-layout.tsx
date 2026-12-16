@@ -111,7 +111,18 @@ function FactValue({ fact }: { fact: Fact }) {
         )}
       >
         <Icon className="mt-[0.2em] h-[1.05em] w-[1.05em] shrink-0" aria-hidden="true" />
-        <span className="min-w-0">{fact.value}</span>
+        {typeof fact.value === "string" && fact.value.includes(" • ") ? (
+          // "time • person": the time on one line, who did it on the next (lighter, never mid-line)
+          <span className="min-w-0">
+            {fact.value.split(" • ").map((part, i) => (
+              <span key={i} className={cn("block", i === 0 ? "font-bold" : "mt-0.5 text-base font-semibold opacity-80")}>
+                {part}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className="min-w-0">{fact.value}</span>
+        )}
       </span>
     );
   }

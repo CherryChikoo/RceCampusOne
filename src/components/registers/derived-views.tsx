@@ -144,15 +144,22 @@ const chipCls = "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px]
 const markInBtnCls =
   "inline-flex items-center justify-center gap-2 rounded-full bg-emerald-600 font-semibold text-white transition-[background-color,transform] hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50";
 const dtLabel = "text-[11px] font-medium uppercase tracking-wider text-zinc-500";
-/** Phone / tablet rows: a small grey label before each value. */
+/** Phone / tablet rows: the details as small tiles, label above value, two per line (an odd last one takes the full line). */
 function RowPairs({ pairs }: { pairs: [string, ReactNode][] }) {
   const shown = pairs.filter(([, v]) => v !== null && v !== undefined && v !== "" && v !== false);
   if (shown.length === 0) return null;
   return (
-    <span className="flex flex-wrap gap-x-3 gap-y-1 text-base">
-      {shown.map(([label, value]) => (
-        <span key={label} className="min-w-0 break-words">
-          <span className="text-sm text-zinc-500">{label}</span> <span className="font-semibold text-zinc-200">{value}</span>
+    <span className="grid grid-cols-2 gap-1.5">
+      {shown.map(([label, value], i) => (
+        <span
+          key={label}
+          className={cn(
+            "min-w-0 rounded-xl bg-zinc-950 px-2.5 py-1.5 ring-1 ring-inset ring-zinc-800/70",
+            shown.length % 2 === 1 && i === shown.length - 1 && "col-span-2"
+          )}
+        >
+          <span className="block truncate text-xs font-medium text-zinc-500">{label}</span>
+          <span className="block break-words text-base font-semibold leading-snug text-zinc-100">{value}</span>
         </span>
       ))}
     </span>
@@ -234,8 +241,8 @@ export function FacultyBookView({ canMarkIn }: { canMarkIn: boolean }) {
               <li key={r.id}>
                 <button type="button" onClick={() => setSelected(r)} className={mobileRowBtn}>
                   <Initial name={r.facultyName} />
-                  <span className="min-w-0 flex-1 space-y-1.5">
-                    <span className="flex items-start justify-between gap-2 min-w-0">
+                  <span className="min-w-0 flex-1 space-y-2">
+                    <span className="flex min-w-0 flex-col items-start gap-1.5">
                       <span className={rowTitle}>{r.facultyName}</span>
                       <span className={cn(chipCls, "shrink-0 bg-orange-500/10 text-orange-400")}>{t(r.requestType)}</span>
                     </span>
@@ -409,8 +416,8 @@ export function StudentBookView() {
               <li key={r.id}>
                 <button type="button" onClick={() => setSelected(r)} className={mobileRowBtn}>
                   <Initial name={r.studentName} />
-                  <span className="min-w-0 flex-1 space-y-1.5">
-                    <span className="flex items-start justify-between gap-2 min-w-0">
+                  <span className="min-w-0 flex-1 space-y-2">
+                    <span className="flex min-w-0 flex-col items-start gap-1.5">
                       <span className={rowTitle}>{r.studentName}</span>
                       <span className="shrink-0">{passChip(r)}</span>
                     </span>
@@ -552,8 +559,8 @@ export function VisitorsBookView({ canRegister, canAdminEdit = false }: { canReg
               <li key={r.id}>
                 <button type="button" onClick={() => setSelectedId(r.id)} className={mobileRowBtn}>
                   <Initial name={r.name} />
-                  <span className="min-w-0 flex-1 space-y-1.5">
-                    <span className="flex items-start justify-between gap-2 min-w-0">
+                  <span className="min-w-0 flex-1 space-y-2">
+                    <span className="flex min-w-0 flex-col items-start gap-1.5">
                       <span className={rowTitle}>{r.name}</span>
                       {!r.outTime && <span className="shrink-0">{insideChip}</span>}
                     </span>
@@ -916,8 +923,8 @@ export function HostelOutingView({ hostel }: { hostel: "BOYS" | "LADIES" }) {
               <li key={r.id}>
                 <button type="button" onClick={() => setSelected(r)} className={mobileRowBtn}>
                   <Initial name={r.studentName} />
-                  <span className="min-w-0 flex-1 space-y-1.5">
-                    <span className="flex items-start justify-between gap-2 min-w-0">
+                  <span className="min-w-0 flex-1 space-y-2">
+                    <span className="flex min-w-0 flex-col items-start gap-1.5">
                       <span className={rowTitle}>{r.studentName}</span>
                       <span className={cn(dt.chip, "shrink-0")}>{r.roll}</span>
                     </span>

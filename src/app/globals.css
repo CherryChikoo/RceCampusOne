@@ -797,6 +797,16 @@ html[lang="te"] .security-text {
 .security-text :is(input, textarea)::placeholder {
   color: #52525b;
 }
+/* Search boxes: a light, plain hint that never looks like typed text; a long hint ends in … */
+.security-text input[type="search"],
+[data-look="clear"] input[type="search"] {
+  text-overflow: ellipsis;
+}
+.security-text input[type="search"]::placeholder,
+[data-look="clear"] input[type="search"]::placeholder {
+  color: #a1a1aa;
+  font-weight: 400;
+}
 .security-text :is(input, textarea, select, button[role="combobox"]):focus,
 .security-text button[role="combobox"][aria-expanded="true"] {
   border-color: #f2492f;
