@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/db/prisma";
+import { raisedFor } from "@/lib/passes/raised-by";
 import type { Prisma } from "@prisma/client";
 import { notifyLive, notifyPassHolder } from "@/lib/realtime/notify";
 import { requireRole, getAuthUser, type AuthUser } from "@/lib/auth/helpers";
@@ -251,7 +252,9 @@ export async function verifyQrScan(token: string) {
     scanDelay = scanDelayMinutes(permission);
   }
 
-  const approvedBy = await approversOf(permission);
+  // Who approved it, and who raised it (a pass made for the student by staff) — at the same time
+  const [approvedBy, raised] = await Promise.all([approversOf(permission), raisedFor([permission.id])]);
+  const raisedInfo = raised.get(permission.id);
   const holder = permission.student?.profile ?? permission.faculty?.profile ?? null;
   // Coming back on the same pass after the planned return: still allowed — shown as a delayed return
   const isReturn = allowedAction === "ENTRY" && permission.type !== "ENTRY";
@@ -269,6 +272,8 @@ export async function verifyQrScan(token: string) {
     /** Faculty exit / entry after the planned time: minutes late (0 = on time) and the planned time */
     scanDelayMinutes: scanDelay,
     plannedAt: scanDelay > 0 && plannedAt ? plannedAt.toISOString() : null,
+    /** Raised by staff for the student: who, and whether the student has no phone (found by roll number) */
+    raisedBy: raisedInfo ? { name: raisedInfo.name, role: raisedInfo.role, noPhone: raisedInfo.noPhone } : null,
     /** Who approved the pass: name + role (HOD and Dean both, for two-step passes) */
     approvedBy,
     /** The holder's profile photo, to compare with the person at the gate */

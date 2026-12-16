@@ -12,6 +12,7 @@
  */
 
 import { prisma } from "@/lib/db/prisma";
+import { RAISE_REASONS, raisedFor } from "@/lib/passes/raised-by";
 import { requireRole } from "@/lib/auth/helpers";
 import { canAccessStudent, canViewProfile, getStaffScope } from "@/lib/auth/scope";
 import { passTrip } from "@/lib/passes/return-scan";
@@ -93,7 +94,7 @@ export async function getPassFullDetails(permissionId: string) {
   // record: the approver is the one saved on the pass itself
   const approvedState = !!p.approvedAt || ["APPROVED", "EXITED", "COMPLETED"].includes(p.status);
   const needsPassApprover = !dualIds.length && !p.approval?.approved && approvedState && !!p.approverId;
-  const [allowed, dualPeople, photoUrls, passApprover, timings] = await Promise.all([
+  const [allowedByScope, dualPeople, photoUrls, passApprover, timings, raised] = await Promise.all([
     accessCheck,
     dualIds.length ? prisma.profile.findMany({ where: { id: { in: dualIds } }, select: { id: true, name: true } }) : Promise.resolve([]),
     createSignedPhotoUrls(p.movements.map((m) => m.imagePath).filter((x): x is string => !!x)).catch(() => new Map<string, string>()),
@@ -107,7 +108,12 @@ export async function getPassFullDetails(permissionId: string) {
       : prisma.faculty.findFirst({ where: { OR: [{ id: p.approverId }, { profileId: p.approverId }] }, select: { designation: true, profile: { select: { name: true } } } }).then((f) => (f ? { name: f.profile.name, designation: f.designation } : null)),
     // College hours: a faculty pass coming back after them is exit only
     p.facultyId && !p.studentId ? getHalfDayTimings() : Promise.resolve(null),
+    // Raised by staff (Raise a pass): who and why
+    raisedFor([p.id]),
   ]);
+  const raisedBy = raised.get(p.id) ?? null;
+  // The person who raised it may always open it (a faculty member raising for a department student they do not mentor)
+  const allowed = allowedByScope || raisedBy?.byId === user.profileId;
   if (!allowed) return { error: "You are not allowed to view this pass" };
 
   // The parents' numbers (from the student's record), beside the emergency contact: for the
@@ -193,6 +199,7 @@ export async function getPassFullDetails(permissionId: string) {
       rejectionReason: p.rejectionReason ?? (p.approval && !p.approval.approved ? p.approval.reason : null),
       approvalNote: p.approval?.approved ? p.approval.reason : null,
       approvedBy,
+      raisedBy: raisedBy ? { name: raisedBy.name, role: raisedBy.role, reason: RAISE_REASONS[raisedBy.reason], note: raisedBy.note, noPhone: raisedBy.noPhone, at: raisedBy.at } : null,
       // Hostel outing details
       parentInformed: p.parentInformed,
       videoCallNumber: p.videoCallNumber,

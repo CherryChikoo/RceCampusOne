@@ -200,6 +200,10 @@ export const te: Record<string, string> = {
   "Entry Time": "లోపలికి వచ్చే సమయం",
   "Approved On": "ఆమోదించిన తేదీ",
   "Select Gate": "గేట్ ఎంచుకోండి",
+  "No QR — student has no phone": "QR లేదు — విద్యార్థి దగ్గర ఫోన్ లేదు",
+  "Pass raised by staff": "సిబ్బంది తీసిన పాస్",
+  "Raised by {name} ({role})": "{name} ({role}) తీశారు",
+  Mentor: "మెంటార్",
   "Found by roll number (no QR scanned). Verify the person's college ID card before allowing movement.":
     "రోల్ నంబర్‌తో కనుగొనబడింది (QR స్కాన్ చేయలేదు). అనుమతించే ముందు వ్యక్తి కాలేజీ ID కార్డును తనిఖీ చేయండి.",
   "Faculty pass — no photo needed. Check the details above and register the exit.":

@@ -30,6 +30,8 @@ import {
   Briefcase,
   Clock,
   ChevronDown,
+  PhoneOff,
+  UserCheck,
 } from "lucide-react";
 import { BackButton } from "@/components/ui/back-button";
 import { GoBackButton } from "@/components/ui/go-back-button";
@@ -475,6 +477,23 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
               <div role="alert" className="flex items-start gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm font-medium text-amber-600">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 {t("Found by roll number (no QR scanned). Verify the person's college ID card before allowing movement.")}
+              </div>
+            )}
+
+            {/* Raised by staff for the student (Passes → Raise a pass): who raised it; no phone = found by roll number */}
+            {verifyResult.raisedBy && (
+              <div role="status" className="flex items-center gap-3 rounded-2xl bg-violet-600 px-4 py-3 text-white">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20">
+                  {verifyResult.raisedBy.noPhone ? <PhoneOff className="h-5 w-5" aria-hidden="true" /> : <UserCheck className="h-5 w-5" aria-hidden="true" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-bold leading-snug">
+                    {verifyResult.raisedBy.noPhone ? t("No QR — student has no phone") : t("Pass raised by staff")}
+                  </span>
+                  <span className="block text-sm font-semibold leading-snug text-white/90">
+                    {t("Raised by {name} ({role})", { name: verifyResult.raisedBy.name, role: t(verifyResult.raisedBy.role) })}
+                  </span>
+                </span>
               </div>
             )}
 

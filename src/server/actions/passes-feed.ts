@@ -7,6 +7,7 @@ import { getApprovableScope } from "@/server/approvable-scope";
 import { isMentorRole, isMentorUnavailable, MENTOR_UNAVAILABLE_WHERE } from "@/lib/permissions/mentor";
 import { everyWord } from "@/lib/search/words";
 import { containsText, pageOf, pageSizeOf, textOf } from "@/lib/activity/paged";
+import { raisedByMe, withRaised } from "@/lib/passes/raised-by";
 import { istDateString, istDayRangeFromParam, istStartOfDay, parseDateParam } from "@/lib/time/ist";
 
 /**
@@ -158,7 +159,9 @@ export async function getPassesFeed(params?: PassesFeedParams) {
   const q = textOf(params?.q);
 
   // Both scope lookups at once (one database round trip, not two in a row)
-  const [scope, decide] = await Promise.all([historyScope(user), decideScope(user)]);
+  // (and the passes this person raised for someone, which they always see)
+  const RAISERS = ["FACULTY", "FACULTY_ADMIN", "WARDEN", "DEAN", "DIRECTOR"];
+  const [scope, decide, myRaised] = await Promise.all([historyScope(user), decideScope(user), RAISERS.includes(user.role) ? raisedByMe(user.profileId) : Promise.resolve([] as string[])]);
   // Logins that only see students never get a faculty filter
   const sees = { students: !!scope.students, faculty: !!scope.faculty };
   const whoWanted: Who = params?.who === "STUDENTS" || params?.who === "FACULTY" ? params.who : "ALL";
@@ -186,6 +189,10 @@ export async function getPassesFeed(params?: PassesFeedParams) {
     const parts: Prisma.PermissionWhereInput[] = [];
     if (w !== "FACULTY" && scope.students) parts.push(isEmpty(scope.students) ? { studentId: { not: null } } : { studentId: { not: null }, student: scope.students });
     if (w !== "STUDENTS" && scope.faculty) parts.push(isEmpty(scope.faculty) ? { facultyId: { not: null } } : { facultyId: { not: null }, faculty: scope.faculty });
+    // Faculty: also passes they did the mentor step for (a pass they raised for a department student who is not their mentee)
+    if (w !== "FACULTY" && user.role === "FACULTY") parts.push({ studentId: { not: null }, mentor: { profileId: user.profileId } });
+    // Passes this person raised (Raise a pass), even for a student outside their usual list
+    if (w !== "FACULTY" && myRaised.length) parts.push({ studentId: { not: null }, id: { in: myRaised } });
     return parts.length === 0 ? { id: "__none__" } : parts.length === 1 ? parts[0] : { OR: parts };
   };
   const moveKindWhere = (w: Who): Prisma.MovementWhereInput => {
@@ -266,7 +273,7 @@ export async function getPassesFeed(params?: PassesFeedParams) {
     return {
       view,
       canApprove: decide.canApprove,
-      rows: rows.map((r) => shapePass(r, user)),
+      rows: await withRaised(rows.map((r) => shapePass(r, user))),
       total,
       page: current,
       pageSize: PAGE_SIZE,
@@ -367,7 +374,7 @@ export async function getPassesFeed(params?: PassesFeedParams) {
   return {
     view,
     canApprove: decide.canApprove,
-    rows: rows.map((r) => shapePass(r, user)),
+    rows: await withRaised(rows.map((r) => shapePass(r, user))),
     total,
     page: current,
     pageSize: PAGE_SIZE,

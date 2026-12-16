@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BadgeCheck, CheckCircle2, ClipboardList, DoorOpen, Home, Loader2, LogIn, LogOut, Phone, QrCode, UserRound, XCircle } from "lucide-react";
+import { BadgeCheck, CheckCircle2, ClipboardList, DoorOpen, Home, Loader2, LogIn, LogOut, Phone, PhoneOff, QrCode, UserPlus, UserRound, XCircle } from "lucide-react";
 import { StatusBadge } from "@/components/ui/primitives";
 import { useT } from "@/components/providers/language-provider";
 import { formatDateTime } from "@/lib/utils";
@@ -265,6 +265,23 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
 
       {/* Approval */}
       <Section title={t("Approval")} icon={<BadgeCheck />}>
+        {/* Raised by staff for the holder (Raise a pass): who, why, and no phone */}
+        {p.raisedBy && (
+          <div className="mb-3 flex items-start gap-3 rounded-2xl border border-violet-500/25 bg-violet-50 px-3.5 py-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white">
+              {p.raisedBy.noPhone ? <PhoneOff className="h-4 w-4" aria-hidden="true" /> : <UserPlus className="h-4 w-4" aria-hidden="true" />}
+            </span>
+            <span className="min-w-0 text-sm">
+              <span className="block font-semibold text-violet-900">{t("Raised by {name} ({role})", { name: p.raisedBy.name, role: t(p.raisedBy.role) })}</span>
+              <span className="block text-zinc-600">
+                {t(p.raisedBy.reason)}
+                {p.raisedBy.note ? ` · ${p.raisedBy.note}` : ""}
+              </span>
+              {p.raisedBy.noPhone && <span className="mt-0.5 block font-semibold text-violet-800">{t("No phone — the gate finds it by roll number")}</span>}
+              {p.raisedBy.at && <span className="block text-xs text-zinc-500">{dt(p.raisedBy.at)}</span>}
+            </span>
+          </div>
+        )}
         {p.mentor && (p.mentor.status === "APPROVED" || p.mentor.status === "REJECTED" || p.mentor.status === "NO_MENTOR" || p.status === "PENDING") && (
           <p className={`mb-2 flex items-start gap-2.5 text-sm ${p.mentor.status === "APPROVED" ? "text-zinc-200" : "text-zinc-400"}`}>
             {p.mentor.status === "APPROVED" ? (
@@ -318,7 +335,7 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
             : t("Not approved yet")}</p>
         )}
         {p.approvalMode === "BOTH" && <p className="mt-2 text-xs text-zinc-500">{t("Needs both HOD and Dean approval")}</p>}
-        {p.approvalNote && <p className="mt-2 text-sm text-zinc-300">{t("Note")}: {p.approvalNote}</p>}
+        {p.approvalNote && !(p.raisedBy && p.approvalNote.startsWith("Raised by")) && <p className="mt-2 text-sm text-zinc-300">{t("Note")}: {p.approvalNote}</p>}
       </Section>
 
       {/* Hostel outing */}

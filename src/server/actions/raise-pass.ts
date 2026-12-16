@@ -1,0 +1,351 @@
+"use server";
+
+/**
+ * Raise a pass for a student (Passes → "Raise a pass").
+ *
+ * Who can raise for whom (decided here from the signed-in login, never from the screen):
+ * - Faculty: their mentees and every student of their own department
+ * - HOD: students of their department, and their mentees
+ * - Warden: their own hostellers (outings)
+ * - Dean / Director: their own mentees only
+ *
+ * What happens:
+ * - The raiser is the one who would approve it (an HOD of the student's department for an
+ *   HOD pass, the student's warden for an outing) → approved at once and the QR is made.
+ * - Anyone else (mentor, same-department faculty) → counts as the mentor step done (parents
+ *   informed) and goes to the approver (HOD, or the warden for a hosteller's outing) as usual.
+ * The raiser always ticks "Parents informed". Who raised it and why is kept for good
+ * (src/lib/passes/raised-by.ts). A student with no phone is found by roll number at the gate.
+ */
+import type { Prisma, Role } from "@prisma/client";
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/db/prisma";
+import { requireRole, type AuthUser } from "@/lib/auth/helpers";
+import { getDepartmentVariants } from "@/lib/constants";
+import { permissionRequestSchema, APPROVAL_EXPIRY_MINUTES } from "@/lib/validation/schemas";
+import { resolveStudentApprover } from "@/lib/permissions/approver";
+import { isShortNotice, mentorStepFor } from "@/lib/permissions/mentor";
+import { resolveStudentActivePass } from "@/lib/permissions/auto-expire";
+import { closeAllSupersededTrips } from "@/lib/passes/close-trips";
+import { exitQrExpiresAt, OPEN_TRIP_WHERE } from "@/lib/passes/return-scan";
+import { generateQrToken } from "@/lib/qr/token";
+import { everyWord } from "@/lib/search/words";
+import { containsText } from "@/lib/activity/paged";
+import { istDateString, istDateTime, istDateToInstant, istDayRange, istStartOfDay } from "@/lib/time/ist";
+import { ensureRaisedTable, isRaiseReason, saveRaised, type RaiseReason } from "@/lib/passes/raised-by";
+import { notifyApprovers, notifyLive, notifyRaisedFor } from "@/lib/realtime/notify";
+
+const RAISE_ROLES = ["FACULTY", "FACULTY_ADMIN", "WARDEN", "DEAN", "DIRECTOR"] as const satisfies readonly Role[];
+const MAX_DAYS_AHEAD = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The raiser: their faculty / warden record and department */
+type Raiser = {
+  user: AuthUser;
+  name: string;
+  facultyId: string | null;
+  wardenId: string | null;
+  deptVariants: string[];
+};
+
+async function getRaiser(user: AuthUser): Promise<Raiser | null> {
+  if (user.role === "WARDEN") {
+    const w = await prisma.warden.findUnique({ where: { profileId: user.profileId }, select: { id: true, profile: { select: { name: true } } } });
+    return w ? { user, name: w.profile.name, facultyId: null, wardenId: w.id, deptVariants: [] } : null;
+  }
+  const f = await prisma.faculty.findUnique({ where: { profileId: user.profileId }, select: { id: true, department: true, profile: { select: { name: true } } } });
+  if (!f) return null;
+  // Department students: faculty and HODs only (Deans / Directors: their mentees only)
+  const deptVariants = user.role === "FACULTY" || user.role === "FACULTY_ADMIN" ? getDepartmentVariants(f.department) : [];
+  return { user, name: f.profile.name, facultyId: f.id, wardenId: null, deptVariants };
+}
+
+/** The students this login may raise a pass for */
+function raiseWhere(r: Raiser): Prisma.StudentWhereInput {
+  if (r.wardenId) return { wardenId: r.wardenId, studentType: "HOSTELLER" };
+  const parts: Prisma.StudentWhereInput[] = [];
+  if (r.facultyId) parts.push({ facultyId: r.facultyId }, { mentors: { some: { facultyId: r.facultyId } } });
+  if (r.deptVariants.length) parts.push({ department: { in: r.deptVariants } });
+  return parts.length ? { OR: parts } : { id: "__none__" };
+}
+
+const isMentorOf = (r: Raiser, s: { facultyId: string | null; mentors: { facultyId: string }[] }) =>
+  !!r.facultyId && (s.facultyId === r.facultyId || s.mentors.some((m) => m.facultyId === r.facultyId));
+
+/** What a raised pass does for this student: approved at once, or sent on to the HOD / Warden */
+type Outcome = "APPROVE" | "TO_HOD" | "TO_WARDEN";
+
+function outcomeFor(r: Raiser, s: { studentType: string; department: string | null; wardenId: string | null }): Outcome {
+  if (s.studentType === "HOSTELLER") {
+    // A hosteller going out is the warden's outing pass
+    return r.wardenId && r.wardenId === s.wardenId ? "APPROVE" : "TO_WARDEN";
+  }
+  const sameDept = !!s.department && getDepartmentVariants(s.department).some((d) => r.deptVariants.includes(d));
+  return r.user.role === "FACULTY_ADMIN" && sameDept ? "APPROVE" : "TO_HOD";
+}
+
+/** The raiser's role as the pass shows it: "HOD", "Warden", "Mentor", "Faculty" */
+function roleLabel(r: Raiser, mentor: boolean): string {
+  if (r.user.role === "FACULTY_ADMIN") return "HOD";
+  if (r.user.role === "WARDEN") return "Warden";
+  if (mentor) return "Mentor";
+  return r.user.role === "DEAN" ? "Dean" : r.user.role === "DIRECTOR" ? "Director" : "Faculty";
+}
+
+const photoOf = (p: { id: string; avatarUpdatedAt: Date | null }) => (p.avatarUpdatedAt ? `/avatar/${p.id}?v=${new Date(p.avatarUpdatedAt).getTime()}` : null);
+
+export type RaiseTarget = {
+  id: string;
+  name: string;
+  roll: string;
+  department: string | null;
+  year: number | null;
+  section: string | null;
+  hosteller: boolean;
+  photoUrl: string | null;
+  mentors: string[];
+  /** "PENDING" | "APPROVED" | "OUT": already has a pass, so none can be raised */
+  active: "PENDING" | "APPROVED" | "OUT" | null;
+  outcome: Outcome;
+  /** HOD / Warden name the pass goes to (when not approved at once) */
+  approverName: string | null;
+};
+
+const TARGET_SELECT = {
+  id: true, studentRoll: true, department: true, year: true, section: true, studentType: true, wardenId: true, facultyId: true,
+  profile: { select: { id: true, name: true, avatarUpdatedAt: true } },
+  mentors: { select: { facultyId: true, faculty: { select: { profile: { select: { name: true, active: true } } } } }, orderBy: { createdAt: "asc" as const } },
+} satisfies Prisma.StudentSelect;
+
+/** Students matching a name or roll number, inside this login's reach (at most 8) */
+export async function searchRaiseTargets(query: string): Promise<{ results: RaiseTarget[] } | { error: string }> {
+  const user = await requireRole(...RAISE_ROLES);
+  const q = typeof query === "string" ? query.trim().slice(0, 60) : "";
+  if (q.length < 2) return { results: [] };
+  const raiser = await getRaiser(user);
+  if (!raiser) return { error: "Your staff record was not found. Contact the administrator." };
+
+  const rows = await prisma.student.findMany({
+    where: {
+      AND: [
+        raiseWhere(raiser),
+        { profile: { active: true } },
+        everyWord(q, (w) => [{ studentRoll: containsText(w) }, { profile: { name: containsText(w) } }]),
+      ],
+    },
+    orderBy: [{ studentRoll: "asc" }],
+    take: 8,
+    select: TARGET_SELECT,
+  });
+  if (!rows.length) return { results: [] };
+
+  const ids = rows.map((r) => r.id);
+  const [busy, approvers] = await Promise.all([
+    prisma.permission.findMany({
+      where: { studentId: { in: ids }, OR: [{ status: { in: ["PENDING", "APPROVED"] } }, OPEN_TRIP_WHERE] },
+      select: { studentId: true, status: true },
+    }),
+    Promise.all(rows.map((s) => resolveStudentApprover(s))),
+  ]);
+  const activeOf = new Map<string, RaiseTarget["active"]>();
+  for (const b of busy) {
+    if (!b.studentId) continue;
+    const v = b.status === "EXITED" ? "OUT" : (b.status as "PENDING" | "APPROVED");
+    if (!activeOf.has(b.studentId) || v === "OUT") activeOf.set(b.studentId, v);
+  }
+
+  return {
+    results: rows.map((s, i) => {
+      const a = approvers[i];
+      return {
+        id: s.id,
+        name: s.profile.name,
+        roll: s.studentRoll,
+        department: s.department,
+        year: s.year,
+        section: s.section,
+        hosteller: s.studentType === "HOSTELLER",
+        photoUrl: photoOf(s.profile),
+        mentors: s.mentors.filter((m) => m.faculty.profile.active).map((m) => m.faculty.profile.name),
+        active: activeOf.get(s.id) ?? null,
+        outcome: outcomeFor(raiser, s),
+        approverName: a.ok ? a.approver.name : null,
+      };
+    }),
+  };
+}
+
+/**
+ * Raise the pass. Form fields: studentId, type (EXIT | ENTRY), exitDate, expectedExit,
+ * expectedReturn (day scholar going out, optional), backDate + backTime (hosteller outing),
+ * purpose, destination, reason (RaiseReason), note, noPhone ("1"), parentsInformed ("1").
+ */
+export async function raiseStudentPass(formData: FormData) {
+  const user = await requireRole(...RAISE_ROLES);
+  const raiser = await getRaiser(user);
+  if (!raiser) return { error: "Your staff record was not found. Contact the administrator." };
+
+  const studentId = String(formData.get("studentId") ?? "");
+  const type = formData.get("type") === "ENTRY" ? "ENTRY" : "EXIT";
+  const reason = formData.get("reason");
+  const note = String(formData.get("note") ?? "").trim().slice(0, 300) || null;
+  const noPhone = formData.get("noPhone") === "1";
+  if (!studentId) return { error: "Choose the student" };
+  if (!isRaiseReason(reason)) return { error: "Choose why you are raising it", field: "reason" };
+  if (reason === "OTHER" && !note) return { error: "Write the reason", field: "note" };
+  if (formData.get("parentsInformed") !== "1") return { error: 'Tick "Parents informed" to raise the pass', field: "parentsInformed" };
+
+  const parsed = permissionRequestSchema.safeParse({
+    purpose: String(formData.get("purpose") ?? ""),
+    destination: String(formData.get("destination") ?? ""),
+    exitDate: String(formData.get("exitDate") ?? ""),
+    expectedExit: String(formData.get("expectedExit") ?? ""),
+    expectedReturn: type === "EXIT" ? String(formData.get("expectedReturn") ?? "") : "",
+    contactNumber: "",
+    remarks: "",
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0].message, field: String(parsed.error.issues[0].path[0] ?? "") };
+  const input = parsed.data;
+
+  // The student must be inside this login's reach (checked on the server, whatever the screen sent)
+  const student = await prisma.student.findFirst({
+    where: { AND: [{ id: studentId }, raiseWhere(raiser), { profile: { active: true } }] },
+    select: { ...TARGET_SELECT, course: true, profile: { select: { id: true, name: true, avatarUpdatedAt: true, phone: true } } },
+  });
+  if (!student) return { error: "You can't raise a pass for this student." };
+  const hosteller = student.studentType === "HOSTELLER";
+  if (type === "ENTRY" && hosteller) return { error: "Hostellers come back on their outing pass. No entry pass is needed." };
+
+  // Dates / times (IST)
+  const today = istStartOfDay();
+  const exitDate = istDateToInstant(input.exitDate);
+  if (exitDate < today) return { error: "The date can't be in the past.", field: "exitDate" };
+  if (exitDate.getTime() > today.getTime() + MAX_DAYS_AHEAD * DAY_MS) return { error: `At most ${MAX_DAYS_AHEAD} days ahead.`, field: "exitDate" };
+  const expectedExit = istDateTime(input.exitDate, input.expectedExit);
+  if (!expectedExit) return { error: "Invalid time", field: "expectedExit" };
+  if (input.exitDate === istDateString() && expectedExit.getTime() < Date.now() - 30 * 60 * 1000) {
+    return { error: "That time has already passed. Choose a later time.", field: "expectedExit" };
+  }
+
+  let expectedReturn: Date | null = null;
+  let outing: { endDate?: Date; numberOfDays?: number; parentInformed?: boolean; wardenDetails?: string | null } = {};
+  if (type === "EXIT" && hosteller) {
+    const backDate = String(formData.get("backDate") ?? "");
+    const backTime = String(formData.get("backTime") ?? "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(backDate)) return { error: "Choose the day they come back", field: "backDate" };
+    if (backDate < input.exitDate) return { error: "The return day can't be before the outing day", field: "backDate" };
+    if (istDateToInstant(backDate).getTime() - exitDate.getTime() > MAX_DAYS_AHEAD * DAY_MS) return { error: `An outing can be at most ${MAX_DAYS_AHEAD} days long`, field: "backDate" };
+    expectedReturn = /^\d{2}:\d{2}$/.test(backTime) ? istDateTime(backDate, backTime) : null;
+    if (!expectedReturn) return { error: "Choose the time they come back", field: "backTime" };
+    if (expectedReturn <= expectedExit) return { error: "The return must be after the out time", field: "backTime" };
+    // Snapshot of the warden, like a student's own outing request
+    const warden = student.wardenId
+      ? await prisma.warden.findUnique({ where: { id: student.wardenId }, select: { employeeId: true, hostelBlock: true, profile: { select: { name: true, phone: true } } } })
+      : null;
+    const wardenDetails = warden ? [warden.profile.name, warden.hostelBlock ? `Block ${warden.hostelBlock}` : null, warden.profile.phone, warden.employeeId].filter(Boolean).join(" • ") : null;
+    outing = {
+      wardenDetails,
+      endDate: istDateToInstant(backDate),
+      numberOfDays: Math.round((istDateToInstant(backDate).getTime() - exitDate.getTime()) / DAY_MS) + 1,
+      parentInformed: true,
+    };
+  } else if (type === "EXIT" && input.expectedReturn) {
+    expectedReturn = istDateTime(input.exitDate, input.expectedReturn);
+    if (expectedReturn && expectedReturn <= expectedExit) expectedReturn = new Date(expectedReturn.getTime() + DAY_MS);
+  }
+
+  // Who decides, and whether this raiser is that person
+  const resolution = await resolveStudentApprover(student);
+  if (!resolution.ok) return { error: resolution.error };
+  const outcome = outcomeFor(raiser, student);
+  const approveNow = outcome === "APPROVE";
+  const approverType = resolution.approver.approverType;
+  // Approved now by an HOD of the department: the pass names that HOD (any HOD of the department may decide)
+  const approverId = approveNow && approverType === "FACULTY_ADMIN" ? user.profileId : resolution.approver.approverId;
+  const mentor = isMentorOf(raiser, student);
+
+  // HOD passes of 1st–3rd years: the raiser's "Parents informed" is the mentor step
+  let mentorFields: { mentorId: string | null; mentorStatus: "APPROVED" | null; mentorApprovedAt: Date | null; parentsInformedAt: Date | null } = {
+    mentorId: null, mentorStatus: null, mentorApprovedAt: null, parentsInformedAt: null,
+  };
+  const now = new Date();
+  if (approverType === "FACULTY_ADMIN" && (await mentorStepFor(student)).needed) {
+    mentorFields = { mentorId: raiser.facultyId, mentorStatus: "APPROVED", mentorApprovedAt: now, parentsInformedAt: now };
+  } else {
+    mentorFields.parentsInformedAt = now;
+  }
+
+  const label = roleLabel(raiser, mentor);
+  await ensureRaisedTable();
+  await resolveStudentActivePass(student.id);
+
+  try {
+    const id = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"permission-request:" + student.id}))`;
+      await closeAllSupersededTrips(tx, { studentId: student.id });
+      const active = await tx.permission.findFirst({
+        where: { studentId: student.id, OR: [{ status: { in: ["PENDING", "APPROVED"] } }, OPEN_TRIP_WHERE] },
+        select: { status: true },
+      });
+      if (active) throw new Error(`ACTIVE_${active.status}`);
+
+      const created = await tx.permission.create({
+        data: {
+          studentId: student.id,
+          approverType,
+          approverId,
+          type,
+          purpose: input.purpose,
+          destination: input.destination || null,
+          exitDate,
+          expectedExit,
+          expectedReturn,
+          contactNumber: student.profile.phone || null,
+          ...outing,
+          ...mentorFields,
+          shortNotice: type === "ENTRY" && isShortNotice(expectedExit),
+          status: approveNow ? "APPROVED" : "PENDING",
+          approvedAt: approveNow ? now : null,
+        },
+        select: { id: true },
+      });
+
+      if (approveNow) {
+        await tx.permissionApproval.create({
+          data: {
+            permissionId: created.id,
+            approverType: raiser.wardenId ? "WARDEN" : "FACULTY_ADMIN",
+            facultyId: raiser.wardenId ? null : raiser.facultyId,
+            wardenId: raiser.wardenId,
+            approved: true,
+            reason: `Raised by ${label}`,
+          },
+        });
+        // Same QR time rules as approving a request (handleApproval)
+        const day = istDayRange(exitDate);
+        const expiresAt =
+          type === "ENTRY"
+            ? day.end
+            : exitQrExpiresAt({ exitDayStart: day.start, exitDayEnd: day.end, expectedExit, chosenMinutes: APPROVAL_EXPIRY_MINUTES.DEFAULT, now });
+        const { token } = await generateQrToken(created.id, student.id, expiresAt);
+        await tx.qrCredential.create({ data: { permissionId: created.id, token, expiresAt, active: true } });
+      }
+
+      await saveRaised(tx, created.id, { byId: user.profileId, name: raiser.name, role: label, reason: reason as RaiseReason, note, noPhone });
+      return created.id;
+    });
+
+    for (const p of ["/faculty/requests", "/faculty-admin/requests", "/warden/requests", "/dean/requests", "/director/requests", "/student"]) revalidatePath(p);
+    notifyRaisedFor(id, `${raiser.name} (${label})`, user.profileId);
+    notifyApprovers(id);
+    if (approveNow) notifyLive("gate");
+    return { success: true as const, permissionId: id, approved: approveNow, sentTo: approveNow ? null : resolution.approver.label };
+  } catch (err: any) {
+    const m = String(err?.message ?? "");
+    if (m === "ACTIVE_PENDING") return { error: "This student already has a pass waiting for approval." };
+    if (m === "ACTIVE_APPROVED") return { error: "This student already has an approved pass. They can use it at the gate." };
+    if (m === "ACTIVE_EXITED") return { error: "This student is out on a pass now. They come back on it — no new pass is needed." };
+    console.error("[raiseStudentPass] failed:", m);
+    return { error: "Couldn't raise the pass. Please try again." };
+  }
+}

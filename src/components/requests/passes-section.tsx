@@ -15,6 +15,7 @@ import { TopLoadingBar } from "@/components/ui/top-loading-bar";
 import { ViewingDay } from "@/components/ui/viewing-day";
 import { canDecide, RequestList, RequestPopup, RequestRow, RequestRowsPlaceholder, ScanPopup, ScanRow } from "@/components/requests/request-row";
 import { useT } from "@/components/providers/language-provider";
+import { RaisePassButton } from "@/components/requests/raise-pass";
 import { callList } from "@/lib/gate-call";
 import { useDebounced, usePagedList } from "@/hooks/use-paged-list";
 import { batchApproval, handleApproval, handleMentorDecision } from "@/server/actions/approvals";
@@ -77,7 +78,7 @@ export function PassesSection({ role, today: todayAtLoad, initialView, initialDa
   const [gone, setGone] = useState<Set<string>>(new Set());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [batchBusy, setBatchBusy] = useState(false);
-  const [notice, setNotice] = useState<{ tone: "error" | "info"; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ tone: "error" | "info" | "success"; text: string } | null>(null);
   // The opened pass is read from the current rows (live changes update its buttons); the last copy stays if it leaves the list
   const [openId, setOpenId] = useState<string | null>(null);
   const [lastOpen, setLastOpen] = useState<any | null>(null);
@@ -267,11 +268,21 @@ export function PassesSection({ role, today: todayAtLoad, initialView, initialDa
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-light tracking-tight text-zinc-100 sm:text-3xl">{t("Passes")}</h1>
+        <div className="flex flex-wrap items-center gap-2.5">
         {decideCount > 0 && (
           <span className="inline-flex items-center rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] px-4 py-1.5 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-12px_rgba(224,68,42,0.7)]">
             {viewOnly ? t("{n} pending", { n: decideCount }) : t("{n} to decide", { n: decideCount })}
           </span>
         )}
+        {/* Raise a pass for a student (HOD, mentor, department faculty, warden) */}
+        <RaisePassButton
+          role={role}
+          onDone={(text) => {
+            setNotice({ tone: "success", text });
+            void list.reload();
+          }}
+        />
+        </div>
       </div>
 
       {notice && (
@@ -472,7 +483,7 @@ export function PassesSection({ role, today: todayAtLoad, initialView, initialDa
                   key={r.id}
                   req={r}
                   muted={view === "DECIDE" && isWaitingMentor(r)}
-                  tag={r.approvalMode === "EMERGENCY" ? t("Emergency") : view === "DECIDE" && r.mine ? t("Your mentee") : undefined}
+                  tag={r.approvalMode === "EMERGENCY" ? t("Emergency") : r.raisedBy ? t("Raised by {role}", { role: t(r.raisedBy.role) }) : view === "DECIDE" && r.mine ? t("Your mentee") : undefined}
                   onOpen={setOpenReq}
                   select={view === "DECIDE" && canBatch && canDecide(r, actRole) ? { checked: selected.has(r.id), toggle: () => toggleSelect(r.id) } : undefined}
                 />

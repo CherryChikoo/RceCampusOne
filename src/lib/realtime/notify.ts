@@ -27,6 +27,7 @@
 import { PRINCIPAL_APPROVES } from "@/server/approvable-scope";
 import { after } from "next/server";
 import { prisma } from "@/lib/db/prisma";
+import { raisedFor, raisedLine } from "@/lib/passes/raised-by";
 import { getDepartmentVariants } from "@/lib/constants";
 import { LIVE_CHANNEL, LIVE_EVENT, personalTopic } from "./topics";
 import { isMentorUnavailable } from "@/lib/permissions/mentor";
@@ -199,6 +200,8 @@ export function notifyApprovers(...permissionIds: string[]) {
       const pings = new Set<string>();
       const notes: NoteInput[] = [];
       const settled: string[] = [];
+      // Passes raised by someone else: the approver sees who raised it
+      const raised = await raisedFor(rows.filter((r) => r.status === "PENDING").map((r) => r.id));
       for (const r of rows) {
         const facultyDepts = r.faculty?.department ? [r.faculty.department] : [];
         // HODs see their whole department: faculty passes, and student passes routed to an HOD
@@ -275,8 +278,8 @@ export function notifyApprovers(...permissionIds: string[]) {
               userId: p.userId,
               kind: "request",
               level: "IMPORTANT",
-              title: "New pass request",
-              body: r.purpose ? `${who} · ${r.purpose}` : who,
+              title: raised.has(r.id) ? "New pass request — raised by staff" : "New pass request",
+              body: [who, r.purpose, raised.has(r.id) ? raisedLine(raised.get(r.id)!) : ""].filter(Boolean).join(" · "),
               link: requestsLinkFor(p.role),
               dedupeKey: key,
             });
@@ -336,6 +339,68 @@ export function notifyEmergencyPass(permissionId: string, profileIds: (string | 
       await saveNotifications(notes, pingUsers);
     } catch (err: any) {
       console.warn("[live] emergency pass alert failed:", err?.message);
+    }
+  });
+}
+
+/**
+ * A pass raised for a student by someone else (Passes → Raise a pass): the student hears who raised it
+ * (approved: show the QR or the roll number at the gate; waiting: who decides next), and the student's
+ * other mentors get an Info note. Replaces the usual "Pass approved" note for this pass (same key).
+ */
+export function notifyRaisedFor(permissionId: string, raiserLabel: string, raiserProfileId: string) {
+  if (!permissionId) return;
+  later(async () => {
+    try {
+      const pass = await prisma.permission.findUnique({
+        where: { id: permissionId },
+        select: {
+          id: true, status: true, exitDate: true, purpose: true, approverType: true,
+          student: {
+            select: {
+              studentRoll: true,
+              profile: { select: { id: true, userId: true, name: true, role: true } },
+              mentors: { select: { faculty: { select: { profile: { select: { ...profileSel, active: true } } } } } },
+            },
+          },
+        },
+      });
+      const s = pass?.student;
+      if (!pass || !s) return;
+      await sendMessages([{ topic: personalTopic(s.profile.userId), topics: [`pass:${pass.id}`] }]);
+      const day = shortDate(pass.exitDate);
+      const approved = pass.status === "APPROVED";
+      const notes: NoteInput[] = [
+        {
+          profileId: s.profile.id,
+          userId: s.profile.userId,
+          link: passLinkFor(s.profile.role),
+          kind: "pass",
+          level: "IMPORTANT",
+          title: approved ? `Pass approved — raised for you by ${raiserLabel}` : `A pass was raised for you by ${raiserLabel}`,
+          body: approved
+            ? [day ? `For ${day}` : "", "show your QR (or your roll number) at the gate"].filter(Boolean).join(" · ")
+            : pass.approverType === "WARDEN" ? "Waiting for the Warden" : "Waiting for the HOD",
+          dedupeKey: approved ? `pass:${pass.id}:APPROVED` : `raised:${pass.id}`,
+        },
+      ];
+      for (const m of s.mentors) {
+        const p = m.faculty.profile;
+        if (!p.active || p.id === raiserProfileId) continue;
+        notes.push({
+          profileId: p.id,
+          userId: p.userId,
+          link: requestsLinkFor(p.role),
+          kind: "request",
+          level: "INFO",
+          title: `Pass raised for your mentee by ${raiserLabel}`,
+          body: [`${s.profile.name} (${s.studentRoll})`, pass.purpose].filter(Boolean).join(" · "),
+          dedupeKey: `raised:${pass.id}:${p.id}`,
+        });
+      }
+      await saveNotifications(notes, pingUsers);
+    } catch (err: any) {
+      console.warn("[live] raised pass alert failed:", err?.message);
     }
   });
 }
