@@ -445,7 +445,9 @@ export async function completeRegisterEntry(entryId: string, payload: Completion
       if (!original) return { error: "Record not found" };
       const def = await getEntryRegister(original.register, tx);
       if (!def) return { error: "Unknown register" };
-      if (!access.canCreate(def.key)) return { error: "You are not allowed to update this register" };
+      // Admin may close any open record (with an optional remark), on every register
+      const adminClose = user.role === "ADMIN" && !!payload?.close;
+      if (!access.canCreate(def.key) && !adminClose) return { error: "You are not allowed to update this register" };
 
       const current = effectiveData(def, original.data as RegisterData, original.supplements);
       const checked = await validateCompletion(def, current, payload, new Date(), user.name);
@@ -458,7 +460,11 @@ export async function completeRegisterEntry(entryId: string, payload: Completion
       let visitCheck: Awaited<ReturnType<typeof checkVisitExit>> | null = null;
       if (leaving) {
         const pass = await tx.visitPass.findUnique({ where: { registerEntryId: original.id }, select: PASS_EXIT_SELECT });
-        visitCheck = await checkVisitExit(pass, { code: payload?.visitCode, overrideReason: payload?.visitOverride }, canOverride, tx);
+        // Admin closing: no exit code needed; the meeting ends with "Closed by Admin" (and the remark)
+        const remark = typeof payload?.note === "string" ? payload.note.replace(/\s+/g, " ").trim().slice(0, 200) : "";
+        visitCheck = adminClose
+          ? await checkVisitExit(pass, { overrideReason: `Closed by Admin${remark ? `: ${remark}` : ""}` }, true, tx)
+          : await checkVisitExit(pass, { code: payload?.visitCode, overrideReason: payload?.visitOverride }, canOverride, tx);
         if (!visitCheck.ok) {
           // (a wrong code is counted on tx: returning — not throwing — keeps that count)
           return { error: visitCheck.error, needsCode: true as const, locked: visitCheck.locked, triesLeft: visitCheck.triesLeft, canOverride, hostName: visitCheck.hostName };

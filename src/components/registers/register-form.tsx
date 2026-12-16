@@ -2637,6 +2637,7 @@ export function CloseRecordForm({
   canOverrideVisit = false,
   busy,
   onSubmit,
+  asAdmin = false,
 }: {
   def: EntryRegister;
   current: Values;
@@ -2645,6 +2646,8 @@ export function CloseRecordForm({
   canOverrideVisit?: boolean;
   busy: boolean;
   onSubmit: (payload: { close: true; note: string } & VisitExitInput) => void;
+  /** Admin closing: no exit code; a visitor still in a meeting is let out too */
+  asAdmin?: boolean;
 }) {
   const t = useT();
   const [note, setNote] = useState("");
@@ -2654,7 +2657,7 @@ export function CloseRecordForm({
     setLockSeen(!!visit?.locked);
     setVisitInput({ visitCode: "" });
   }
-  const needsCode = !!visit?.needsCode;
+  const needsCode = !asAdmin && !!visit?.needsCode;
   const next = pendingActions(def, current).next;
   if (!next) return <p className="text-sm text-zinc-500">{t("This record is already complete.")}</p>;
   return (
@@ -2670,12 +2673,19 @@ export function CloseRecordForm({
       <p className="text-sm leading-relaxed text-zinc-300">
         {t("No {side} will be recorded. The record is kept as it is and marked closed.", { side: next.label })}
       </p>
+      {asAdmin && (
+        <p className="rounded-2xl bg-orange-50 px-4 py-3 text-sm font-medium leading-relaxed text-orange-800 ring-1 ring-inset ring-orange-200">
+          {visit
+            ? t("Closed by Admin. The visit with {host} also ends; no exit code is needed.", { host: visit.hostName })
+            : t("Closed by Admin. Security sees who closed it, with your remark.")}
+        </p>
+      )}
       {needsCode && visit && (
         <VisitCodeFields hostName={visit.hostName} canOverride={canOverrideVisit} locked={visit.locked} value={visitInput} onChange={setVisitInput} />
       )}
       <div className="space-y-1.5">
         <label htmlFor="close-note" className="field-label block text-sm font-medium text-zinc-200">
-          {t("Note (optional)")}
+          {asAdmin ? t("Remark (optional)") : t("Note (optional)")}
         </label>
         <textarea
           id="close-note"

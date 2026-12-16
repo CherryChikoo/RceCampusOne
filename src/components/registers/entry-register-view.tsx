@@ -1211,7 +1211,10 @@ export function EntryRegisterView({
             entry={selected}
             onRecord={canCreate && pendingActions(def, selected.current).any ? () => openMode("record") : undefined}
             // Someone with an open meeting leaves through Out (host confirmation is checked there), not "Close record"
-            onCloseRecord={canCreate && pendingActions(def, selected.current).next && !selected.visit?.open ? () => openMode("close") : undefined}
+            // Admin: may close any open record (a visitor still in a meeting too), with an optional remark
+            onCloseRecord={
+              pendingActions(def, selected.current).next && ((canCreate && !selected.visit?.open) || canAdminEdit) ? () => openMode("close") : undefined
+            }
             onEdit={canAdminEdit || canEdit ? () => openMode("edit") : undefined}
             onDelete={canAdminEdit ? () => setConfirmDelete(true) : undefined}
             onUpdateField={canUpdate ? updateField : undefined}
@@ -1284,9 +1287,11 @@ export function EntryRegisterView({
             key={formKey}
             def={def}
             current={selected.current}
-            visit={selected.visit ?? null}
+            // Admin: the meeting line only while the visitor is still in a meeting
+            visit={canAdminEdit && !canCreate && !selected.visit?.open ? null : selected.visit ?? null}
             canOverrideVisit={!!data?.canOverrideVisit}
             busy={busy}
+            asAdmin={canAdminEdit && !canCreate}
             onSubmit={(payload) => run(() => callGate("completeRegisterEntry", [selected.id, payload, token]), t("Record closed."))}
           />
         )}
