@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Coolie list (Security): everyone registered as a coolie or contractor, by number. Search by
+ * Coolie list (Security): everyone registered as a coolie or contractor, by number. Add coolie /
+ * Add contractor register a new one (photo, name, gender or phone; the number is given at once). Search by
  * name or number; Coming to work | Not working. A tap opens the person: edit details, or mark
  * Not working (doesn't want to work now) and working again.
  *
@@ -10,14 +11,14 @@
  */
 import Link from "next/link";
 import { useState } from "react";
-import { Ban, ChevronRight, HardHat, Users } from "lucide-react";
+import { Ban, ChevronRight, HardHat, UserPlus, Users } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { GoBackButton } from "@/components/ui/go-back-button";
 import { SearchBox } from "@/components/ui/search-box";
 import { cn } from "@/lib/utils";
 import { nameMatches } from "@/lib/i18n/translit";
 import { coolieKey } from "@/lib/registers/inside-key";
-import { NoBadge, SirosPersonDialog, prefetchSirosPerson, useSirosPeople } from "./siros-people";
+import { NewSirosPersonDialog, NoBadge, SirosPersonDialog, prefetchSirosPerson, useSirosPeople } from "./siros-people";
 import { PhotoInput } from "./register-form";
 import { rememberOpenedRegister } from "@/lib/registers/last-opened";
 
@@ -32,6 +33,8 @@ export function CoolieListPage() {
   const [kind, setKind] = useState<"ALL" | "COOLIE" | "CONTRACTOR">("ALL");
   const [limit, setLimit] = useState(PAGE);
   const [openNo, setOpenNo] = useState<number | null>(null);
+  // Registering a new coolie / contractor (the same form as the coolie books)
+  const [newKind, setNewKind] = useState<"COOLIE" | "CONTRACTOR" | null>(null);
   const people = data?.people ?? [];
   const off = people.filter((p) => p.notWorking);
   const working = people.filter((p) => !p.notWorking);
@@ -56,6 +59,26 @@ export function CoolieListPage() {
           <h1 className="text-xl font-bold leading-tight text-zinc-100 sm:text-2xl">{t("Coolie list")}</h1>
           <p className="text-sm text-zinc-500">{t("Tap a name for details.")}</p>
         </div>
+      </div>
+
+      {/* Add a new coolie / contractor: photo, name, gender or phone; the number is given at once */}
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => setNewKind("COOLIE")}
+          className="flex min-h-14 min-w-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#ff6a55] to-[#d23420] px-3 py-2 text-center text-[15px] font-bold leading-tight text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-12px_rgba(207,62,37,0.8)] transition-[filter,transform] hover:brightness-105 active:scale-[0.98] sm:text-base"
+        >
+          <UserPlus className="h-5 w-5 shrink-0 max-[379px]:hidden" aria-hidden="true" />
+          <span className="min-w-0 [overflow-wrap:normal]">{t("Add coolie")}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setNewKind("CONTRACTOR")}
+          className="flex min-h-14 min-w-0 items-center justify-center gap-2 rounded-2xl border-[1.5px] border-sky-600/50 bg-white px-3 py-2 text-center text-[15px] font-bold leading-tight text-sky-800 shadow-card transition-[background-color,transform] hover:bg-sky-50 active:scale-[0.98] sm:text-base"
+        >
+          <HardHat className="h-5 w-5 shrink-0 max-[379px]:hidden" aria-hidden="true" />
+          <span className="min-w-0 [overflow-wrap:normal]">{t("Add contractor")}</span>
+        </button>
       </div>
 
       <div role="tablist" className="grid grid-cols-2 gap-2 rounded-2xl border-[1.5px] border-zinc-700 bg-zinc-950 p-1.5">
@@ -187,6 +210,18 @@ export function CoolieListPage() {
         </>
       )}
 
+      <NewSirosPersonDialog
+        kind={newKind}
+        renderPhoto={(v, onPhoto) => <PhotoInput id="cl-siros-new-photo" value={v} onChange={onPhoto} registerKey="SIROS_DAILY_LABOUR" label={t("Photo")} required />}
+        onClose={() => setNewKind(null)}
+        onRegistered={(p) => {
+          // Show the new person in the list (it reloads by itself from the live update)
+          setTab("working");
+          setKind("ALL");
+          setQ(String(p.no));
+          setLimit(PAGE);
+        }}
+      />
       <SirosPersonDialog
         no={openNo}
         onClose={() => setOpenNo(null)}
@@ -211,7 +246,7 @@ export function CoolieListTile() {
           <Users className="h-6 w-6" aria-hidden="true" />
         </span>
         <span className="text-balance break-words text-base font-bold leading-snug text-zinc-100 [hyphens:manual] sm:text-lg">{t("Coolie list")}</span>
-        <span className="text-sm text-zinc-500">{t("Edit details, mark not working")}</span>
+        <span className="text-sm text-zinc-500">{t("Add, edit details, mark not working")}</span>
       </Link>
     </li>
   );
