@@ -287,20 +287,19 @@ function GuestRows({ guests, now, onOpen }: { guests: VipGuest[]; now: number; o
           <li key={g.id}>
             <button type="button" onClick={() => onOpen(g)} className={cn(dt.mobileRow, "w-full text-left")}>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-lg font-semibold text-zinc-100">{g.guestName}</span>
-                <span className="mt-1 flex">
+                <span className="block truncate text-lg font-semibold leading-snug text-zinc-100">{g.guestName}</span>
+                {/* VIP no. and status side by side, the same height */}
+                <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span className={cn("inline-flex h-8 items-center whitespace-nowrap rounded-full bg-[#fdf6e3] px-3 text-sm font-bold ring-1 ring-inset ring-[#ecdcae]", GOLD_INK)}>{vipRef(g.ref)}</span>
                   <Chip g={g} now={now} />
                 </span>
-                {/* Each detail its own colour: whom they meet (by designation), time green, VIP no. gold */}
-                <span className="mt-1.5 block">
+                {/* Whom they meet and when: one icon column, so both lines start at the same edge */}
+                <span className="mt-2 block">
                   <HostTag host={g.host} />
                 </span>
-                <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2 py-0.5 text-sm font-semibold text-emerald-700 tabular-nums">
-                    <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    {vipRange(g.visitAt, vipEndsAt(g), t)}
-                  </span>
-                  <span className={cn("rounded-lg bg-[#fdf6e3] px-2 py-0.5 text-sm font-semibold ring-1 ring-inset ring-[#ecdcae]", GOLD_INK)}>{vipRef(g.ref)}</span>
+                <span className="mt-1 flex items-center gap-1.5 text-base font-bold text-emerald-700 tabular-nums">
+                  <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 break-words">{vipRange(g.visitAt, vipEndsAt(g), t)}</span>
                 </span>
               </span>
               <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-zinc-500" aria-hidden="true" />
