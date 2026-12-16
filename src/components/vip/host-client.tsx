@@ -427,6 +427,8 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
   const mins = f.durationMin % 60;
 
   const save = async () => {
+    // A quick second tap / Enter while saving would add the guest twice
+    if (busy) return;
     setError(null);
     setBad(null);
     // Quick checks here first, so the box with the problem is shown at once

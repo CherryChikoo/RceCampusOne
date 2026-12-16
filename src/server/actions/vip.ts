@@ -11,7 +11,7 @@ import { prisma } from "@/lib/db/prisma";
 import { requireAuth, requireRole, type AuthUser } from "@/lib/auth/helpers";
 import { getRoleLine } from "@/lib/auth/titles";
 import { notifyGuardsVipGuest, notifyLive } from "@/lib/realtime/notify";
-import { istDateString, istDateTime, istDayRange, isValidTime } from "@/lib/time/ist";
+import { istDateString, istDateTime, istDayRange, istDayRangeFromParam, isValidTime } from "@/lib/time/ist";
 import { everyWord } from "@/lib/search/words";
 import { ensureVipTables } from "@/lib/vip/tables";
 import {
@@ -32,10 +32,18 @@ const grantable = (role: string) => (VIP_GRANTABLE_ROLES as readonly string[]).i
 
 async function canAddVip(user: AuthUser): Promise<boolean> {
   if (!always(user.role) && !grantable(user.role)) return false;
-  await ensureVipTables();
-  if (always(user.role)) return true;
-  const row = await prisma.vipAccess.findUnique({ where: { profileId: user.profileId }, select: { profileId: true } });
-  return !!row;
+  if (always(user.role)) {
+    await ensureVipTables();
+    return true;
+  }
+  // Both at once (one wait, not two); the very first time on a new database the table check runs first
+  const [, row] = await Promise.all([
+    ensureVipTables(),
+    prisma.vipAccess.findUnique({ where: { profileId: user.profileId }, select: { profileId: true } }).catch(() => undefined),
+  ]);
+  if (row !== undefined) return !!row;
+  const again = await prisma.vipAccess.findUnique({ where: { profileId: user.profileId }, select: { profileId: true } });
+  return !!again;
 }
 
 /** Can the signed-in person add VIP guests? (Admin also manages who else can.) */
@@ -150,6 +158,32 @@ export async function getVipRegister() {
     return { success: true as const, guests: await shape([...stillShown, ...closed]) };
   } catch (err) {
     console.error("[vip] register failed:", (err as Error)?.message);
+    return FAILED;
+  }
+}
+
+/**
+ * VIP register for a past day (Security's date box): every guest whose visit was on that day
+ * (a Multiple days visit shows on each of its days). Free plan: one small read, only when a date is picked.
+ */
+export async function getVipDay(date: string) {
+  await requireRole("SECURITY", "SECURITY_SUPERVISOR", "ADMIN");
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Choose a date" };
+  try {
+    await ensureVipTables();
+    const { start, end } = istDayRangeFromParam(date);
+    const rows = await prisma.vipGuest.findMany({
+      where: { visitAt: { gte: new Date(start.getTime() - 31 * 86_400_000), lt: end } },
+      orderBy: { visitAt: "asc" },
+      take: 300,
+    });
+    const onDay = rows.filter((g) => {
+      const stop = g.cancelledAt ?? g.leftAt ?? new Date(g.visitAt.getTime() + g.durationMin * 60_000);
+      return stop.getTime() > start.getTime() || g.visitAt.getTime() >= start.getTime();
+    });
+    return { success: true as const, guests: await shape(onDay) };
+  } catch (err) {
+    console.error("[vip] day failed:", (err as Error)?.message);
     return FAILED;
   }
 }

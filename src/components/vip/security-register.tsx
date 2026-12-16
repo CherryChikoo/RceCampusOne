@@ -7,12 +7,15 @@
  */
 import Link from "next/link";
 import { useState } from "react";
+import { rememberOpenedRegister } from "@/lib/registers/last-opened";
 import { CalendarClock, Car, ChevronRight, Crown, FileText, LogIn, MessageSquareText, Phone, Target, UserRound, Users } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { GoBackButton } from "@/components/ui/go-back-button";
 import { dt } from "@/components/ui/data-table";
 import { Modal } from "@/components/ui/primitives";
 import { SearchBox } from "@/components/ui/search-box";
+import { DateField } from "@/components/ui/date-field";
+import { istDateString } from "@/lib/time/ist";
 import { useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import { useLiveTopics } from "@/lib/realtime/live";
@@ -160,14 +163,6 @@ function GuestCard({ g, now }: { g: VipGuest; now: number }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-2xl border border-zinc-800 bg-white px-3 py-3 text-center shadow-card">
-      <p className={cn("text-3xl font-normal tabular-nums", value ? GOLD_INK : "text-zinc-100")}>{value}</p>
-      <p className="mt-0.5 text-[11px] font-semibold uppercase leading-tight tracking-normal text-zinc-400 [overflow-wrap:normal] sm:text-xs sm:tracking-[0.08em]">{label}</p>
-    </div>
-  );
-}
 
 /** The guests as rows and columns (tablets and up) or tappable rows (phones), like the other registers */
 function GuestRows({ guests, now, onOpen }: { guests: VipGuest[]; now: number; onOpen: (g: VipGuest) => void }) {
@@ -243,14 +238,25 @@ function GuestRows({ guests, now, onOpen }: { guests: VipGuest[]; now: number; o
 
 export function VipRegister() {
   const t = useT();
-  const { guests, inside, expected, done, now, loading, error, reload } = useRegister();
+  const today = useRegister();
+  // A past day picked in the date box: that day's guests (loaded only then)
+  const todayStr = istDateString();
+  const [day, setDay] = useState(todayStr);
+  const past = day < todayStr;
+  const pastQ = useGateData<Result>(past ? `vip-day|${day}` : null, () => callGate("getVipDay", [day], 15_000) as Promise<Result>, [VIP_TOPIC]);
+  const pastGuests = pastQ.data && "success" in pastQ.data ? pastQ.data.guests : null;
+  const { inside, expected, done, now } = today;
+  const guests = past ? pastGuests : today.guests;
+  const loading = past ? pastQ.loading : today.loading;
+  const reload = past ? pastQ.reload : today.reload;
+  const error = past ? pastQ.error ?? (pastQ.data && "error" in pastQ.data ? pastQ.data.error : null) : today.error;
   const problem = error ?? null;
   // Like the other registers: Still inside (inside + expected) | All records (today), a search and a tap for details
   const [tab, setTab] = useState<"inside" | "all">("inside");
   const [q, setQ] = useState("");
   const [shown, setShown] = useState<VipGuest | null>(null);
   const needle = q.trim().toLowerCase();
-  const base = tab === "inside" ? [...inside, ...expected] : [...inside, ...expected, ...done];
+  const base = past ? guests ?? [] : tab === "inside" ? [...inside, ...expected] : [...inside, ...expected, ...done];
   const list = needle
     ? base.filter((g) => [g.guestName, g.designation, g.organisation, g.host.name, vipRef(g.ref), g.vehicleNo, g.purpose].some((v) => (v ?? "").toLowerCase().includes(needle)))
     : base;
@@ -265,16 +271,32 @@ export function VipRegister() {
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#f0d27a] to-[#b8902f] text-[#1d1606]">
           <Crown className="h-6 w-6" strokeWidth={1.9} />
         </span>
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-100">{t("VIP guests")}</h1>
-          <p className="text-[15px] text-zinc-400">{t("Host adds details and marks them out.")}</p>
-        </div>
+        <h1 className="min-w-0 text-xl font-bold tracking-tight text-zinc-100 sm:text-2xl">{t("VIP guests")}</h1>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <Stat label={t("Inside")} value={inside.length} />
-        <Stat label={t("Expected")} value={expected.length} />
-        <Stat label={t("Left today")} value={done.filter((g) => g.leftAt).length} />
+      {/* A past day's guests: pick the date; Today comes back */}
+      <div className="flex min-w-0 items-center gap-2">
+        <DateField
+          aria-label={t("Date")}
+          value={day}
+          max={todayStr}
+          onChange={(e) => {
+            setDay(e.target.value || todayStr);
+            setQ("");
+          }}
+          className="h-12 min-w-0 flex-1 rounded-full border-[1.5px] border-zinc-600 bg-zinc-950 px-4 text-base font-semibold text-zinc-100 [color-scheme:light] outline-none focus:border-orange-500 focus:bg-zinc-900 focus:ring-4 focus:ring-orange-500/15 sm:flex-none"
+        />
+        <button
+          type="button"
+          aria-pressed={!past}
+          onClick={() => setDay(todayStr)}
+          className={cn(
+            "inline-flex h-12 shrink-0 items-center rounded-full border-[1.5px] px-5 text-base font-semibold transition-colors",
+            past ? "border-sky-500/40 bg-sky-500/10 text-sky-700 hover:bg-sky-500/15" : "border-sky-600 bg-sky-600 text-white"
+          )}
+        >
+          {t("Today")}
+        </button>
       </div>
 
       {loading && !guests ? (
@@ -301,16 +323,9 @@ export function VipRegister() {
             {t("Try again")}
           </button>
         </div>
-      ) : guests && guests.length === 0 ? (
-        <div className="flex flex-col items-center rounded-[22px] border border-dashed border-[#e1c77f] bg-white px-6 py-12 text-center shadow-card animate-in fade-in-0 duration-300">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-b from-[#fbf1d6] to-[#f1dfae] text-[#9a6b00] ring-1 ring-inset ring-[#d9b45a]/50">
-            <Crown className="h-7 w-7" strokeWidth={1.8} />
-          </span>
-          <p className="mt-4 text-xl font-semibold text-zinc-100">{t("No VIP guests now")}</p>
-          <p className="mt-1 max-w-sm text-[15px] text-zinc-400">{t("When a host adds a VIP guest, the details appear here at once.")}</p>
-        </div>
       ) : guests ? (
         <div className="space-y-4 animate-in fade-in-0 duration-300">
+          {!past && (
           <div role="tablist" className="grid grid-cols-2 gap-2 rounded-2xl border-[1.5px] border-zinc-700 bg-zinc-950 p-1.5">
             {(
               [
@@ -327,23 +342,24 @@ export function VipRegister() {
                   aria-selected={on}
                   onClick={() => setTab(x.id)}
                   className={cn(
-                    "flex min-h-12 min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-2 py-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-base",
+                    "flex min-h-14 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-[15px] font-bold leading-tight transition-colors sm:gap-2 sm:px-2.5 sm:text-base",
                     on ? (x.id === "inside" ? "bg-amber-500 text-white shadow-sm" : "bg-sky-700 text-white shadow-sm") : x.id === "inside" ? "text-amber-800" : "text-sky-800"
                   )}
                 >
                   {x.id === "inside" ? <LogIn className="h-5 w-5 shrink-0 max-[419px]:hidden" aria-hidden="true" /> : <FileText className="h-5 w-5 shrink-0 max-[419px]:hidden" aria-hidden="true" />}
-                  <span className="min-w-0 truncate">{x.label}</span>
+                  <span className="min-w-0 text-center [overflow-wrap:normal]">{x.label}</span>
                   <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] tabular-nums", on ? "bg-white/25" : "bg-white text-zinc-500")}>{x.n}</span>
                 </button>
               );
             })}
           </div>
+          )}
           <SearchBox value={q} onChange={setQ} placeholder={t("Name or VIP number")} />
           {list.length ? (
             <GuestRows guests={list} now={now} onOpen={setShown} />
           ) : (
             <p className="rounded-[22px] border border-zinc-800 bg-white px-5 py-8 text-center text-base text-zinc-400 shadow-card">
-              {needle ? t("Nothing matches.") : tab === "inside" ? t("No VIP guests inside.") : t("No VIP guests now")}
+              {needle ? t("Nothing matches.") : past ? t("No VIP guests on this day.") : tab === "inside" ? t("No VIP guests inside.") : t("No VIP guests today.")}
             </p>
           )}
         </div>
@@ -369,6 +385,9 @@ export function VipRegisterTile() {
   return (
     <Link
       href="/security/vip"
+      data-register-row="VIP"
+      // Coming back: the list glows at this tile (not at the register opened before)
+      onClick={() => rememberOpenedRegister("VIP")}
       className="flex items-center gap-4 rounded-[22px] border border-[#3a3428] bg-gradient-to-b from-[#24221e] to-[#171614] p-4 shadow-[0_16px_36px_-24px_rgba(0,0,0,0.7)] transition-transform active:scale-[0.99]"
     >
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-[#f0d27a] to-[#b8902f] text-[#1d1606]">

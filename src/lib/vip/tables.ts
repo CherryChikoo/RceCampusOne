@@ -46,6 +46,15 @@ let ready: Promise<void> | null = null;
 export function ensureVipTables(): Promise<void> {
   if (!ready) {
     ready = (async () => {
+      // Usually both tables are there: one quick check instead of the 7 setup steps (the save waits on this)
+      try {
+        const rows = await prisma.$queryRawUnsafe<{ ok: boolean }[]>(
+          `SELECT (to_regclass('public.vip_guests') IS NOT NULL AND to_regclass('public.vip_access') IS NOT NULL) AS ok`
+        );
+        if (rows[0]?.ok) return;
+      } catch {
+        // fall through to the setup steps
+      }
       let ok = true;
       for (const sql of SQL) {
         try {
