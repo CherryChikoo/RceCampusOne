@@ -2387,7 +2387,10 @@ const VEHICLE_LEARN_DAYS = 90;
 export async function getFieldSuggestions(
   registerKey: string,
   fieldKeys: string[]
-): Promise<{ values: Record<string, string[]>; fills?: Record<string, Record<string, Record<string, string>>> } | { error: string }> {
+): Promise<
+  | { values: Record<string, string[]>; fills?: Record<string, Record<string, Record<string, string>>>; staff?: Record<string, { name: string; title: string }[]> }
+  | { error: string }
+> {
   const user = await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR");
   // A merged view (Coolie Book, Gate Stock Register): what was typed in both of its books (those this login may see)
   const view = isMergedKey(registerKey) ? registerKey : null;
@@ -2405,12 +2408,30 @@ export async function getFieldSuggestions(
     return combo === "suggest" || combo === "sirosContractor";
   };
   if (!def || !keys.length || keys.some((k) => !suggestable(k))) return { error: "Unknown register" };
-  const rows = await prisma.registerEntry.findMany({
-    where: { register: books.length === 1 ? books[0] : { in: books }, kind: "ORIGINAL", createdAt: { gte: new Date(Date.now() - 180 * 86_400_000) } },
-    orderBy: { createdAt: "desc" },
-    take: 400,
-    select: { data: true },
-  });
+  // Work Related Officer: the estate staff's accounts first (read together with the past entries)
+  const wantsStaff = keys.some((k) => def.fields.find((x) => x.key === k)?.suggestEstateStaff);
+  const [rows, staffRows] = await Promise.all([
+    prisma.registerEntry.findMany({
+      where: { register: books.length === 1 ? books[0] : { in: books }, kind: "ORIGINAL", createdAt: { gte: new Date(Date.now() - 180 * 86_400_000) } },
+      orderBy: { createdAt: "desc" },
+      take: 400,
+      select: { data: true },
+    }),
+    wantsStaff
+      ? prisma.profile.findMany({
+          where: { active: true, role: { in: ["ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR"] } },
+          select: { name: true, role: true },
+          orderBy: { name: "asc" },
+          take: 30,
+        })
+      : Promise.resolve([]),
+  ]);
+  const ESTATE_TITLE: Record<string, string> = { ESTATE_MANAGER: "Estate Manager", CIVIL_ENGINEER: "Civil Engineer", CIVIL_SUPERVISOR: "Civil Supervisor" };
+  const ESTATE_ORDER = ["ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR"];
+  const estateStaff = [...staffRows]
+    .sort((a, b) => ESTATE_ORDER.indexOf(a.role) - ESTATE_ORDER.indexOf(b.role) || a.name.localeCompare(b.name))
+    .map((p) => ({ name: p.name, title: ESTATE_TITLE[p.role] ?? p.role }));
+  const staff: Record<string, { name: string; title: string }[]> = {};
   // Every suggested box from the same read
   const values: Record<string, string[]> = {};
   const fills: Record<string, Record<string, Record<string, string>>> = {};
@@ -2434,8 +2455,9 @@ export async function getFieldSuggestions(
       if (seen.size >= 40) break;
     }
     values[fieldKey] = [...seen.values()];
+    if (def.fields.find((x) => x.key === fieldKey)?.suggestEstateStaff) staff[fieldKey] = estateStaff;
   }
-  return { values, fills };
+  return { values, fills, staff };
 }
 
 export type CarOnBoard = {

@@ -1686,12 +1686,17 @@ export function RegisterForm({
   );
   // Boxes that suggest what was typed before (e.g. Work Area, officer): one request for all of them
   const suggestKeys = def.fields.filter((f) => (f.combo === "suggest" || f.combo === "sirosContractor") && !f.formHidden).map((f) => f.key);
-  const suggestions = useGateData<{ values?: Record<string, string[]>; fills?: Record<string, Record<string, Record<string, string>>> }>(
+  const suggestions = useGateData<{
+    values?: Record<string, string[]>;
+    fills?: Record<string, Record<string, Record<string, string>>>;
+    staff?: Record<string, { name: string; title: string }[]>;
+  }>(
     suggestKeys.length ? `suggest|${def.key}|${suggestKeys.join(",")}` : null,
     () =>
       callGate("getFieldSuggestions", [def.key, suggestKeys], 15_000) as Promise<{
         values?: Record<string, string[]>;
         fills?: Record<string, Record<string, Record<string, string>>>;
+        staff?: Record<string, { name: string; title: string }[]>;
       }>,
     bookKeysOf(def.key).map((k) => `reg:${k}`)
   );
@@ -1712,10 +1717,17 @@ export function RegisterForm({
     }
     if (f.combo === "suggest") {
       const first = f.suggestFirst ?? [];
-      const typed = (suggestions.data?.values?.[f.key] ?? []).filter((v) => !first.some((x) => x.toLowerCase() === v.toLowerCase()));
-      // The fixed first choices in the guard's language (saved in English, like other choices)
+      // Work Related Officer: Estate Manager, Civil Engineer, Civil Supervisor first (their designation under the name)
+      const staff = suggestions.data?.staff?.[f.key] ?? [];
+      const listed = [...first, ...staff.map((p) => p.name)];
+      const typed = (suggestions.data?.values?.[f.key] ?? []).filter((v) => !listed.some((x) => x.toLowerCase() === v.toLowerCase()));
+      // The fixed first choices in the guard's language (saved in English, like other choices); anything can still be typed
       return {
-        items: [...first.map((v) => ({ fill: v, label: t(v) })), ...typed.map((v) => ({ fill: v }))],
+        items: [
+          ...first.map((v) => ({ fill: v, label: t(v) })),
+          ...staff.map((p) => ({ fill: p.name, sub: t(p.title) })),
+          ...typed.map((v) => ({ fill: v })),
+        ],
         loading: !suggestions.data && suggestions.loading,
         // A past name: also fill its designation / department from that earlier entry
         onPick: f.suggestFills?.length

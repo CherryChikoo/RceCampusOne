@@ -77,6 +77,8 @@ export type FieldDef = {
   combo?: "driver" | "vehicle" | "carName" | "purpose" | "faculty" | "sirosContractor" | "options" | "suggest";
   /** combo "suggest": shown first, before what was typed in earlier entries (e.g. A Block, B Block, C Block) */
   suggestFirst?: string[];
+  /** combo "suggest": the Estate Manager, Civil Engineer and Civil Supervisor accounts are listed first (name — designation) */
+  suggestEstateStaff?: boolean;
   /** combo "suggest": picking a past value also fills these boxes from that earlier entry (e.g. designation, department) */
   suggestFills?: string[];
   /** "vehicle" combos: the field that also gets the picked vehicle's name (e.g. vehicleName) */
@@ -702,7 +704,7 @@ export const REGISTERS: RegisterDef[] = [
       { key: "workType", label: "Work Type", type: "text", combo: "options", options: WORK_TYPES, upFront: true },
       { key: "workArea", label: "Work Location", type: "text", combo: "suggest", suggestFirst: ["A Block", "B Block", "C Block"], upFront: true },
       // Not the faculty list: names typed before in this book are suggested
-      { key: "authorizedBy", label: "Work Related Officer Name", type: "text", combo: "suggest", upFront: true },
+      { key: "authorizedBy", label: "Work Related Officer Name", type: "text", combo: "suggest", suggestEstateStaff: true, upFront: true },
       // More details
       { key: "workDetails", label: "Work Details", type: "textarea" },
       { key: "estate", label: "Estate", type: "text" },
@@ -758,7 +760,7 @@ export const REGISTERS: RegisterDef[] = [
       // Contract book: only areas typed before (no A / B / C Block)
       { key: "workArea", label: "Work Location", type: "text", combo: "suggest", upFront: true },
       // Not the faculty list: names typed before in this book are suggested
-      { key: "authorizedBy", label: "Work Related Officer Name", type: "text", combo: "suggest", upFront: true },
+      { key: "authorizedBy", label: "Work Related Officer Name", type: "text", combo: "suggest", suggestEstateStaff: true, upFront: true },
       // More details
       { key: "workDetails", label: "Work Details", type: "textarea" },
       { key: "estate", label: "Estate", type: "text" },

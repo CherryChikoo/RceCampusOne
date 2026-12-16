@@ -1729,6 +1729,7 @@ export const te: Record<string, string> = {
   "Verified by Civil Engineer": "సివిల్ ఇంజనీర్ వెరిఫై చేశారు",
   "Verified by Admin": "అడ్మిన్ వెరిఫై చేశారు",
   "Civil Engineer": "సివిల్ ఇంజనీర్",
+  "Civil Supervisor": "సివిల్ సూపర్‌వైజర్",
   "Checks every estate book, fills in details, attaches bills and marks them paid.": "అన్ని ఎస్టేట్ పుస్తకాలను తనిఖీ చేస్తారు, వివరాలు నింపుతారు, బిల్లులు జతచేసి చెల్లించినట్లు గుర్తిస్తారు.",
   "Civil Engineers": "సివిల్ ఇంజనీర్లు",
   "Bills": "బిల్లులు",
