@@ -191,7 +191,7 @@ async function connect(name: string) {
       scheduleRetry(name);
       return;
     }
-    if (c.channel || !c.active || chans.get(name) !== c) return;
+    if (c.channel || !c.active || idleDropped || chans.get(name) !== c) return;
     let joined = false;
     const joinStartedAt = Date.now();
     const ch = client.channel(name, { config: { private: true } });
@@ -247,22 +247,25 @@ function mustStayLive(): boolean {
   return false;
 }
 
-function armIdle() {
+/** delay: by default what is left of the 10 minutes since the last touch */
+function armIdle(delay?: number) {
   if (idleTimer) clearTimeout(idleTimer);
-  idleTimer = setTimeout(onIdle, Math.max(1_000, IDLE_DISCONNECT_MS - (Date.now() - lastActive)));
+  idleTimer = setTimeout(onIdle, delay ?? Math.max(1_000, IDLE_DISCONNECT_MS - (Date.now() - lastActive)));
 }
 
 function onIdle() {
   idleTimer = null;
   if (!chans.size) return;
-  if (Date.now() - lastActive < IDLE_DISCONNECT_MS || mustStayLive()) return armIdle();
-  // (A hidden tab is closed by the visibility timer already)
-  if (document.visibilityState !== "visible") return armIdle();
+  if (Date.now() - lastActive < IDLE_DISCONNECT_MS) return armIdle();
+  // Gate screens / a watched pass, or a hidden tab (closed by the visibility timer): look again in
+  // 10 minutes (not every second — these screens stay open all day)
+  if (mustStayLive() || document.visibilityState !== "visible") return armIdle(IDLE_DISCONNECT_MS);
   idleDropped = true;
   for (const c of chans.values()) {
-    if (!c.channel) continue;
-    disconnect(c);
+    if (!c.active) continue;
+    // Also those still joining or waiting to retry: all refresh once when the screen is touched
     c.dropped = true;
+    if (c.channel) disconnect(c);
   }
 }
 
@@ -349,8 +352,11 @@ function listen(name: string, listener: Listener, onStatus?: (live: boolean) => 
     if (keep) chan.keepAlive--;
     if (onStatus) chan.statusListeners.delete(onStatus);
     if (chan.listeners.size) {
-      // Only passive listeners left: they don't keep the connection open
-      if (!chan.active) disconnect(chan);
+      // Only passive listeners left: they don't keep the connection open (a refresh when it opens again)
+      if (!chan.active && chan.channel) {
+        disconnect(chan);
+        chan.dropped = true;
+      }
       return;
     }
     disconnect(chan);
