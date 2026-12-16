@@ -275,10 +275,10 @@ export function CoolieListTile() {
           rememberOpenedRegister("COOLIE_LIST");
           setChoice(true);
         }}
-        className="flex h-full min-h-[8.5rem] flex-col gap-2 rounded-3xl border-[1.5px] border-teal-500/35 bg-gradient-to-b from-white to-teal-50/60 p-3.5 shadow-card transition-[background-color,transform] hover:bg-zinc-950 active:scale-[0.98]"
+        className="flex h-full min-h-[8.5rem] flex-col gap-2 rounded-3xl border-2 border-teal-500/70 bg-gradient-to-b from-teal-50/70 to-teal-100/60 p-3.5 shadow-[0_12px_26px_-16px_rgba(13,148,136,0.65)] ring-4 ring-teal-500/[0.07] transition-[background-color,transform] hover:from-teal-50 hover:to-teal-100 active:scale-[0.98]"
       >
-        {/* The same card as the other Security registers, in teal (people, not a book) */}
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-500/15 text-teal-700">
+        {/* The same card size as the Security registers, in teal with its own strong border (people, not a book) */}
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-teal-500 to-teal-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_6px_14px_-8px_rgba(13,148,136,0.8)]">
           <Users className="h-6 w-6" aria-hidden="true" />
         </span>
         <span className="text-balance break-words text-base font-bold leading-snug text-zinc-100 [hyphens:manual] sm:text-lg">{t("Coolie details")}</span>
