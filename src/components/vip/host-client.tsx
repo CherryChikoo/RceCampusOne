@@ -700,76 +700,92 @@ function AccessCard() {
   };
 
   return (
-    <Card className="p-4 sm:p-5">
-      <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-orange-500">
+    <Card className="overflow-hidden p-0">
+      {/* Gold header, like the VIP details */}
+      <div className="flex items-center gap-3 border-b border-[#ecdcae] bg-gradient-to-r from-[#fdf6e3] to-white px-4 py-4 sm:px-6">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#f0d27a] to-[#b8902f] text-[#1d1606] shadow-sm">
           <UserPlus className="h-5 w-5" />
         </span>
-        <div className="min-w-0">
-          <p className="text-base font-semibold text-zinc-100">{t("Who can add VIP guests")}</p>
-          <p className="text-sm text-zinc-400">{t("Directors, Deans and Admin always can. Allow other staff here.")}</p>
+        <div className="min-w-0 flex-1">
+          <p className="text-lg font-semibold text-zinc-100">{t("Who can add VIP guests")}</p>
+          <p className="text-sm text-zinc-500">{t("Directors, Deans and Admin always can. Allow other staff here.")}</p>
         </div>
       </div>
-      {error && <Banner tone="error" onClose={() => setError(null)} className="mt-3">{error}</Banner>}
-      <div className="mt-4">
-        <SearchBox value={q} onChange={setQ} placeholder={t("Search staff by name or email…")} />
-        {needle.trim() && (
-          <ul className="mt-2 divide-y divide-zinc-900 overflow-hidden rounded-2xl border border-zinc-800 bg-white">
-            {found.loading && !options.length ? (
-              <li className="px-4 py-3 text-sm text-zinc-500">{t("Searching…")}</li>
-            ) : options.length === 0 ? (
-              <li className="px-4 py-3 text-sm text-zinc-500">{t("No staff found")}</li>
+      {error && <Banner tone="error" onClose={() => setError(null)} className="mx-4 mt-4 sm:mx-6">{error}</Banner>}
+      <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-2 lg:gap-8">
+        {/* Left: find staff and allow them */}
+        <section className="min-w-0 space-y-3">
+          <p className="text-sm font-semibold uppercase tracking-[0.08em] text-zinc-500">{t("Allow staff")}</p>
+          <SearchBox value={q} onChange={setQ} placeholder={t("Search staff by name or email…")} />
+          {needle.trim() ? (
+            <ul className="divide-y divide-zinc-800 overflow-hidden rounded-2xl border border-zinc-800 bg-white">
+              {found.loading && !options.length ? (
+                <li className="px-4 py-3 text-sm text-zinc-500">{t("Searching…")}</li>
+              ) : options.length === 0 ? (
+                <li className="px-4 py-3 text-sm text-zinc-500">{t("No staff found")}</li>
+              ) : (
+                options.map((p) => (
+                  <li key={p.id} className="flex items-center gap-3 px-4 py-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-500/10 text-sm font-semibold text-orange-600">(p.name || "?").replace(/^(dr|prof|mr|mrs|ms)\.?\s+/i, "").charAt(0).toUpperCase()</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-zinc-100">{p.name}</span>
+                      <span className="block truncate text-xs text-zinc-500">{p.title}</span>
+                    </span>
+                    <Button size="sm" loading={busy === p.id} onClick={() => void change(p.id, true)} className="h-9">
+                      <Plus className="h-3.5 w-3.5" />
+                      {t("Allow")}
+                    </Button>
+                  </li>
+                ))
+              )}
+            </ul>
+          ) : (
+            <p className="rounded-2xl border border-dashed border-zinc-700 px-4 py-6 text-center text-sm text-zinc-500">{t("Type a name or email to find staff.")}</p>
+          )}
+        </section>
+
+        {/* Right: who can add now */}
+        <section className="min-w-0 space-y-5">
+          <div className="space-y-2">
+            <p className="text-sm font-semibold uppercase tracking-[0.08em] text-zinc-500">{t("Always allowed")}</p>
+            <div className="grid grid-cols-3 gap-2">
+              {[t("Directors"), t("Deans"), t("Admin")].map((r) => (
+                <span key={r} className="flex min-w-0 flex-col items-center gap-1 rounded-2xl border border-[#ecdcae] bg-[#fdf8ea] px-2 py-3 text-center">
+                  <Crown className="h-5 w-5 text-[#b08a2e]" />
+                  <span className="w-full truncate text-sm font-semibold text-zinc-100">{r}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2">
+            <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.08em] text-zinc-500">
+              {t("Allowed by Admin")}
+              <span className="rounded-full bg-zinc-950 px-2 py-0.5 text-xs tabular-nums normal-case tracking-normal text-zinc-300">{people.length}</span>
+            </p>
+            {people.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-zinc-700 px-4 py-6 text-center text-sm text-zinc-500">
+                {list.loading ? t("Loading…") : t("No other staff allowed yet. Search to allow someone.")}
+              </p>
             ) : (
-              options.map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-zinc-100">{p.name}</span>
-                    <span className="block truncate text-xs text-zinc-500">{p.title}</span>
-                  </span>
-                  <Button size="sm" variant="outline" loading={busy === p.id} onClick={() => void change(p.id, true)} className="h-9">
-                    <Plus className="h-3.5 w-3.5" />
-                    {t("Allow")}
-                  </Button>
-                </li>
-              ))
+              <ul className="divide-y divide-zinc-800 overflow-hidden rounded-2xl border border-zinc-800 bg-white">
+                {people.map((p) => (
+                  <li key={p.id} className="flex items-center gap-3 px-4 py-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#fbf1d6] to-[#f1dfae] text-sm font-semibold text-[#7a5600]">(p.name || "?").replace(/^(dr|prof|mr|mrs|ms)\.?\s+/i, "").charAt(0).toUpperCase()</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-zinc-100">{p.name}</span>
+                      {p.title && <span className="block truncate text-xs text-zinc-500">{p.title}</span>}
+                    </span>
+                    <Button size="sm" variant="outline" loading={busy === p.id} onClick={() => void change(p.id, false)} className="h-9 text-red-600 hover:text-red-700">
+                      <X className="h-3.5 w-3.5" />
+                      {t("Remove")}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
             )}
-          </ul>
-        )}
+          </div>
+        </section>
       </div>
-      <div className="mt-5 border-t border-zinc-800 pt-4">
-        <p className="text-[13px] font-semibold text-zinc-300">{t("Always allowed")}</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {[t("Directors"), t("Deans"), t("Admin")].map((r) => (
-            <span key={r} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-zinc-950 px-3.5 text-sm font-medium text-zinc-300">
-              <Crown className="h-3.5 w-3.5 text-[#b08a2e]" />
-              {r}
-            </span>
-          ))}
-        </div>
-        <p className="mt-4 text-[13px] font-semibold text-zinc-300">
-          {t("Allowed by Admin")} <span className="font-normal text-zinc-500">· {people.length}</span>
-        </p>
-        {people.length === 0 && <p className="mt-2 text-sm text-zinc-500">{list.loading ? t("Loading…") : t("No other staff allowed yet. Search above to allow someone.")}</p>}
-      </div>
-      {people.length > 0 && (
-        <ul className="mt-2 flex flex-wrap gap-2">
-          {people.map((p) => (
-            <li key={p.id} className="inline-flex h-10 max-w-full items-center gap-2 rounded-full border border-[#e6cf91] bg-[#fdf8ea] pl-4 pr-1.5 text-sm">
-              <span className="min-w-0 truncate font-semibold text-zinc-100">{p.name}</span>
-              {p.title && <span className="hidden truncate text-zinc-500 sm:inline">· {p.title}</span>}
-              <button
-                type="button"
-                aria-label={`${t("Remove")} ${p.name}`}
-                disabled={busy === p.id}
-                onClick={() => void change(p.id, false)}
-                className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:bg-white hover:text-red-600 disabled:opacity-50"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
     </Card>
   );
 }
