@@ -582,10 +582,12 @@ model VisitPass {
   registerEntry   RegisterEntry? @relation(fields: [registerEntryId], references: [id], onDelete: Cascade)
   /// Register key for register records (e.g. "ADMISSION"), else "VISITORS"
   register        String
-  /// The faculty / staff member being met
-  hostProfileId   String         @map("host_profile_id")
-  host            Profile        @relation("VisitPassHost", fields: [hostProfileId], references: [id], onDelete: Cascade)
+  /// The faculty / staff member being met (empty for a "whole department" request until someone claims it)
+  hostProfileId   String?        @map("host_profile_id")
+  host            Profile?       @relation("VisitPassHost", fields: [hostProfileId], references: [id], onDelete: Cascade)
   hostName        String         @map("host_name")
+  /// Department short code ("CSE") when the visitor did not know whom to meet; null for a named host
+  department      String?        @map("department")
   visitorName     String         @map("visitor_name")
   visitorPhone    String?        @map("visitor_phone")
   purpose         String?
@@ -610,6 +612,7 @@ model VisitPass {
   createdAt       DateTime       @default(now()) @map("created_at")
 
   @@index([hostProfileId, createdAt(sort: Desc)])
+  @@index([department, createdAt(sort: Desc)])
   @@index([status, createdAt(sort: Desc)])
   @@map("visit_passes")
 }

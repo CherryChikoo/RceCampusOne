@@ -81,6 +81,11 @@ function VisitCard({ v, onAttend }: { v: ReceptionVisit; onAttend?: (v: Receptio
               {v.hostName}
               {v.hostDepartment ? <span className="font-normal text-zinc-400"> · {v.hostDepartment}</span> : null}
             </dd>
+            {v.deptRequest && (
+              <span className="mt-1 inline-flex max-w-full items-center rounded-full bg-violet-500/10 px-2.5 py-0.5 text-xs font-semibold text-violet-800 ring-1 ring-violet-500/30">
+                {v.deptRequest} · {t("Department request")}
+              </span>
+            )}
           </div>
           <div>
             <dt className="text-xs font-semibold text-zinc-400 sm:text-sm">{t("In")}</dt>

@@ -46,7 +46,7 @@ const VISITOR_DRAFT_KEY = "gatepass:visitor-draft";
 const VISITOR_DRAFT_MAX_AGE_MS = 12 * 60 * 60_000;
 // Nothing chosen at first: the guard picks "Coming for", then the rest of the form shows
 const EMPTY_VISITOR = {
-  comingFor: "", name: "", phone: "", address: "", vehicleNumber: "", detail: "", hostProfileId: "", visitingStudent: "",
+  comingFor: "", name: "", phone: "", address: "", vehicleNumber: "", detail: "", hostProfileId: "", hostDepartment: "", visitingStudent: "",
 };
 type VisitorDraft = { formData: typeof EMPTY_VISITOR; onFoot: boolean; at: number };
 
@@ -291,7 +291,7 @@ export function OutsidersClient() {
     };
     if (!isComingFor(formData.comingFor)) return stop("Choose what they are coming for");
     const coming = formData.comingFor;
-    const comingOpts = { detail: formData.detail, hostProfileId: formData.hostProfileId, student: formData.visitingStudent };
+    const comingOpts = { detail: formData.detail, hostProfileId: formData.hostProfileId, hostDepartment: formData.hostDepartment, student: formData.visitingStudent };
     const missingComing = missingComingForDetail(coming, comingOpts);
     if (missingComing) return stop(missingComing);
     if (!formData.name.trim()) return stop("Enter the full name");
@@ -305,6 +305,7 @@ export function OutsidersClient() {
         address: formData.address.trim(),
         vehicleNumber: onFoot ? "On foot" : formData.vehicleNumber.trim(),
         ...comingForFields(coming, comingOpts),
+        hostDepartment: formData.hostProfileId ? "" : formData.hostDepartment,
       }], 20_000);
       
       if (result.success) {
@@ -435,7 +436,7 @@ export function OutsidersClient() {
     !!comingFor && (!isParent || parentPicked || parentTyping || !!(formData.name.trim() || formData.visitingStudent.trim()));
   const pickComingFor = (value: string) => {
     if (value === formData.comingFor) return;
-    setFormData({ ...formData, comingFor: value, detail: "", hostProfileId: "", visitingStudent: "" });
+    setFormData({ ...formData, comingFor: value, detail: "", hostProfileId: "", hostDepartment: "", visitingStudent: "" });
     setParentPicked(false);
     setParentTyping(false);
     setParentNote(null);
@@ -721,7 +722,9 @@ export function OutsidersClient() {
                           key={`host-${formNonce}`}
                           id="visitor-host"
                           value={formData.hostProfileId}
-                          onChange={(v) => setFormData({ ...formData, hostProfileId: v })}
+                          onChange={(v) => setFormData((f) => ({ ...f, hostProfileId: v, ...(v ? { hostDepartment: "" } : {}) }))}
+                          department={formData.hostDepartment}
+                          onDepartmentChange={(d) => setFormData((f) => ({ ...f, hostDepartment: d, ...(d ? { hostProfileId: "" } : {}) }))}
                         />
                       </div>
                     )}
@@ -743,7 +746,9 @@ export function OutsidersClient() {
                           key={`host-other-${formNonce}`}
                           id="visitor-host-other"
                           value={formData.hostProfileId}
-                          onChange={(v) => setFormData({ ...formData, hostProfileId: v })}
+                          onChange={(v) => setFormData((f) => ({ ...f, hostProfileId: v, ...(v ? { hostDepartment: "" } : {}) }))}
+                          department={formData.hostDepartment}
+                          onDepartmentChange={(d) => setFormData((f) => ({ ...f, hostDepartment: d, ...(d ? { hostProfileId: "" } : {}) }))}
                         />
                       </div>
                     )}

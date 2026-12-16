@@ -388,6 +388,7 @@ export async function createRegisterEntry(registerKey: string, payload: RawPaylo
         const v = def.visitHost;
         const text = (k?: string) => (k && typeof result.data[k] === "string" ? String(result.data[k]).trim() : "") || null;
         await tx.visitPass.create({
+          select: { id: true },
           data: {
             registerEntryId: created.id,
             register: def.key,

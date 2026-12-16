@@ -12,6 +12,9 @@ import { prisma } from "@/lib/db/prisma";
 import { requireRole } from "@/lib/auth/helpers";
 import { createSignedPhotoUrls } from "@/lib/storage/storage-admin";
 import { HOST_ROLES, notifyHost } from "@/lib/visits/passes";
+import { PICK_ROLES, ensureVisitDepartment } from "@/lib/visits/department";
+import { listedDepartmentCode } from "@/lib/constants";
+import { notifyDepartmentVisits } from "@/lib/realtime/notify";
 import { istDateString, istDayRangeFromParam, parseDateParam } from "@/lib/time/ist";
 
 const ROLE_TITLE: Record<string, string> = {
@@ -33,7 +36,8 @@ export type VisitHostOption = { id: string; name: string; title: string; departm
 export async function getVisitHostOptions(): Promise<VisitHostOption[]> {
   await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR");
   const people = await prisma.profile.findMany({
-    where: { active: true, role: { in: [...HOST_ROLES] } },
+    // Admin accounts are never picked to be met
+    where: { active: true, role: { in: [...PICK_ROLES] } },
     select: {
       id: true,
       name: true,
@@ -64,6 +68,14 @@ export type MyVisit = {
   vehicleNumber: string | null;
   photoUrl: string | null;
   status: "INSIDE" | "MET" | "EXITED";
+  /** Department short code when the visitor did not know whom to meet (the visit is for the whole department) */
+  department: string | null;
+  /** Who is met: the host's name, or "CSE department" until someone presses "I met them" */
+  hostName: string;
+  /** A department visit nobody has claimed yet, still inside: "I met them" is offered */
+  claimable: boolean;
+  /** A department visit I (or a colleague) claimed: whether it was me */
+  mine: boolean;
   arrivedAt: string;
   metAt: string | null;
   exitedAt: string | null;
@@ -100,7 +112,13 @@ export async function listMyVisits(params?: { view?: "here" | "day"; date?: stri
   const view = params?.view === "day" ? "day" : "here";
   const page = Math.max(1, Math.floor(Number(params?.page) || 1));
   const day = istDayRangeFromParam(parseDateParam(params?.date) ?? istDateString());
-  const mine = { hostProfileId: user.profileId };
+  // My own visits, plus (once the columns exist) the department requests of my department
+  const [, fac] = await Promise.all([
+    ensureVisitDepartment(),
+    prisma.faculty.findUnique({ where: { profileId: user.profileId }, select: { department: true } }),
+  ]);
+  const myDept = listedDepartmentCode(fac?.department);
+  const mine = myDept ? { OR: [{ hostProfileId: user.profileId }, { department: myDept }] } : { hostProfileId: user.profileId };
   // "All dates": the day view with an empty date
   const allDates = view === "day" && params?.date === "";
   const where =
@@ -118,7 +136,7 @@ export async function listMyVisits(params?: { view?: "here" | "day"; date?: stri
       take: MY_VISITS_PAGE_SIZE,
       select: {
         id: true, register: true, visitorName: true, visitorPhone: true, purpose: true, status: true,
-        createdAt: true, metAt: true, exitedAt: true, exitMethod: true,
+        hostProfileId: true, hostName: true, department: true, createdAt: true, metAt: true, exitedAt: true, exitMethod: true,
         // The code goes only to the host it belongs to (the query above is limited to hostProfileId = me)
         code: true, receptionOutcome: true, receptionNote: true, receptionByName: true, receptionAt: true,
         outsider: { select: { category: true, vehicleNumber: true, photoUrl: true } },
@@ -139,11 +157,16 @@ export async function listMyVisits(params?: { view?: "here" | "day"; date?: stri
       vehicleNumber: r.outsider?.vehicleNumber ?? null,
       photoUrl: r.outsider?.photoUrl ? photos.get(r.outsider.photoUrl) ?? null : null,
       status: (r.status === "MET" || r.status === "EXITED" ? r.status : "INSIDE") as MyVisit["status"],
+      department: r.department,
+      hostName: r.hostName,
+      claimable: !!r.department && !r.hostProfileId && r.status === "INSIDE",
+      mine: r.hostProfileId === user.profileId,
       arrivedAt: r.createdAt.toISOString(),
       metAt: r.metAt?.toISOString() ?? null,
       exitedAt: r.exitedAt?.toISOString() ?? null,
       exitMethod: r.exitMethod,
-      code: r.status !== "EXITED" && r.code ? r.code : null,
+      // Only to the one who is met: not for an unclaimed department visit, nor one a colleague claimed
+      code: r.hostProfileId === user.profileId && r.status !== "EXITED" && r.code ? r.code : null,
       receptionOutcome: r.receptionOutcome,
       receptionNote: r.receptionNote,
       receptionByName: r.receptionByName,
@@ -172,4 +195,41 @@ export async function markVisitMet(id: string) {
   void notifyHost(user.profileId);
   notifyLive(pass.register === "VISITORS" ? "visitors" : `reg:${pass.register}`);
   return { success: true };
+}
+
+/**
+ * "I met them" on a department request (the visitor did not know whom to meet): the first person of that
+ * department to press it becomes the host (status Meeting completed) and gets the exit code to give the visitor.
+ * Atomic: only one person can claim it; the others are told who did.
+ */
+export async function claimVisit(id: string) {
+  const user = await requireRole(...HOST_ROLES);
+  if (typeof id !== "string" || !id) return { error: "Visit not found" };
+  const [, fac] = await Promise.all([
+    ensureVisitDepartment(),
+    prisma.faculty.findUnique({ where: { profileId: user.profileId }, select: { department: true } }),
+  ]);
+  const pass = await prisma.visitPass.findUnique({
+    where: { id },
+    select: { register: true, status: true, department: true, hostProfileId: true, hostName: true, code: true },
+  });
+  if (!pass || !pass.department) return { error: "Visit not found" };
+  if (listedDepartmentCode(fac?.department) !== pass.department) return { error: "This visit is for another department." };
+  if (pass.hostProfileId) {
+    return pass.hostProfileId === user.profileId ? { success: true as const, code: pass.code || null } : { error: "Already met by {name}", alreadyBy: pass.hostName };
+  }
+  if (pass.status !== "INSIDE") return { error: "This visit was already updated." };
+  const done = await prisma.visitPass.updateMany({
+    where: { id, hostProfileId: null, status: "INSIDE", department: pass.department },
+    data: { hostProfileId: user.profileId, hostName: user.name, status: "MET", metAt: new Date() },
+  });
+  if (done.count !== 1) {
+    const now = await prisma.visitPass.findUnique({ where: { id }, select: { hostName: true, hostProfileId: true } });
+    return now?.hostProfileId && now.hostProfileId !== user.profileId
+      ? { error: "Already met by {name}", alreadyBy: now.hostName }
+      : { error: "This visit was already updated." };
+  }
+  notifyDepartmentVisits(pass.department);
+  notifyLive(pass.register === "VISITORS" ? "visitors" : `reg:${pass.register}`, "reception");
+  return { success: true as const, code: pass.code || null };
 }

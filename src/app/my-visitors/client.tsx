@@ -16,7 +16,7 @@ import { dt, RowActions, IconAction } from "@/components/ui/data-table";
 import { cn, formatDateTime, formatTime } from "@/lib/utils";
 import { useT } from "@/components/providers/language-provider";
 import { useOwnLive } from "@/lib/realtime/live";
-import { markVisitMet, type MyVisit, type MyVisitsPage } from "@/server/actions/visits";
+import { claimVisit, markVisitMet, type MyVisit, type MyVisitsPage } from "@/server/actions/visits";
 import { callGate } from "@/lib/gate-call";
 import { useGateData } from "@/lib/gate-cache";
 import { ToolbarDate } from "@/components/ui/search-box";
@@ -101,6 +101,43 @@ function CompleteButton({ busy, onClick, className }: { busy: boolean; onClick: 
   );
 }
 
+/** The button for a department request nobody has met yet: the first to press it becomes the host and gets the exit code */
+function ClaimButton({ busy, onClick, className }: { busy: boolean; onClick: () => void; className?: string }) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busy}
+      className={cn(
+        "inline-flex h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] px-5 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] hover:brightness-105 disabled:opacity-60",
+        className
+      )}
+    >
+      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+      {t("I met them")}
+    </button>
+  );
+}
+
+/** "CSE department" (violet) for a department request, and who met them once someone did */
+function DepartmentChips({ v }: { v: MyVisit }) {
+  const t = useT();
+  if (!v.department) return null;
+  return (
+    <>
+      <span className="inline-flex max-w-full items-center rounded-full bg-violet-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-violet-800 ring-1 ring-violet-500/30">
+        {t("{dept} department", { dept: v.department })}
+      </span>
+      {!v.claimable && !v.mine && (
+        <span className="inline-flex max-w-full items-center rounded-full bg-zinc-900 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-300 border border-zinc-800">
+          {t("Met by {name}", { name: v.hostName })}
+        </span>
+      )}
+    </>
+  );
+}
+
 function ReceptionChip() {
   const t = useT();
   return (
@@ -149,6 +186,28 @@ export function MyVisitorsClient() {
       setBusyId(null);
     }
   }
+
+  async function claim(id: string) {
+    setBusyId(id);
+    setError(null);
+    try {
+      const res = await claimVisit(id);
+      if ("error" in res && res.error) setError("alreadyBy" in res && res.alreadyBy ? t(res.error, { name: res.alreadyBy }) : t(res.error));
+      await reload();
+    } catch {
+      setError("Could not update. Please try again.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  /** The button a visit still inside offers: "I met them" for an unclaimed department request, else "Meeting completed" (older passes) */
+  const actionButton = (v: MyVisit, className: string) =>
+    v.claimable ? (
+      <ClaimButton busy={busyId === v.id} onClick={() => claim(v.id)} className={className} />
+    ) : (
+      <CompleteButton busy={busyId === v.id} onClick={() => done(v.id)} className={className} />
+    );
 
   /** Everything about the visit, shown when its row is opened: three tiles (visitor, visit, meeting) */
   const details = (v: MyVisit) => {
@@ -212,7 +271,7 @@ export function MyVisitorsClient() {
           {v.code ? (
             <CodeTile code={v.code} />
           ) : v.status === "INSIDE" ? (
-            <CompleteButton busy={busyId === v.id} onClick={() => done(v.id)} className="w-full" />
+            actionButton(v, "w-full")
           ) : v.status === "MET" ? (
             <p className="flex items-center gap-1.5 text-sm font-medium text-emerald-600">
               <CheckCircle2 className="h-4 w-4" /> {t("Meeting completed")}
@@ -308,6 +367,7 @@ export function MyVisitorsClient() {
                           </span>
                           <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                             <StatusChip v={v} />
+                            <DepartmentChips v={v} />
                             {v.receptionAt && <ReceptionChip />}
                           </span>
                         </span>
@@ -319,9 +379,7 @@ export function MyVisitorsClient() {
                         </div>
                       ) : (
                         v.status === "INSIDE" && (
-                          <div className="px-4 pb-3.5">
-                            <CompleteButton busy={busyId === v.id} onClick={() => done(v.id)} className="w-full" />
-                          </div>
+                          <div className="px-4 pb-3.5">{actionButton(v, "w-full")}</div>
                         )
                       )}
                       <Collapse open={open} lite>
@@ -381,6 +439,7 @@ export function MyVisitorsClient() {
                             <td className={dt.td}>
                               <span className="flex flex-wrap items-center gap-1.5">
                                 <StatusChip v={v} />
+                                <DepartmentChips v={v} />
                                 {v.receptionAt && <ReceptionChip />}
                               </span>
                             </td>
@@ -389,7 +448,7 @@ export function MyVisitorsClient() {
                             </td>
                             <td className={dt.td} onClick={(e) => e.stopPropagation()}>
                               {v.status === "INSIDE" && !v.code ? (
-                                <CompleteButton busy={busyId === v.id} onClick={() => done(v.id)} className="h-10 px-4" />
+                                actionButton(v, "h-10 px-4")
                               ) : (
                                 <span className="text-xs text-zinc-500 tabular-nums">{v.exitedAt ? formatDateTime(v.exitedAt) : "—"}</span>
                               )}

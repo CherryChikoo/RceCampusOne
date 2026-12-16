@@ -1470,6 +1470,18 @@ export const te: Record<string, string> = {
   "Choose what you are coming for": "ఎందుకు వచ్చారో ఎంచుకోండి",
   "Choose what they are coming for": "ఎందుకు వచ్చారో ఎంచుకోండి",
   "Select the faculty member": "అధ్యాపకులను ఎంచుకోండి",
+  // Department visits: the visitor does not know whom to meet
+  "Don't know whom to meet? Choose the department": "ఎవరిని కలవాలో తెలియదా? విభాగాన్ని ఎంచుకోండి",
+  "Choose a person instead": "బదులుగా వ్యక్తిని ఎంచుకోండి",
+  "Choose the department": "విభాగాన్ని ఎంచుకోండి",
+  "Choose the department from the list": "జాబితా నుండి విభాగాన్ని ఎంచుకోండి",
+  "Select the faculty member or the department": "అధ్యాపకులను లేదా విభాగాన్ని ఎంచుకోండి",
+  "I met them": "వారిని కలిశాను",
+  "Department request": "విభాగం అభ్యర్థన",
+  "{dept} department": "{dept} విభాగం",
+  "Met by {name}": "{name} కలిశారు",
+  "Already met by {name}": "{name} ఇప్పటికే కలిశారు",
+  "This visit is for another department.": "ఈ సందర్శన మరొక విభాగానికి సంబంధించినది.",
   "Enter the address or company": "చిరునామా లేదా కంపెనీ నమోదు చేయండి",
   // Visitor categories (Security's "Type it myself" form; shared rules)
   "Choose the category": "వర్గం ఎంచుకోండి",

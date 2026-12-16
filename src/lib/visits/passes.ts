@@ -102,7 +102,7 @@ export async function checkVisitExit(
   const code = typeof input.code === "string" ? input.code.replace(/\D/g, "") : "";
   if (code.length !== 4) return fail("Enter the 4-digit exit code.");
   if (!sameCode(code, pass.code)) {
-    await db.visitPass.update({ where: { id: pass.id }, data: { attempts: { increment: 1 } } });
+    await db.visitPass.update({ where: { id: pass.id }, data: { attempts: { increment: 1 } }, select: { id: true } });
     const left = triesLeft - 1;
     // Fixed phrases (translated on screen); the screen adds how many tries are left
     return fail(left > 0 ? "Wrong code." : "Wrong code. The code is now locked: Head Security can let the visitor out with a reason.", left);
@@ -117,6 +117,7 @@ export const PASS_EXIT_SELECT = { id: true, code: true, status: true, attempts: 
 export async function closeVisitPass(db: Db, check: Extract<VisitExitResult, { ok: true }>, user: AuthUser) {
   if (!check.passId) return;
   await db.visitPass.update({
+    select: { id: true },
     where: { id: check.passId },
     data: {
       status: "EXITED",

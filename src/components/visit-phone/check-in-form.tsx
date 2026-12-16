@@ -31,7 +31,7 @@ import { Input } from "@/components/ui/input";
 import { ThemedSelect } from "@/components/ui/themed-select";
 import { DepartmentSelect } from "@/components/ui/department-select";
 import { REGISTER_BY_KEY, type EntryRegister, type FieldDef } from "@/lib/registers/definitions";
-import { DEPARTMENTS, PATTERNS, departmentLabel, listedDepartmentCode } from "@/lib/constants";
+import { DEPARTMENTS, PATTERNS, departmentBadgeClass, departmentLabel, listedDepartmentCode } from "@/lib/constants";
 import { cn, upperLatin } from "@/lib/utils";
 import { QuickValueChips } from "@/components/registers/quick-values";
 import {
@@ -92,8 +92,17 @@ const EMPTY_VISITORS: VisitorsValues = {
 };
 
 /** Who the visitor came for: a faculty / staff member (they give the exit code), or nobody specific */
-type Meeting = { kind: "" | "HOST" | "NONE"; hostGroup: string; hostId: string };
-const EMPTY_MEETING: Meeting = { kind: "", hostGroup: "", hostId: "" };
+type Meeting = {
+  kind: "" | "HOST" | "NONE";
+  hostGroup: string;
+  hostId: string;
+  /** "Don't know whom to meet": the department list is shown instead of the names, and `dept` (short code) is what was picked */
+  byDept?: boolean;
+  dept?: string;
+};
+const EMPTY_MEETING: Meeting = { kind: "", hostGroup: "", hostId: "", byDept: false, dept: "" };
+/** A person or a department is chosen */
+const meetingChosen = (m: Meeting) => !!m.hostId || (!!m.byDept && !!m.dept);
 
 /** A parent: the student found by roll number or name (only what the server may tell the phone) */
 type FoundStudent = VisitStudentMatch;
@@ -291,7 +300,8 @@ export function CheckInForm({ token }: { token: string }) {
         const gone =
           (m.kind !== "" && m.kind !== "HOST" && m.kind !== "NONE") ||
           (m.kind === "HOST" && !!m.hostId && !res.hosts.some((h) => h.id === m.hostId));
-        setMeeting(gone ? EMPTY_MEETING : { kind: m.kind, hostGroup: m.hostGroup, hostId: m.hostId });
+        const deptGone = !!m.dept && !res.hosts.some((h) => listedDepartmentCode(h.department) === m.dept);
+        setMeeting(gone || deptGone ? EMPTY_MEETING : { kind: m.kind, hostGroup: m.hostGroup, hostId: m.hostId, byDept: !!m.byDept, dept: m.dept ?? "" });
         setParent(restoreParent(draft.parent));
       }
       setForm(res);
@@ -392,7 +402,7 @@ export function CheckInForm({ token }: { token: string }) {
   const needsHost = comingFor === "MEETING" || (comingFor === "OTHER" && withFaculty === "YES");
   /** Other work: the Yes / No about a faculty member is answered */
   const otherAnswered = comingFor !== "OTHER" || withFaculty !== "";
-  const showVehicle = !!comingFor && (!isParent || !!parent.who) && otherAnswered && (!needsHost || !!meeting.hostId);
+  const showVehicle = !!comingFor && (!isParent || !!parent.who) && otherAnswered && (!needsHost || meetingChosen(meeting));
 
   /** The answer to "How did you come?" (a kept draft: on foot, or a number already typed) */
   const cameByNow: "" | "VEHICLE" | "FOOT" = cameBy || (visitors.onFoot ? "FOOT" : visitors.vehicleNumber.trim() ? "VEHICLE" : "");
@@ -401,11 +411,11 @@ export function CheckInForm({ token }: { token: string }) {
   const step1Problem = ((): [string, string] | null => {
     if (!comingFor) return ["Choose what you are coming for", "v-coming"];
     const hostBox = "v-host";
-    if (comingFor === "MEETING" && !meeting.hostId) return ["Select the faculty member", hostBox];
+    if (comingFor === "MEETING" && !meetingChosen(meeting)) return [meeting.byDept ? "Choose the department" : "Select the faculty member", hostBox];
     if (comingFor === "OTHER") {
       if (!visitors.detail.trim()) return ["Type the work", "v-detail"];
       if (!withFaculty) return ["Tell us if the work is with a faculty member", "v-with-faculty"];
-      if (withFaculty === "YES" && !meeting.hostId) return ["Select the faculty member", hostBox];
+      if (withFaculty === "YES" && !meetingChosen(meeting)) return [meeting.byDept ? "Choose the department" : "Select the faculty member", hostBox];
     }
     if (isParent) {
       if (!parent.found && !parentTyping) return ["Enter the student's roll number or name and tap Find", "v-roll"];
@@ -483,6 +493,7 @@ export function CheckInForm({ token }: { token: string }) {
     let data: Record<string, unknown>;
     let typedName: string;
     let host: VisitHost | undefined;
+    let dept = "";
     if (isVisitors) {
       if (!comingFor) return fail("Choose what you are coming for", "v-coming");
       if (!cameByNow) return fail("Tell us how you came", "v-came-by");
@@ -517,12 +528,13 @@ export function CheckInForm({ token }: { token: string }) {
         };
         typedName = typing ? typed.name : parent.found?.studentName ?? "";
       } else {
-        host = needsHost ? hosts.find((h) => h.id === meeting.hostId) : undefined;
+        host = needsHost && !meeting.byDept ? hosts.find((h) => h.id === meeting.hostId) : undefined;
+        dept = needsHost && meeting.byDept ? meeting.dept ?? "" : "";
         if (comingFor === "OTHER" && !withFaculty) return fail("Tell us if the work is with a faculty member", "v-with-faculty");
-        if (comingFor === "OTHER" && withFaculty === "YES" && !host) return fail("Select the faculty member", "v-host");
+        if (comingFor === "OTHER" && withFaculty === "YES" && !host && !dept) return fail(meeting.byDept ? "Choose the department" : "Select the faculty member", "v-host");
         const typedMissing = checkTyped();
         if (typedMissing) return fail(...typedMissing);
-        const missing = missingComingForDetail(comingFor, { detail, hostProfileId: host?.id });
+        const missing = missingComingForDetail(comingFor, { detail, hostProfileId: host?.id, hostDepartment: dept });
         if (missing) return fail(missing, comingFor === "MEETING" ? ("v-host") : "v-detail");
         const f = comingForFields(comingFor, { detail, hostProfileId: host?.id });
         data = { comingFor, detail, hostProfileId: f.hostProfileId, ...typed, ...vehicle };
@@ -544,7 +556,7 @@ export function CheckInForm({ token }: { token: string }) {
     }
 
     setSending(true);
-    const res = await submitVisit({ t: token, data, ...(host ? { hostProfileId: host.id } : {}) });
+    const res = await submitVisit({ t: token, data, ...(host ? { hostProfileId: host.id } : dept ? { department: dept } : {}) });
     setSending(false);
     if (res.ok) {
       const confirmation: SentVisit = {
@@ -552,7 +564,7 @@ export function CheckInForm({ token }: { token: string }) {
         // A parent found by roll number: the server answers with the student's name
         name: (typeof res.name === "string" && res.name.trim()) || typedName,
         at: typeof res.at === "string" && !Number.isNaN(Date.parse(res.at)) ? res.at : new Date().toISOString(),
-        hostName: host?.name ?? null,
+        hostName: host?.name ?? (dept ? `${dept} department` : null),
         forStudent: res.forStudent === true,
       };
       saveSentVisit(confirmation);
@@ -740,7 +752,7 @@ export function CheckInForm({ token }: { token: string }) {
                                 onClick={() => {
                                   setError(null);
                                   setWithFaculty(v);
-                                  if (v === "NO") setMeeting((m) => ({ ...m, hostGroup: "", hostId: "" }));
+                                  if (v === "NO") setMeeting((m) => ({ ...m, hostGroup: "", hostId: "", byDept: false, dept: "" }));
                                 }}
                                 className={cn(
                                   "h-12 rounded-2xl border-[1.5px] text-base font-semibold transition-colors",
@@ -1186,30 +1198,81 @@ function HostSelect({
   setMeeting,
   hosts,
   kindHost = false,
+  allowDept = true,
 }: {
   meeting: Meeting;
   setMeeting: React.Dispatch<React.SetStateAction<Meeting>>;
   hosts: VisitHost[];
   kindHost?: boolean;
+  /** Offer "Don't know whom to meet? Choose the department" (the Visitors Book only) */
+  allowDept?: boolean;
 }) {
   const t = useT();
+  // Departments that have at least one person to meet, in the usual order
+  const depts = useMemo(() => {
+    const codes = new Set(hosts.map((h) => listedDepartmentCode(h.department)).filter(Boolean));
+    return DEPARTMENTS.filter((d) => codes.has(d.code));
+  }, [hosts]);
+
+  if (meeting.byDept && allowDept) {
+    return (
+      <div className="space-y-2">
+        <ThemedSelect
+          id="v-host"
+          value={meeting.dept ?? ""}
+          clearable
+          onChange={(e) => setMeeting((m) => ({ ...m, ...(kindHost ? { kind: "HOST" as const } : {}), hostGroup: "", hostId: "", byDept: true, dept: e.target.value }))}
+          className={fieldCls}
+        >
+          <option value="">{t("— Select —")}</option>
+          {depts.map((d) => (
+            <option key={d.code} value={d.code} data-badge={d.code} data-badge-class={departmentBadgeClass(d.code)}>
+              {departmentLabel(d, t)}
+            </option>
+          ))}
+        </ThemedSelect>
+        <button
+          type="button"
+          onClick={() => setMeeting((m) => ({ ...m, byDept: false, dept: "" }))}
+          className="min-h-11 text-left text-sm font-semibold text-orange-500 underline-offset-2 hover:underline"
+        >
+          {t("Choose a person instead")}
+        </button>
+      </div>
+    );
+  }
   return (
-    <ThemedSelect
-      id="v-host"
-      value={meeting.hostId}
-      onChange={(e) => {
-        const h = hosts.find((x) => x.id === e.target.value);
-        setMeeting((m) => ({ ...m, ...(kindHost ? { kind: "HOST" as const } : {}), hostGroup: h ? hostGroupKey(h) : "", hostId: e.target.value }));
-      }}
-      className={fieldCls}
-    >
-      <option value="">{t("— Select —")}</option>
-      {hosts.map((h) => (
-        <option key={h.id} value={h.id}>
-          {h.title ? `${h.name} — ${t(h.title)}` : h.name}
-        </option>
-      ))}
-    </ThemedSelect>
+    <div className="space-y-2">
+      <ThemedSelect
+        id="v-host"
+        value={meeting.hostId}
+        clearable
+        onChange={(e) => {
+          const h = hosts.find((x) => x.id === e.target.value);
+          setMeeting((m) => ({ ...m, ...(kindHost ? { kind: "HOST" as const } : {}), hostGroup: h ? hostGroupKey(h) : "", hostId: e.target.value, byDept: false, dept: "" }));
+        }}
+        className={fieldCls}
+      >
+        <option value="">{t("— Select —")}</option>
+        {hosts.map((h) => {
+          const code = listedDepartmentCode(h.department);
+          return (
+            <option key={h.id} value={h.id} {...(code ? { "data-badge": code, "data-badge-class": departmentBadgeClass(code) } : {})}>
+              {h.title ? `${h.name} — ${t(h.title)}` : h.name}
+            </option>
+          );
+        })}
+      </ThemedSelect>
+      {allowDept && depts.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setMeeting((m) => ({ ...m, ...(kindHost ? { kind: "HOST" as const } : {}), hostGroup: "", hostId: "", byDept: true, dept: "" }))}
+          className="min-h-11 text-left text-sm font-semibold text-orange-500 underline-offset-2 hover:underline"
+        >
+          {t("Don't know whom to meet? Choose the department")}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -1262,7 +1325,7 @@ function MeetingChoice({
           <label htmlFor="v-host" className={labelCls}>
             {t("Name")}
           </label>
-          <HostSelect meeting={meeting} setMeeting={setMeeting} hosts={groupHosts} />
+          <HostSelect meeting={meeting} setMeeting={setMeeting} hosts={groupHosts} allowDept={false} />
         </div>
       )}
 

@@ -64,6 +64,7 @@ export function comingForFields(
   comingFor: ComingFor,
   opts: { detail?: string; hostProfileId?: string; student?: string }
 ): { category: VisitorCategory; purpose: string; visitingStudent: string; hostProfileId: string } {
+  // (a department chosen instead of a person is kept apart by the callers: it only matters for the checks below)
   const detail = (opts.detail ?? "").trim();
   switch (comingFor) {
     case "MEETING":
@@ -81,10 +82,10 @@ export function comingForFields(
 /** What is still missing in the simple form (English, translated on screen), or null. */
 export function missingComingForDetail(
   comingFor: unknown,
-  opts: { detail?: string; hostProfileId?: string; student?: string }
+  opts: { detail?: string; hostProfileId?: string; hostDepartment?: string; student?: string }
 ): string | null {
   if (!isComingFor(comingFor)) return "Choose what they are coming for";
-  if (comingFor === "MEETING" && !filled(opts.hostProfileId)) return "Select the faculty member";
+  if (comingFor === "MEETING" && !filled(opts.hostProfileId) && !filled(opts.hostDepartment)) return "Select the faculty member or the department";
   if (comingFor === "PARENT" && !filled(opts.student)) return "Find the student by roll number";
   if (comingFor === "OTHER" && !filled(opts.detail)) return "Type the work";
   return null;
@@ -103,11 +104,12 @@ export function missingVisitorDetail(f: {
   purpose?: unknown;
   visitingStudent?: unknown;
   hostProfileId?: unknown;
+  hostDepartment?: unknown;
 }): string | null {
   if (!isVisitorCategory(f.category)) return "Choose the category";
   if (!filled(f.name)) return "Enter the full name";
   if (!filled(f.phone)) return "Enter the phone number";
-  if (!filled(f.purpose) && !filled(f.visitingStudent) && !filled(f.hostProfileId)) {
+  if (!filled(f.purpose) && !filled(f.visitingStudent) && !filled(f.hostProfileId) && !filled(f.hostDepartment)) {
     return "Enter the purpose of the visit or the person to visit";
   }
   return null;

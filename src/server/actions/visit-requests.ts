@@ -16,6 +16,7 @@ import { notifyLive } from "@/lib/realtime/notify";
 import { createSignedPhotoUrl, isSafeStoragePath } from "@/lib/storage/storage-admin";
 import { generateCheckInToken } from "@/lib/qr/token";
 import { resolveHost } from "@/lib/visits/passes";
+import { departmentHostName } from "@/lib/visits/department";
 import { checkRateLimit } from "@/lib/auth/rate-limiter";
 import { getRegisterAccess } from "@/lib/registers/access";
 import { PARENT_SELECT } from "@/lib/students/parents";
@@ -80,7 +81,7 @@ export async function listArrivals(register: CheckInRegister): Promise<Arrival[]
     name: r.visitorName,
     phone: r.visitorPhone,
     data: (r.data ?? {}) as Record<string, unknown>,
-    hostName: r.host?.name ?? null,
+    hostName: r.host?.name ?? (str((r.data as Record<string, unknown> | null)?.hostDepartment) ? departmentHostName(str((r.data as Record<string, unknown>).hostDepartment)) : null),
     gate: r.gate,
     mine: r.issuedById === user.profileId,
   }));
@@ -203,6 +204,7 @@ export async function acceptArrival(
         gate: req.gate ?? "",
         photoUrl: fix.photoUrl,
         hostProfileId: host?.id ?? "",
+        hostDepartment: host ? "" : str(data.hostDepartment),
       });
       if (!res.success || !res.outsiderId) {
         await unclaim(id);

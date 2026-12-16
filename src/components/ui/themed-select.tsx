@@ -17,7 +17,8 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/components/providers/language-provider";
 import { matchesEveryWord } from "@/lib/search/words";
 
-type Item = { value: string; label: string; disabled: boolean; group?: string };
+/** badge: a small coloured tag after the label (an option's data-badge; data-badge-class sets its colours) */
+type Item = { value: string; label: string; disabled: boolean; group?: string; badge?: string; badgeClass?: string };
 
 /** Plain text of an option's children ("Dr Rao — Faculty") */
 function textOf(node: React.ReactNode): string {
@@ -31,10 +32,10 @@ function textOf(node: React.ReactNode): string {
 function collectItems(children: React.ReactNode, group?: string, out: Item[] = []): Item[] {
   React.Children.forEach(children, (child) => {
     if (!React.isValidElement(child)) return;
-    const props = child.props as { value?: unknown; children?: React.ReactNode; disabled?: boolean; label?: string };
+    const props = child.props as { value?: unknown; children?: React.ReactNode; disabled?: boolean; label?: string; "data-badge"?: string; "data-badge-class"?: string };
     if (child.type === "option") {
       const label = textOf(props.children);
-      out.push({ value: props.value === undefined ? label : String(props.value), label, disabled: !!props.disabled, group });
+      out.push({ value: props.value === undefined ? label : String(props.value), label, disabled: !!props.disabled, group, badge: props["data-badge"] || undefined, badgeClass: props["data-badge-class"] || undefined });
     } else if (child.type === "optgroup") {
       collectItems(props.children, props.label, out);
     } else if (child.type === React.Fragment) {
@@ -49,6 +50,8 @@ export type ThemedSelectProps = Omit<React.SelectHTMLAttributes<HTMLSelectElemen
   defaultValue?: string | number | readonly string[];
   /** Called like a native select's onChange: e.target.value is the picked value */
   onChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void;
+  /** Shows an ✕ in the box once something is picked, to clear it (back to the empty "— Select —" choice) */
+  clearable?: boolean;
 };
 
 const SEARCH_FROM = 12;
@@ -69,6 +72,7 @@ export function ThemedSelect({
   children,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
+  clearable = false,
 }: ThemedSelectProps) {
   const t = useT();
   const items = React.useMemo(() => collectItems(children), [children]);
@@ -76,6 +80,8 @@ export function ThemedSelect({
   const [inner, setInner] = React.useState(() => String(defaultValue ?? items[0]?.value ?? ""));
   const current = controlled ? String(value) : inner;
   const selected = items.find((i) => i.value === current) ?? null;
+  const emptyItem = items.find((i) => i.value === "");
+  const canClear = clearable && !disabled && current !== "" && !!emptyItem;
 
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
@@ -97,7 +103,7 @@ export function ThemedSelect({
   const listId = React.useId();
 
   const q = query.trim().toLowerCase();
-  const shown = q ? items.filter((i) => matchesEveryWord(q, i.label, i.group)) : items;
+  const shown = q ? items.filter((i) => matchesEveryWord(q, i.label, i.group, i.badge)) : items;
 
   const place = React.useCallback(() => {
     const el = triggerRef.current;
@@ -283,7 +289,12 @@ export function ThemedSelect({
                 isSel ? "bg-orange-500/10 font-medium text-orange-500" : i === active ? "bg-zinc-950 text-zinc-100" : "text-zinc-200"
               )}
             >
-              <span className={cn("min-w-0 py-2", item.value === "" && !isSel && "text-zinc-500")}>{item.label}</span>
+              <span className={cn("min-w-0 py-2", item.value === "" && !isSel && "text-zinc-500")}>
+                {item.label}
+                {item.badge && (
+                  <span className={cn("ml-2 inline-flex rounded-full px-2 py-0.5 align-middle text-[11px] font-semibold ring-1 ring-inset", item.badgeClass ?? "bg-zinc-950 text-zinc-500 ring-zinc-800")}>{item.badge}</span>
+                )}
+              </span>
               {isSel && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}
             </li>
           </React.Fragment>
@@ -334,12 +345,24 @@ export function ThemedSelect({
           className,
           // Always the label and the arrow on one line, even if the page passes "block" (from older <select> styles)
           "flex items-center justify-between",
-          open && "border-orange-500/50 ring-4 ring-orange-500/10"
+          open && "border-orange-500/50 ring-4 ring-orange-500/10",
+          canClear && "pr-14"
         )}
       >
         <span className={cn("min-w-0 truncate", placeholder && "text-zinc-500")}>{selected?.label ?? ""}</span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-zinc-500 transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
+      {canClear && emptyItem && (
+        <button
+          type="button"
+          onClick={() => choose(emptyItem)}
+          aria-label={t("Clear")}
+          title={t("Clear")}
+          className="absolute right-9 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-zinc-950 text-zinc-500 transition-colors hover:bg-red-50 hover:text-red-600"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
 
       {/* Carries the value in forms (FormData) and the browser's "required" check */}
       <input

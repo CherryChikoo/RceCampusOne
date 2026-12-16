@@ -29,7 +29,8 @@ import { prisma } from "@/lib/db/prisma";
 import { checkRateLimit, type RateLimitConfig } from "@/lib/auth/rate-limiter";
 import { notifyLive } from "@/lib/realtime/notify";
 import { verifyCheckInToken, type CheckInRegister } from "@/lib/qr/token";
-import { HOST_ROLES, resolveHost } from "@/lib/visits/passes";
+import { resolveHost } from "@/lib/visits/passes";
+import { PICK_ROLES, resolveDepartment } from "@/lib/visits/department";
 import { REGISTER_BY_KEY, type EntryRegister } from "@/lib/registers/definitions";
 import { validateNewRecord } from "@/lib/registers/validate";
 import { PATTERNS } from "@/lib/constants";
@@ -144,7 +145,8 @@ export type PublicHost = { id: string; name: string; title: string; department: 
 /** Faculty / staff a visitor can come to meet: names only (never phone / email). */
 export async function listPublicHosts(): Promise<PublicHost[]> {
   const people = await prisma.profile.findMany({
-    where: { active: true, role: { in: [...HOST_ROLES] } },
+    // Admin accounts are never picked: the visitor chooses a person (or a department) from the faculty / staff
+    where: { active: true, role: { in: [...PICK_ROLES] } },
     select: {
       id: true,
       name: true,
@@ -334,6 +336,8 @@ export type VisitorsFormData = {
   department: string;
   address: string;
   remarks: string;
+  /** Department (short code) chosen when the visitor did not know whom to meet; empty when a person was chosen */
+  hostDepartment: string;
 };
 
 /**
@@ -349,7 +353,7 @@ type CleanForm = { data: Record<string, unknown>; name: string; phone: string; s
  * usual vehicle come from the student's record) or their own typed details;
  * the student, department and purpose are always filled here.
  */
-async function cleanVisitorsForm(raw: unknown, hostId: string | null): Promise<CleanForm | { error: string }> {
+async function cleanVisitorsForm(raw: unknown, hostId: string | null, hostDept: string | null): Promise<CleanForm | { error: string }> {
   const input: Record<string, unknown> = raw && typeof raw === "object" && !Array.isArray(raw) ? { ...(raw as Record<string, unknown>) } : {};
   const hostProfileId = hostId;
   let studentName: string | undefined;
@@ -399,7 +403,8 @@ async function cleanVisitorsForm(raw: unknown, hostId: string | null): Promise<C
     // would pass this check but leave the visitor without a meeting code
     const host = hostProfileId || "";
     const student = typeof input.visitingStudent === "string" && input.visitingStudent.trim() ? input.visitingStudent : detail;
-    const lacking = missingComingForDetail(comingFor, { detail, hostProfileId: host, student });
+    const dept = host ? "" : hostDept || "";
+    const lacking = missingComingForDetail(comingFor, { detail, hostProfileId: host, hostDepartment: dept, student });
     if (lacking) return { error: lacking };
     const f = comingForFields(comingFor, { detail, hostProfileId: host, student });
     input.category = f.category;
@@ -408,7 +413,7 @@ async function cleanVisitorsForm(raw: unknown, hostId: string | null): Promise<C
     input.remarks = "";
   }
 
-  const missing = missingVisitorDetail({ ...input, hostProfileId });
+  const missing = missingVisitorDetail({ ...input, hostProfileId, hostDepartment: hostId ? "" : hostDept });
   if (missing) return { error: missing };
   const parsed = visitorsFormSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message || "Please check the details" };
@@ -425,6 +430,7 @@ async function cleanVisitorsForm(raw: unknown, hostId: string | null): Promise<C
     department: f.department ?? "",
     address: f.address ?? "",
     remarks: f.remarks ?? "",
+    hostDepartment: !hostId && hostDept ? hostDept : "",
   };
   return { data, name: f.name, phone: f.phone, shownName: studentName };
 }
@@ -443,6 +449,8 @@ const submitSchema = z.object({
   t: z.string().max(200),
   data: z.record(z.string(), z.unknown()),
   hostProfileId: z.string().regex(UUID_RE).nullish().or(z.literal("")),
+  /** Department short code: the visitor does not know whom to meet */
+  department: z.string().max(20).nullish().or(z.literal("")),
 });
 
 /**
@@ -456,13 +464,18 @@ export type SubmitResult = { ok: true; name: string; at: string; forStudent?: tr
 export async function submitVisitRequest(body: unknown): Promise<SubmitResult> {
   const parsed = submitSchema.safeParse(body);
   if (!parsed.success) return { ok: false, error: "Please check the details" };
-  const { t, data, hostProfileId } = parsed.data;
+  const { t, data, hostProfileId, department } = parsed.data;
 
   const token = verifyCheckInToken(t, SUBMIT_GRACE_MS);
   if (!token.ok) return { ok: false, error: token.error === "expired" ? "expired" : "invalid" };
 
+  // A person wins over a department (the form clears one when the other is chosen)
+  const wantsDept = token.register === "VISITORS" && !hostProfileId && !!department;
+  const dept = wantsDept ? await resolveDepartment(department) : null;
+  if (wantsDept && !dept) return { ok: false, error: "Choose the department from the list" };
+
   const form =
-    token.register === "VISITORS" ? await cleanVisitorsForm(data, hostProfileId || null) : await cleanAdmissionForm(data);
+    token.register === "VISITORS" ? await cleanVisitorsForm(data, hostProfileId || null, dept) : await cleanAdmissionForm(data);
   if ("error" in form) return { ok: false, error: form.error };
 
   const [host, guard] = await Promise.all([

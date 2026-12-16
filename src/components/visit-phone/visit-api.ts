@@ -88,7 +88,7 @@ export async function findVisitStudent(token: string, query: string): Promise<{ 
   return { ok: true, students };
 }
 
-export function submitVisit(body: { t: string; data: Record<string, unknown>; hostProfileId?: string }) {
+export function submitVisit(body: { t: string; data: Record<string, unknown>; hostProfileId?: string; department?: string }) {
   return call<VisitSubmitOk>(
     "/api/visit/submit",
     { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },

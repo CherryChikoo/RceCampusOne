@@ -177,6 +177,30 @@ export function listedDepartmentCode(dept?: string | null): string | null {
   return found ? found.code : null;
 }
 
+const DEPARTMENT_BADGE: Record<string, string> = {
+  CSE: "bg-sky-500/10 text-sky-800 ring-sky-500/30",
+  "CSE-AI&ML": "bg-violet-500/10 text-violet-800 ring-violet-500/30",
+  "CSE-CYBER": "bg-rose-500/10 text-rose-800 ring-rose-500/30",
+  "CSE-IOT": "bg-teal-500/10 text-teal-800 ring-teal-500/30",
+  "AI&DS": "bg-indigo-500/10 text-indigo-800 ring-indigo-500/30",
+  ECE: "bg-amber-500/10 text-amber-800 ring-amber-500/30",
+  EEE: "bg-orange-500/10 text-orange-800 ring-orange-500/30",
+  MECH: "bg-slate-500/10 text-slate-800 ring-slate-500/30",
+  CIVIL: "bg-emerald-500/10 text-emerald-800 ring-emerald-500/30",
+  MBA: "bg-fuchsia-500/10 text-fuchsia-800 ring-fuchsia-500/30",
+  BBA: "bg-pink-500/10 text-pink-800 ring-pink-500/30",
+  FED: "bg-lime-500/10 text-lime-800 ring-lime-500/30",
+  ADMIN: "bg-[#FF634A]/10 text-[#C2381F] ring-[#FF634A]/30",
+  VLSI: "bg-cyan-500/10 text-cyan-800 ring-cyan-500/30",
+  MD: "bg-cyan-500/10 text-cyan-800 ring-cyan-500/30",
+  PE: "bg-cyan-500/10 text-cyan-800 ring-cyan-500/30",
+};
+
+/** Fixed colour of a department's small tag (light tint with a ring); zinc for anything else */
+export function departmentBadgeClass(dept?: string | null): string {
+  return DEPARTMENT_BADGE[getDepartmentCode(dept)] ?? "bg-zinc-500/10 text-zinc-700 ring-zinc-500/30";
+}
+
 /** Dropdown label: "CSE (Computer Science & Engineering)" */
 /** "CSE (Computer Science and Engineering)"; with `t` the full name in the screen's language (the code stays English) */
 export function departmentLabel(d: DepartmentOption, t?: (s: string) => string): string {

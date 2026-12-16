@@ -233,6 +233,8 @@ export const outsiderSchema = z.object({
   remarks: z.string().trim().max(500).optional().or(z.literal("")),
   /** Faculty / staff member the visitor came to meet (meeting code) */
   hostProfileId: z.string().uuid().optional().or(z.literal("")),
+  /** Department short code: the visitor does not know whom to meet (a whole-department meeting) */
+  hostDepartment: z.string().trim().max(20).optional().or(z.literal("")),
 });
 
 // ──────────────────────────────────────────────────────────────

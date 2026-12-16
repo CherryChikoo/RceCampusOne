@@ -10,9 +10,10 @@ import { outsiderSchema } from "@/lib/validation/schemas";
 import { isSafeStoragePath } from "@/lib/storage/storage-admin";
 import type { Prisma } from "@prisma/client";
 import { parsePageParam } from "@/lib/time/ist";
+import { departmentHostName, ensureVisitDepartment, resolveDepartment } from "@/lib/visits/department";
 import { MAX_CODE_TRIES, PASS_EXIT_SELECT, canOverrideVisitExit, checkVisitExit, closeVisitPass, newVisitCode, notifyHost, resolveHost } from "@/lib/visits/passes";
 import { isVisitorCategory, missingVisitorDetail } from "@/lib/visits/visitor-categories";
-import { notifyVisitorForHost } from "@/lib/realtime/notify";
+import { notifyDepartmentVisits, notifyVisitorForDepartment, notifyVisitorForHost } from "@/lib/realtime/notify";
 import { everyWord, phoneWords } from "@/lib/search/words";
 
 /** What Security sees about a visitor's meeting */
@@ -93,6 +94,7 @@ export async function registerOutsider(data: Record<string, unknown>) {
       ...input,
       // The category is not newly checked here (an empty one is saved as Guest, as before)
       category: isVisitorCategory(input.category) ? input.category : "GUEST",
+      hostDepartment: input.hostProfileId ? "" : input.hostDepartment,
     });
     if (missing) return { success: false, error: missing };
   }
@@ -100,6 +102,13 @@ export async function registerOutsider(data: Record<string, unknown>) {
   // Meeting a faculty / staff member: they mark "Meeting completed" when it is over
   const host = input.hostProfileId ? await resolveHost(input.hostProfileId) : null;
   if (input.hostProfileId && !host) return { success: false, error: "Choose the faculty / staff member from the list" };
+  // Does not know whom to meet: the whole department (a person, when one was chosen, wins)
+  let dept: string | null = null;
+  if (!host && input.hostDepartment) {
+    dept = await resolveDepartment(input.hostDepartment);
+    if (!dept) return { success: false, error: "Choose the department from the list" };
+    await ensureVisitDepartment();
+  }
 
   try {
     // A double tap or a retried request must not log the same visitor twice:
@@ -138,13 +147,15 @@ export async function registerOutsider(data: Record<string, unknown>) {
         },
         select: { id: true },
       });
-      if (host) {
+      if (host || dept) {
         await tx.visitPass.create({
+          select: { id: true },
           data: {
             outsiderId: created.id,
             register: "VISITORS",
-            hostProfileId: host.id,
-            hostName: host.name,
+            hostProfileId: host?.id ?? null,
+            hostName: host ? host.name : departmentHostName(dept!),
+            department: host ? null : dept,
             visitorName: input.name!.trim(),
             visitorPhone: input.phone || null,
             purpose: input.purpose || null,
@@ -162,6 +173,8 @@ export async function registerOutsider(data: Record<string, unknown>) {
       if (host) {
         void notifyHost(host.id);
         notifyVisitorForHost(host.id, input.name ?? "", outsider.id);
+      } else if (dept) {
+        notifyVisitorForDepartment(dept, input.name ?? "", outsider.id);
       }
     } catch (err: any) {
       console.error("[visitor] saved, but refresh / notify failed:", err?.message);
@@ -183,10 +196,11 @@ export async function markOutsiderExited(id: string, opts?: { code?: string; ove
   if (typeof id !== "string" || !id) return { success: false, error: "Invalid visitor" };
 
   const canOverride = await canOverrideVisitExit(user);
+  await ensureVisitDepartment();
   const result = await prisma.$transaction(async (tx) => {
     const visitor = await tx.outsider.findUnique({
       where: { id },
-      select: { status: true, visitPass: { select: PASS_EXIT_SELECT } },
+      select: { status: true, visitPass: { select: { ...PASS_EXIT_SELECT, department: true } } },
     });
     if (!visitor || visitor.status !== "INSIDE") return { success: false as const, error: "Visitor not found or already marked as exited." };
     const check = await checkVisitExit(visitor.visitPass, opts ?? {}, canOverride, tx);
@@ -195,12 +209,13 @@ export async function markOutsiderExited(id: string, opts?: { code?: string; ove
     const updated = await tx.outsider.updateMany({ where: { id, status: "INSIDE" }, data: { status: "EXITED", exitTime: new Date() } });
     if (updated.count !== 1) return { success: false as const, error: "Visitor not found or already marked as exited." };
     await closeVisitPass(tx, check, user);
-    return { success: true as const, hostProfileId: visitor.visitPass?.hostProfileId ?? null };
+    return { success: true as const, hostProfileId: visitor.visitPass?.hostProfileId ?? null, department: visitor.visitPass?.department ?? null };
   });
 
   if (!result.success) return result;
   await afterOutsiderChange();
   void notifyHost(result.hostProfileId);
+  notifyDepartmentVisits(result.department);
   return { success: true };
 }
 

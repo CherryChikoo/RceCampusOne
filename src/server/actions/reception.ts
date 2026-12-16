@@ -12,7 +12,8 @@ import { requireRole } from "@/lib/auth/helpers";
 import { istDayRangeFromParam } from "@/lib/time/ist";
 import { RECEPTION_OUTCOMES, notifyHost, type ReceptionOutcome } from "@/lib/visits/passes";
 import { saveNotifications } from "@/lib/notifications/send";
-import { notifyLive, pingUsersNow } from "@/lib/realtime/notify";
+import { notifyDepartmentVisits, notifyLive, pingUsersNow } from "@/lib/realtime/notify";
+import { ensureVisitDepartment } from "@/lib/visits/department";
 import { everyWord, phoneWords } from "@/lib/search/words";
 
 const FAIL = { error: "Could not load. Please try again." };
@@ -27,6 +28,8 @@ export type ReceptionVisit = {
   hostName: string;
   hostPhone: string | null;
   hostDepartment: string | null;
+  /** Department request: the visitor did not know whom to meet (the host name reads "CSE department" until one of them meets the visitor) */
+  deptRequest: string | null;
   inAt: string;
   /** The host pressed "Meeting completed" */
   met: boolean;
@@ -47,6 +50,7 @@ const SELECT = {
   visitorPhone: true,
   purpose: true,
   hostName: true,
+  department: true,
   code: true,
   status: true,
   createdAt: true,
@@ -65,6 +69,7 @@ type Row = {
   visitorPhone: string | null;
   purpose: string | null;
   hostName: string;
+  department: string | null;
   code: string;
   status: string;
   createdAt: Date;
@@ -91,6 +96,7 @@ function toVisit(r: Row): ReceptionVisit {
     hostName: r.hostName,
     hostPhone: r.host?.phone ?? null,
     hostDepartment: r.host?.faculty?.department ?? null,
+    deptRequest: r.department,
     inAt: r.createdAt.toISOString(),
     met: r.status === "MET",
     exitedAt: iso(r.exitedAt),
@@ -107,6 +113,7 @@ export async function getReceptionInside(query?: string) {
   await requireRole("RECEPTION", "ADMIN");
   try {
     const q = typeof query === "string" ? query.trim().slice(0, 60) : "";
+    await ensureVisitDepartment();
     const rows = await prisma.visitPass.findMany({
       where: {
         status: { not: "EXITED" },
@@ -134,6 +141,7 @@ export async function getReceptionAttended(date?: string) {
   await requireRole("RECEPTION", "ADMIN");
   try {
     const { start, end, dateStr } = istDayRangeFromParam(typeof date === "string" ? date : null);
+    await ensureVisitDepartment();
     const rows = await prisma.visitPass.findMany({
       where: { receptionAt: { gte: start, lt: end } },
       orderBy: { receptionAt: "desc" },
@@ -166,9 +174,10 @@ export async function receptionAttend(passId: string, outcome: string, note?: st
     return { error: outcome === "OTHER" ? "Write what happened." : "Write the message for the faculty." };
   }
   try {
+    await ensureVisitDepartment();
     const pass = await prisma.visitPass.findUnique({
       where: { id: passId },
-      select: { id: true, code: true, status: true, register: true, visitorName: true, hostProfileId: true, receptionAt: true },
+      select: { id: true, code: true, status: true, register: true, visitorName: true, hostProfileId: true, department: true, receptionAt: true },
     });
     if (!pass) return { error: "Visitor not found." };
     if (pass.status === "EXITED") return { error: "This visitor has already left." };
@@ -177,6 +186,7 @@ export async function receptionAttend(passId: string, outcome: string, note?: st
     await prisma.visitPass.update({
       where: { id: pass.id },
       data: { receptionOutcome: outcome, receptionNote: text || null, receptionByName: user.name, receptionAt: at },
+      select: { id: true },
     });
 
     const label = OUTCOME_TEXT[outcome as ReceptionOutcome];
@@ -184,8 +194,10 @@ export async function receptionAttend(passId: string, outcome: string, note?: st
     after(async () => {
       notifyLive("reception", pass.register === "VISITORS" ? "visitors" : `reg:${pass.register}`);
       await notifyHost(pass.hostProfileId);
+      // A department request nobody has met yet: its department's open lists reload (no one person to tell)
+      if (!pass.hostProfileId) notifyDepartmentVisits(pass.department);
       try {
-        const host = await prisma.profile.findUnique({ where: { id: pass.hostProfileId }, select: { id: true, userId: true } });
+        const host = pass.hostProfileId ? await prisma.profile.findUnique({ where: { id: pass.hostProfileId }, select: { id: true, userId: true } }) : null;
         if (!host) return;
         await saveNotifications(
           [

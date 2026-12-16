@@ -30,6 +30,7 @@ import { prisma } from "@/lib/db/prisma";
 import { getDepartmentVariants } from "@/lib/constants";
 import { LIVE_CHANNEL, LIVE_EVENT, personalTopic } from "./topics";
 import { isMentorUnavailable } from "@/lib/permissions/mentor";
+import { departmentMemberWhere } from "@/lib/visits/department";
 import { passLinkFor, requestsLinkFor, saveNotifications, settleNotifications, type NoteInput } from "@/lib/notifications/send";
 
 type Message = { topic: string; topics: string[] };
@@ -317,6 +318,49 @@ export function notifyVisitorForHost(hostProfileId: string | null | undefined, v
       );
     } catch (err: any) {
       console.warn("[notify] visitor notification failed:", err?.message);
+    }
+  });
+}
+
+/**
+ * A visitor who does not know whom to meet came for a whole department: everyone in it who can be met
+ * gets the same Urgent notification as a named host (one batched save), and their open "My visitors" reloads.
+ * Reception hears about it through the "visitors" live ping the caller already sends.
+ */
+export function notifyVisitorForDepartment(department: string, visitorName: string, visitKey: string) {
+  later(async () => {
+    try {
+      const people = await prisma.profile.findMany({ where: departmentMemberWhere(department), select: { id: true, userId: true }, take: 500 });
+      if (!people.length) return;
+      await saveNotifications(
+        people.map((p) => ({
+          profileId: p.id,
+          userId: p.userId,
+          kind: "visitor" as const,
+          level: "URGENT" as const,
+          title: "Visitor at the gate",
+          body: `${visitorName.trim() || "A visitor"} came to meet someone in ${department}`,
+          link: "/my-visitors",
+          dedupeKey: `visit:${visitKey}`,
+        })),
+        pingUsers
+      );
+      await pingUsers(people.map((p) => p.userId), ["visits"]);
+    } catch (err: any) {
+      console.warn("[notify] department visitor notification failed:", err?.message);
+    }
+  });
+}
+
+/** A department visit changed (claimed, left): the department's open "My visitors" lists reload */
+export function notifyDepartmentVisits(department: string | null | undefined) {
+  if (!department) return;
+  later(async () => {
+    try {
+      const people = await prisma.profile.findMany({ where: departmentMemberWhere(department), select: { userId: true }, take: 500 });
+      await pingUsers(people.map((p) => p.userId), ["visits"]);
+    } catch (err: any) {
+      console.warn("[live] department ping failed:", err?.message);
     }
   });
 }
