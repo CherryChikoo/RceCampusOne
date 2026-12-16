@@ -202,14 +202,14 @@ const FIELD_OF_MESSAGE: [RegExp, string][] = [
   [/phone number/i, "v-phone"],
   [/address/i, "v-address"],
   [/vehicle/i, "v-vehicle"],
-  [/faculty member|person you are meeting/i, "v-host-group"],
+  [/faculty member|person you are meeting/i, "v-host"],
   [/the work/i, "v-detail"],
   [/roll number|Find the student/i, "v-roll"],
 ];
 
 /** Brings the box into view and puts the cursor in it (the visitor sees what is missing) */
 /** Boxes of step 1 (a problem in one of them shows step 1 again) */
-const STEP1_FIELDS = ["v-coming", "v-detail", "v-host", "v-host-group", "v-with-faculty", "v-roll", "v-parent-who"];
+const STEP1_FIELDS = ["v-coming", "v-detail", "v-host", "v-with-faculty", "v-roll", "v-parent-who"];
 
 function showField(id: string | null) {
   if (!id) return;
@@ -324,9 +324,10 @@ export function CheckInForm({ token }: { token: string }) {
   const groupLabel = (key: string) => {
     const code = listedDepartmentCode(key);
     const dept = code ? DEPARTMENTS.find((d) => d.code === code) : undefined;
-    return dept ? departmentLabel(dept) : t(key);
+    return dept ? departmentLabel(dept, t) : t(key);
   };
-  const groupHosts = hosts.filter((h) => hostGroupKey(h) === meeting.hostGroup);
+  // One list of every faculty / staff member, by name (no Department step); search finds a name fast
+  const groupHosts = useMemo(() => [...hosts].sort((a, b) => a.name.localeCompare(b.name)), [hosts]);
 
   /** "Fill another form": forget the confirmation and open an empty form */
   function fillAnother() {
@@ -399,7 +400,7 @@ export function CheckInForm({ token }: { token: string }) {
   /** What step 1 still needs (message, its box), or null when Next can go on */
   const step1Problem = ((): [string, string] | null => {
     if (!comingFor) return ["Choose what you are coming for", "v-coming"];
-    const hostBox = meeting.hostGroup ? "v-host" : "v-host-group";
+    const hostBox = "v-host";
     if (comingFor === "MEETING" && !meeting.hostId) return ["Select the faculty member", hostBox];
     if (comingFor === "OTHER") {
       if (!visitors.detail.trim()) return ["Type the work", "v-detail"];
@@ -518,11 +519,11 @@ export function CheckInForm({ token }: { token: string }) {
       } else {
         host = needsHost ? hosts.find((h) => h.id === meeting.hostId) : undefined;
         if (comingFor === "OTHER" && !withFaculty) return fail("Tell us if the work is with a faculty member", "v-with-faculty");
-        if (comingFor === "OTHER" && withFaculty === "YES" && !host) return fail("Select the faculty member", meeting.hostGroup ? "v-host" : "v-host-group");
+        if (comingFor === "OTHER" && withFaculty === "YES" && !host) return fail("Select the faculty member", "v-host");
         const typedMissing = checkTyped();
         if (typedMissing) return fail(...typedMissing);
         const missing = missingComingForDetail(comingFor, { detail, hostProfileId: host?.id });
-        if (missing) return fail(missing, comingFor === "MEETING" ? (meeting.hostGroup ? "v-host" : "v-host-group") : "v-detail");
+        if (missing) return fail(missing, comingFor === "MEETING" ? ("v-host") : "v-detail");
         const f = comingForFields(comingFor, { detail, hostProfileId: host?.id });
         data = { comingFor, detail, hostProfileId: f.hostProfileId, ...typed, ...vehicle };
         typedName = typed.name;
@@ -537,7 +538,7 @@ export function CheckInForm({ token }: { token: string }) {
       }
       if (!meeting.kind && hosts.length > 0) return fail("Choose who you are meeting", "v-meeting");
       host = meeting.kind === "HOST" ? hosts.find((h) => h.id === meeting.hostId) : undefined;
-      if (meeting.kind === "HOST" && !host) return fail("Choose the person you are meeting from the list", meeting.hostGroup ? "v-host" : "v-host-group");
+      if (meeting.kind === "HOST" && !host) return fail("Choose the person you are meeting from the list", "v-host");
       data = Object.fromEntries(ADMISSION_FIELDS.map((f) => [f.key, (admission[f.key] ?? "").trim()]));
       typedName = (admission.parentName ?? "").trim();
     }
@@ -1167,47 +1168,48 @@ function HostPicker({
   groupHosts: VisitHost[];
 }) {
   const t = useT();
+  void hostGroups;
+  void groupLabel;
   return (
-    <div className="space-y-3">
-      <div className="space-y-1.5">
-        <label htmlFor="v-host-group" className={labelCls}>
-          {t("Department")} <Star />
-        </label>
-        <ThemedSelect
-          id="v-host-group"
-          value={meeting.hostGroup}
-          onChange={(e) => setMeeting((m) => ({ ...m, kind: "HOST", hostGroup: e.target.value, hostId: "" }))}
-          className={fieldCls}
-        >
-          <option value="">{t("— Select —")}</option>
-          {hostGroups.map((g) => (
-            <option key={g} value={g}>
-              {groupLabel(g)}
-            </option>
-          ))}
-        </ThemedSelect>
-      </div>
-      {meeting.hostGroup && (
-        <div className="space-y-1.5">
-          <label htmlFor="v-host" className={labelCls}>
-            {t("Select faculty")} <Star />
-          </label>
-          <ThemedSelect
-            id="v-host"
-            value={meeting.hostId}
-            onChange={(e) => setMeeting((m) => ({ ...m, kind: "HOST", hostId: e.target.value }))}
-            className={fieldCls}
-          >
-            <option value="">{t("— Select —")}</option>
-            {groupHosts.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.title ? `${h.name} — ${t(h.title)}` : h.name}
-              </option>
-            ))}
-          </ThemedSelect>
-        </div>
-      )}
+    <div className="space-y-1.5">
+      <label htmlFor="v-host" className={labelCls}>
+        {t("Select faculty")} <Star />
+      </label>
+      <HostSelect meeting={meeting} setMeeting={setMeeting} hosts={groupHosts} kindHost />
     </div>
+  );
+}
+
+/** The faculty / staff member: one searchable list of names (name — designation) */
+function HostSelect({
+  meeting,
+  setMeeting,
+  hosts,
+  kindHost = false,
+}: {
+  meeting: Meeting;
+  setMeeting: React.Dispatch<React.SetStateAction<Meeting>>;
+  hosts: VisitHost[];
+  kindHost?: boolean;
+}) {
+  const t = useT();
+  return (
+    <ThemedSelect
+      id="v-host"
+      value={meeting.hostId}
+      onChange={(e) => {
+        const h = hosts.find((x) => x.id === e.target.value);
+        setMeeting((m) => ({ ...m, ...(kindHost ? { kind: "HOST" as const } : {}), hostGroup: h ? hostGroupKey(h) : "", hostId: e.target.value }));
+      }}
+      className={fieldCls}
+    >
+      <option value="">{t("— Select —")}</option>
+      {hosts.map((h) => (
+        <option key={h.id} value={h.id}>
+          {h.title ? `${h.name} — ${t(h.title)}` : h.name}
+        </option>
+      ))}
+    </ThemedSelect>
   );
 }
 
@@ -1256,45 +1258,11 @@ function MeetingChoice({
       </div>
 
       {meeting.kind === "HOST" && (
-        <div className="space-y-3 pt-1">
-          <div className="space-y-1.5">
-            <label htmlFor="v-host-group" className={labelCls}>
-              {t("Department")}
-            </label>
-            <ThemedSelect
-              id="v-host-group"
-              value={meeting.hostGroup}
-              onChange={(e) => setMeeting((m) => ({ ...m, hostGroup: e.target.value, hostId: "" }))}
-              className={fieldCls}
-            >
-              <option value="">{t("— Select —")}</option>
-              {hostGroups.map((g) => (
-                <option key={g} value={g}>
-                  {groupLabel(g)}
-                </option>
-              ))}
-            </ThemedSelect>
-          </div>
-          {meeting.hostGroup && (
-            <div className="space-y-1.5">
-              <label htmlFor="v-host" className={labelCls}>
-                {t("Name")}
-              </label>
-              <ThemedSelect
-                id="v-host"
-                value={meeting.hostId}
-                onChange={(e) => setMeeting((m) => ({ ...m, hostId: e.target.value }))}
-                className={fieldCls}
-              >
-                <option value="">{t("— Select —")}</option>
-                {groupHosts.map((h) => (
-                  <option key={h.id} value={h.id}>
-                    {h.title ? `${h.name} — ${t(h.title)}` : h.name}
-                  </option>
-                ))}
-              </ThemedSelect>
-            </div>
-          )}
+        <div className="space-y-1.5 pt-1">
+          <label htmlFor="v-host" className={labelCls}>
+            {t("Name")}
+          </label>
+          <HostSelect meeting={meeting} setMeeting={setMeeting} hosts={groupHosts} />
         </div>
       )}
 

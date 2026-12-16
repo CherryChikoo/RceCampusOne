@@ -178,8 +178,9 @@ export function listedDepartmentCode(dept?: string | null): string | null {
 }
 
 /** Dropdown label: "CSE (Computer Science & Engineering)" */
-export function departmentLabel(d: DepartmentOption): string {
-  return `${d.code} (${d.name})`;
+/** "CSE (Computer Science and Engineering)"; with `t` the full name in the screen's language (the code stays English) */
+export function departmentLabel(d: DepartmentOption, t?: (s: string) => string): string {
+  return `${d.code} (${t ? t(d.name) : d.name})`;
 }
 
 /**

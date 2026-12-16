@@ -90,7 +90,7 @@ export function DepartmentSelect({
         ))}
         {DEPARTMENTS.map((d) => (
           <option key={d.code} value={d.code}>
-            {departmentLabel(d)}
+            {departmentLabel(d, t)}
           </option>
         ))}
         {allowOther ? (
