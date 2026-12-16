@@ -90,7 +90,7 @@ export function CoolieListPage() {
       </div>
 
       {/* Coolies / Contractors */}
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border-[1.5px] border-zinc-700 bg-zinc-950 p-1.5">
         {(
           [
             { id: "ALL" as const, label: t("All"), n: inTab.length },
@@ -109,12 +109,12 @@ export function CoolieListPage() {
                 setLimit(PAGE);
               }}
               className={cn(
-                "inline-flex h-11 items-center gap-2 rounded-full border-[1.5px] px-4 text-base font-semibold transition-colors",
-                on ? "border-orange-600 bg-orange-600 text-white" : "border-zinc-600 bg-white text-zinc-100 hover:bg-zinc-950"
+                "flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 py-1 text-center text-[15px] font-bold leading-tight transition-colors sm:text-base",
+                on ? "bg-orange-600 text-white shadow-sm" : "text-zinc-200 hover:bg-zinc-900"
               )}
             >
-              {x.label}
-              <span className={cn("rounded-full px-1.5 text-xs tabular-nums", on ? "bg-white/25" : "bg-zinc-950 text-zinc-500")}>{data ? x.n : "…"}</span>
+              <span className="min-w-0 [overflow-wrap:normal]">{x.label}</span>
+              <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] tabular-nums", on ? "bg-white/25" : "bg-white text-zinc-500")}>{data ? x.n : "…"}</span>
             </button>
           );
         })}
