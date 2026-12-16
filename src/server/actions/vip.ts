@@ -168,9 +168,14 @@ export async function getVipRegister() {
  */
 export async function getVipDay(date: string) {
   await requireRole("SECURITY", "SECURITY_SUPERVISOR", "ADMIN");
-  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Choose a date" };
+  if (date !== "ALL" && (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date))) return { error: "Choose a date" };
   try {
     await ensureVipTables();
+    // All dates: the latest 300 visits, newest first
+    if (date === "ALL") {
+      const rows = await prisma.vipGuest.findMany({ orderBy: { visitAt: "desc" }, take: 300 });
+      return { success: true as const, guests: await shape(rows) };
+    }
     const { start, end } = istDayRangeFromParam(date);
     const rows = await prisma.vipGuest.findMany({
       where: { visitAt: { gte: new Date(start.getTime() - 31 * 86_400_000), lt: end } },

@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { rememberOpenedRegister } from "@/lib/registers/last-opened";
-import { CalendarClock, Car, ChevronRight, Crown, FileText, LogIn, MessageSquareText, Phone, Target, UserRound, Users } from "lucide-react";
+import { CalendarClock, CalendarRange, Car, CheckCircle2, ChevronRight, Crown, FileText, LogIn, MessageSquareText, Phone, Target, UserRound, Users } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { GoBackButton } from "@/components/ui/go-back-button";
 import { dt } from "@/components/ui/data-table";
@@ -222,10 +222,18 @@ function GuestRows({ guests, now, onOpen }: { guests: VipGuest[]; now: number; o
                 <span className="mt-1 flex">
                   <Chip g={g} now={now} />
                 </span>
-                <span className="mt-1.5 block text-base text-zinc-300">
-                  {t("Meeting")}: {g.host.name}
+                {/* Each detail its own colour: whom they meet blue, time green, VIP no. gold */}
+                <span className="mt-1.5 flex items-center gap-1.5 text-base font-semibold text-sky-700">
+                  <UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 truncate">{g.host.name}</span>
                 </span>
-                <span className="block text-sm text-zinc-500">{vipRange(g.visitAt, vipEndsAt(g), t)}</span>
+                <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2 py-0.5 text-sm font-semibold text-emerald-700 tabular-nums">
+                    <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {vipRange(g.visitAt, vipEndsAt(g), t)}
+                  </span>
+                  <span className={cn("rounded-lg bg-[#fdf6e3] px-2 py-0.5 text-sm font-semibold ring-1 ring-inset ring-[#ecdcae]", GOLD_INK)}>{vipRef(g.ref)}</span>
+                </span>
               </span>
               <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-zinc-500" aria-hidden="true" />
             </button>
@@ -242,8 +250,10 @@ export function VipRegister() {
   // A past day picked in the date box: that day's guests (loaded only then)
   const todayStr = istDateString();
   const [day, setDay] = useState(todayStr);
-  const past = day < todayStr;
-  const pastQ = useGateData<Result>(past ? `vip-day|${day}` : null, () => callGate("getVipDay", [day], 15_000) as Promise<Result>, [VIP_TOPIC]);
+  const [allDates, setAllDates] = useState(false);
+  const past = allDates || day < todayStr;
+  const askFor = allDates ? "ALL" : day;
+  const pastQ = useGateData<Result>(past ? `vip-day|${askFor}` : null, () => callGate("getVipDay", [askFor], 15_000) as Promise<Result>, [VIP_TOPIC]);
   const pastGuests = pastQ.data && "success" in pastQ.data ? pastQ.data.guests : null;
   const { inside, expected, done, now } = today;
   const guests = past ? pastGuests : today.guests;
@@ -274,28 +284,33 @@ export function VipRegister() {
         <h1 className="min-w-0 text-xl font-bold tracking-tight text-zinc-100 sm:text-2xl">{t("VIP guests")}</h1>
       </div>
 
-      {/* A past day's guests: pick the date; Today comes back */}
+      {/* A past day's guests, or All dates (like the other registers) */}
       <div className="flex min-w-0 items-center gap-2">
         <DateField
           aria-label={t("Date")}
           value={day}
           max={todayStr}
+          disabled={allDates}
           onChange={(e) => {
             setDay(e.target.value || todayStr);
             setQ("");
           }}
-          className="h-12 min-w-0 flex-1 rounded-full border-[1.5px] border-zinc-600 bg-zinc-950 px-4 text-base font-semibold text-zinc-100 [color-scheme:light] outline-none focus:border-orange-500 focus:bg-zinc-900 focus:ring-4 focus:ring-orange-500/15 sm:flex-none"
+          className="h-12 min-w-0 flex-1 rounded-full border-[1.5px] border-zinc-600 bg-zinc-950 px-4 text-base font-semibold text-zinc-100 [color-scheme:light] outline-none focus:border-orange-500 focus:bg-zinc-900 focus:ring-4 focus:ring-orange-500/15 disabled:opacity-60 sm:flex-none"
         />
         <button
           type="button"
-          aria-pressed={!past}
-          onClick={() => setDay(todayStr)}
+          aria-pressed={allDates}
+          onClick={() => {
+            setAllDates((v) => !v);
+            setQ("");
+          }}
           className={cn(
-            "inline-flex h-12 shrink-0 items-center rounded-full border-[1.5px] px-5 text-base font-semibold transition-colors",
-            past ? "border-sky-500/40 bg-sky-500/10 text-sky-700 hover:bg-sky-500/15" : "border-sky-600 bg-sky-600 text-white"
+            "inline-flex h-12 shrink-0 select-none items-center gap-2 whitespace-nowrap rounded-full border-[1.5px] px-4 text-base font-semibold transition-[background-color,border-color,color,transform] active:scale-[0.98]",
+            allDates ? "border-sky-600 bg-sky-600 text-white shadow-[0_6px_14px_-8px_rgba(2,132,199,0.7)]" : "border-sky-500/40 bg-sky-500/10 text-sky-700 hover:bg-sky-500/15"
           )}
         >
-          {t("Today")}
+          {allDates ? <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" /> : <CalendarRange className="h-5 w-5 shrink-0" aria-hidden="true" />}
+          {t("All dates")}
         </button>
       </div>
 
@@ -359,7 +374,7 @@ export function VipRegister() {
             <GuestRows guests={list} now={now} onOpen={setShown} />
           ) : (
             <p className="rounded-[22px] border border-zinc-800 bg-white px-5 py-8 text-center text-base text-zinc-400 shadow-card">
-              {needle ? t("Nothing matches.") : past ? t("No VIP guests on this day.") : tab === "inside" ? t("No VIP guests inside.") : t("No VIP guests today.")}
+              {needle ? t("Nothing matches.") : allDates ? t("No VIP guests yet.") : past ? t("No VIP guests on this day.") : tab === "inside" ? t("No VIP guests inside.") : t("No VIP guests today.")}
             </p>
           )}
         </div>
