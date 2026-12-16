@@ -7,7 +7,8 @@ import { facultyRequestSchema } from "@/lib/validation/schemas";
 import { revalidatePath } from "next/cache";
 import { OPEN_TRIP_WHERE } from "@/lib/passes/return-scan";
 import { closeAllSupersededTrips } from "@/lib/passes/close-trips";
-import { notifyApprovers, notifyPassHolder } from "@/lib/realtime/notify";
+import { notifyApprovers, notifyEmergencyPass, notifyLive, notifyPassHolder } from "@/lib/realtime/notify";
+import { generateQrToken } from "@/lib/qr/token";
 import { resolveFacultyActivePass } from "@/lib/permissions/auto-expire";
 import { getDepartmentVariants } from "@/lib/constants";
 import { istDateString, istDateTime, istDateToInstant, istDayRange, istStartOfDay, parseDateParam } from "@/lib/time/ist";
@@ -100,7 +101,11 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
   const options = await getFacultyApproverOptions(user);
   let approverType: "FACULTY_ADMIN" | "DEAN" | "DIRECTOR";
   let approverId: string;
-  let approvalMode: "SINGLE" | "BOTH" = "SINGLE";
+  let approvalMode: "SINGLE" | "BOTH" | "EMERGENCY" = "SINGLE";
+
+  // Emergency: the same pass (type, times, reason), but no approval — the QR is made at once and the
+  // HOD, the Dean and the Principal are told straight away (approvalMode "EMERGENCY")
+  const emergency = String(formData.get("emergency") || "") === "1";
 
   const rawChoice = String(formData.get("approverChoice") || "").toUpperCase();
   // No choice sent (older client): HOD if available, otherwise Dean
@@ -111,7 +116,14 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
       ? "HOD"
       : "DEAN";
 
-  if (choice === "HOD") {
+  if (emergency) {
+    // Kept on the pass as who it concerns (HOD first, then the Dean, then the Principal); nobody has to approve
+    const who = options.hod ? { t: "FACULTY_ADMIN" as const, id: options.hod.id } : options.dean ? { t: "DEAN" as const, id: options.dean.id } : options.principal ? { t: "DIRECTOR" as const, id: options.principal.id } : null;
+    if (!who) return { error: "No HOD, Dean or Principal is set up to be told about an emergency pass. Please contact the admin." };
+    approverType = who.t;
+    approverId = who.id;
+    approvalMode = "EMERGENCY";
+  } else if (choice === "HOD") {
     if (!options.hod) return { error: "No HOD is assigned to your department. Choose the Dean instead." };
     approverType = "FACULTY_ADMIN";
     approverId = options.hod.id;
@@ -226,7 +238,7 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
       await closeAllSupersededTrips(tx, { facultyId: faculty.id });
       const out = await tx.permission.findFirst({ where: { facultyId: faculty.id, ...OPEN_TRIP_WHERE }, select: { id: true } });
       if (out) throw new Error("OUT_ON_PASS");
-      return tx.permission.create({
+      const created = await tx.permission.create({
         data: {
           facultyId: faculty.id,
           approverType,
@@ -243,10 +255,18 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
           endDate: istDateToInstant(endDateStr),
           numberOfDays,
           passKind: leaveWhere,
-          status: "PENDING",
+          status: emergency ? "APPROVED" : "PENDING",
+          ...(emergency ? { approvedAt: new Date() } : {}),
         },
         select: { id: true },
       });
+      if (emergency) {
+        // The QR at once, valid like an approved faculty pass: until the end of the pass's first day
+        const expiresAt = istDayRange(exitDate).end;
+        const { token } = await generateQrToken(created.id, faculty.id, expiresAt);
+        await tx.qrCredential.create({ data: { permissionId: created.id, token, expiresAt, active: true } });
+      }
+      return created;
     });
   } catch (err: any) {
     if (err?.message === "ACTIVE_EXISTS") {
@@ -267,6 +287,13 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
   revalidatePath("/dean/requests");
   revalidatePath("/director/requests");
 
+  if (emergency) {
+    // Their screen shows the QR; the HOD, the Dean and the Principal get the full details (Important)
+    notifyPassHolder(permission.id);
+    notifyEmergencyPass(permission.id, [options.hod?.id, options.dean?.id, options.principal?.id]);
+    notifyLive("gate");
+    return { success: true, permissionId: permission.id, emergency: true };
+  }
   notifyApprovers(permission.id);
   return { success: true, permissionId: permission.id };
 }

@@ -472,7 +472,7 @@ export function PassesSection({ role, today: todayAtLoad, initialView, initialDa
                   key={r.id}
                   req={r}
                   muted={view === "DECIDE" && isWaitingMentor(r)}
-                  tag={view === "DECIDE" && r.mine ? t("Your mentee") : undefined}
+                  tag={r.approvalMode === "EMERGENCY" ? t("Emergency") : view === "DECIDE" && r.mine ? t("Your mentee") : undefined}
                   onOpen={setOpenReq}
                   select={view === "DECIDE" && canBatch && canDecide(r, actRole) ? { checked: selected.has(r.id), toggle: () => toggleSelect(r.id) } : undefined}
                 />

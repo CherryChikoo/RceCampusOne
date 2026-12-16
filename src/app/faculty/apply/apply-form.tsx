@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Briefcase, Building2, CalendarDays, CheckCircle2, CalendarRange, ClipboardList, Check, Clock, Moon, Pencil, ScanLine, SlidersHorizontal, Sun, LogIn, LogOut, MapPin, Home, Send, UserCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Briefcase, Building2, CalendarDays, CheckCircle2, CalendarRange, ClipboardList, Check, Clock, Moon, Pencil, ScanLine, SlidersHorizontal, Sun, LogIn, LogOut, MapPin, Home, Send, Siren, UserCheck } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -153,6 +153,8 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
   // Full / Multiple-Day CL starting today: in college now (leaving with the pass) or not coming in
   const [whereNow, setWhereNow] = useState<"" | "IN_COLLEGE" | "AWAY">("");
   const [loading, setLoading] = useState(false);
+  // Emergency: the same pass, no approval — the QR is made at once and the HOD, Dean and Principal are told
+  const [emergency, setEmergency] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Campus date (IST): the same on server and client
   const [today, setToday] = useState(() => istDateString());
@@ -768,7 +770,39 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
       {/* Who approves */}
       <section className={cn("glass-card space-y-4 self-start rounded-3xl p-4 sm:p-6 lg:col-span-2 lg:col-start-1", stepDir === "next" && "step-enter-next")}>
         <SectionTitle icon={<UserCheck />}>{t("Approving authority")}</SectionTitle>
-        <ApproverChoice options={approverOptions} />
+        {/* Emergency switch: no approval, QR at once (the details still go to the HOD, Dean and Principal) */}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={emergency}
+          onClick={() => setEmergency((v) => !v)}
+          className={cn(
+            "flex w-full items-center gap-3 rounded-2xl border-[1.5px] p-3.5 text-left transition-[background-color,border-color,box-shadow] sm:p-4",
+            emergency
+              ? "border-red-500/60 bg-gradient-to-b from-red-50 to-[#fff1ef] shadow-[0_10px_24px_-16px_rgba(220,38,38,0.6)]"
+              : "border-zinc-700/70 bg-white hover:border-red-500/40"
+          )}
+        >
+          <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl", emergency ? "bg-gradient-to-b from-red-500 to-red-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]" : "bg-red-500/10 text-red-600")}>
+            <Siren className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-bold text-zinc-100">{t("Emergency")}</span>
+            <span className="block text-[13px] font-medium leading-snug text-zinc-500">{t("No approval needed — your QR is ready at once")}</span>
+          </span>
+          <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", emergency ? "bg-red-600" : "bg-zinc-700")} aria-hidden="true">
+            <span className={cn("absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-[left]", emergency ? "left-[22px]" : "left-0.5")} />
+          </span>
+        </button>
+        {emergency ? (
+          <div className="space-y-1.5 rounded-2xl border-[1.5px] border-red-500/30 bg-red-50/70 px-4 py-3">
+            <input type="hidden" name="emergency" value="1" />
+            <p className="text-[15px] font-bold text-red-700">{t("Your QR will be made right away")}</p>
+            <p className="text-[14px] font-medium leading-snug text-zinc-600">{t("Your HOD, the Dean and the Principal get all the details of this pass at once. Use it only for a real emergency.")}</p>
+          </div>
+        ) : (
+          <ApproverChoice options={approverOptions} />
+        )}
       </section>
 
       <section className={cn("glass-card space-y-5 self-start rounded-3xl p-4 sm:p-6 lg:col-span-3 lg:col-start-3", stepDir === "next" && "step-enter-next step-delay")}>
@@ -806,9 +840,18 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
           <Button type="button" variant="outline" size="lg" onClick={() => goStep(1)} disabled={loading} className="h-14 flex-1 text-base font-semibold sm:min-w-[140px] sm:flex-none">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {t("Go back")}
           </Button>
-          <Button type="submit" size="lg" disabled={loading} className="h-14 flex-[2] text-base font-semibold sm:min-w-[260px] sm:flex-none">
+          <Button
+            type="submit"
+            size="lg"
+            disabled={loading}
+            className={cn("h-14 flex-[2] text-base font-semibold sm:min-w-[260px] sm:flex-none", emergency && "!bg-gradient-to-b !from-red-500 !to-red-700")}
+          >
             {loading ? (
               t("Submitting…")
+            ) : emergency ? (
+              <>
+                <Siren className="h-4 w-4" aria-hidden="true" /> {t("Get QR now")}
+              </>
             ) : (
               <>
                 {isLeave ? t("Submit request") : type === "EXIT" ? t("Submit exit request") : t("Submit entry request")} <Send className="h-4 w-4" aria-hidden="true" />

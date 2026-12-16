@@ -295,6 +295,51 @@ export function notifyApprovers(...permissionIds: string[]) {
 }
 
 /** A visitor registered at the gate to meet this person: an Urgent notification for them */
+/**
+ * A faculty member's emergency pass (no approval: the QR was made at once). Their HOD, the Dean
+ * and the Principal each get the full details as an Important alert, and their Passes lists refresh.
+ */
+export function notifyEmergencyPass(permissionId: string, profileIds: (string | null | undefined)[]) {
+  const ids = [...new Set(profileIds.filter((x): x is string => !!x))];
+  if (!permissionId || !ids.length) return;
+  later(async () => {
+    try {
+      const [pass, people] = await Promise.all([
+        prisma.permission.findUnique({
+          where: { id: permissionId },
+          select: {
+            type: true, requestType: true, purpose: true, expectedExit: true, expectedReturn: true, exitDate: true,
+            faculty: { select: { department: true, employeeId: true, profile: { select: { id: true, name: true } } } },
+          },
+        }),
+        prisma.profile.findMany({ where: { id: { in: ids }, active: true }, select: profileSel }),
+      ]);
+      if (!pass?.faculty) return;
+      const own = pass.faculty.profile.id;
+      const time = (d: Date | null) => (d ? new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).format(d) : "");
+      const kind = pass.type === "ENTRY" ? "Coming in late" : "Going out";
+      const when = [shortDate(pass.exitDate), pass.expectedExit ? time(pass.expectedExit) : "", pass.expectedReturn && pass.type !== "ENTRY" ? `back by ${time(pass.expectedReturn)}` : ""].filter(Boolean).join(" · ");
+      const who = [pass.faculty.profile.name, pass.faculty.employeeId, pass.faculty.department].filter(Boolean).join(" · ");
+      const notes: NoteInput[] = people
+        .filter((p) => p.id !== own)
+        .map((p) => ({
+          profileId: p.id,
+          userId: p.userId,
+          kind: "request",
+          level: "IMPORTANT",
+          title: "Emergency pass — no approval needed",
+          body: [who, `${kind} · ${when}`, pass.purpose ? `Reason: ${pass.purpose}` : ""].filter(Boolean).join(" · "),
+          link: requestsLinkFor(p.role),
+          dedupeKey: `emg:${permissionId}:${p.id}`,
+        }));
+      await sendMessages(people.map((p) => ({ topic: personalTopic(p.userId), topics: ["requests"] })));
+      await saveNotifications(notes, pingUsers);
+    } catch (err: any) {
+      console.warn("[live] emergency pass alert failed:", err?.message);
+    }
+  });
+}
+
 export function notifyVisitorForHost(hostProfileId: string | null | undefined, visitorName: string, visitKey: string) {
   if (!hostProfileId) return;
   later(async () => {
