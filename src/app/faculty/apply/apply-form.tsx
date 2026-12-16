@@ -890,7 +890,7 @@ type ScanPlan = {
   steps: { icon: "OUT" | "IN"; text: string }[];
 };
 
-/** Step 1 / Step 2 switch: a coral pill slides to the current step; a done step shows a tick */
+/** Step 1 / Step 2 switch: a charcoal pill (coral number) slides to the current step — apart from the coral choice cards below; a done step shows a green tick */
 function StepBar({ step, onPick, nextReady }: { step: 1 | 2; onPick: (n: 1 | 2) => void; nextReady: boolean }) {
   const t = useT();
   const items = [
@@ -902,7 +902,7 @@ function StepBar({ step, onPick, nextReady }: { step: 1 | 2; onPick: (n: 1 | 2) 
       <ol className="relative grid grid-cols-2">
         <span
           aria-hidden="true"
-          className="absolute inset-y-0 left-0 w-1/2 rounded-[1.25rem] bg-gradient-to-b from-[#ff6a55] to-[#d23420] shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_10px_22px_-14px_rgba(210,52,32,0.85)] transition-transform duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          className="absolute inset-y-0 left-0 w-1/2 rounded-[1.25rem] bg-gradient-to-b from-[#3d3533] to-[#1f1a19] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_10px_22px_-14px_rgba(31,26,25,0.9)] transition-transform duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
           style={{ transform: step === 2 ? "translateX(100%)" : "translateX(0)" }}
         />
         {items.map((it) => {
@@ -921,7 +921,7 @@ function StepBar({ step, onPick, nextReady }: { step: 1 | 2; onPick: (n: 1 | 2) 
                 <span
                   className={cn(
                     "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors duration-300",
-                    on ? "bg-white text-[#d23420] shadow-[0_2px_6px_-2px_rgba(120,20,10,0.55)]" : done ? "bg-emerald-500 text-white" : "border-2 border-[#cdc2b8] bg-white text-zinc-400"
+                    on ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]" : done ? "bg-emerald-500 text-white" : "border-2 border-[#cdc2b8] bg-white text-zinc-400"
                   )}
                 >
                   {done ? <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /> : it.n}
