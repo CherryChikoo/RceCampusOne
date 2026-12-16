@@ -60,7 +60,9 @@ export function IconBadge({
       <span
         className={cn(
           "flex h-full w-full items-center justify-center rounded-[inherit] [&>svg]:h-[52%] [&>svg]:w-[52%] [&>svg]:stroke-[2.2]",
-          CORE[tone]
+          CORE[tone],
+          // An icon passed in with its own grey colour stays white on the coloured disc
+          tone !== "neutral" && "[&>svg]:text-white"
         )}
       >
         {children}
