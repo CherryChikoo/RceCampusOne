@@ -2529,6 +2529,7 @@ export const te: Record<string, string> = {
   "Left today": "ఈరోజు వెళ్లిపోయారు",
   "Over time": "సమయం దాటింది",
   People: "మంది",
+  "VIP guest": "VIP అతిథి",
   "Note from host": "ఆహ్వానించినవారి సూచన",
   "Call host": "ఆహ్వానించినవారికి కాల్",
   "Call guest": "అతిథికి కాల్",

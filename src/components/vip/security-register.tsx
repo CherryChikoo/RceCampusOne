@@ -65,97 +65,146 @@ const MUTED = "text-[#b3a88f]";
 const GOLD_INK = "text-[#9a6b00]";
 const GOLD_ICON = "text-[#b08a2e]";
 
-function Chip({ g, now }: { g: VipGuest; now: number }) {
+function Chip({ g, now, dark = false }: { g: VipGuest; now: number; dark?: boolean }) {
   const t = useT();
   const s = vipStatus(g, now);
   const [label, cls] =
     s === "INSIDE"
-      ? [t("Inside"), "bg-[#f6e7bd] text-[#6b4c00]"]
+      ? [t("Inside"), dark ? "bg-gradient-to-b from-[#f0d27a] to-[#c9a23f] text-[#1d1606] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]" : "bg-[#f6e7bd] text-[#6b4c00]"]
       : s === "OVERTIME"
-      ? [t("Over time"), "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200"]
+      ? [t("Over time"), dark ? "bg-gradient-to-b from-red-500 to-red-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_6px_14px_-6px_rgba(220,38,38,0.8)]" : "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200"]
       : s === "EXPECTED"
-      ? [`${t("Expected")} · ${vipTime(g.visitAt)}`, "bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200"]
+      ? [`${t("Expected")} · ${vipTime(g.visitAt)}`, dark ? "bg-sky-400/15 text-sky-100 ring-1 ring-inset ring-sky-300/50" : "bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200"]
       : s === "LEFT"
-      ? [`${t("Left")} · ${vipTime(g.leftAt!)}`, "bg-zinc-950 text-zinc-400"]
-      : [t("Cancelled"), "bg-zinc-950 text-zinc-500 line-through"];
-  return <span className={cn("inline-flex h-8 items-center rounded-full px-3.5 text-sm font-semibold whitespace-nowrap", cls)}>{label}</span>;
+      ? [`${t("Left")} · ${vipTime(g.leftAt!)}`, dark ? "bg-white/10 text-[#e6dcc2] ring-1 ring-inset ring-white/15" : "bg-zinc-950 text-zinc-400"]
+      : [t("Cancelled"), dark ? "bg-white/10 text-[#b3a88f] line-through" : "bg-zinc-950 text-zinc-500 line-through"];
+  return (
+    <span className={cn("inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap", cls)}>
+      {dark && s === "OVERTIME" && <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-white" />}
+      {label}
+    </span>
+  );
 }
 
-function Fact({ icon, label, children, wide }: { icon: React.ReactNode; label: string; children: React.ReactNode; wide?: boolean }) {
+/** One detail as a small tile: a gold icon chip, the label above, the value below */
+function Tile({ icon, label, children, wide }: { icon: React.ReactNode; label: string; children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className={cn("flex min-w-0 items-start gap-3 py-2.5", wide && "sm:col-span-2")}>
-      <span className={cn("mt-0.5 shrink-0", GOLD_ICON)}>{icon}</span>
-      <div className="min-w-0">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-500">{label}</p>
-        <div className="text-base font-medium leading-snug break-words text-zinc-100">{children}</div>
+    <div className={cn("flex min-w-0 items-start gap-3 rounded-2xl border border-[#eadfc2] bg-gradient-to-b from-white to-[#fffaf0] p-3", wide && "col-span-2")}>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#fbf1d6] to-[#f1dfae] text-[#8a5d00] ring-1 ring-inset ring-[#d9b45a]/50 [&>svg]:h-[18px] [&>svg]:w-[18px]">
+        {icon}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold text-[#9a8456]">{label}</p>
+        <div className="mt-0.5 text-base font-semibold leading-snug break-words text-zinc-100">{children}</div>
       </div>
     </div>
   );
 }
 
+/** First letters of the host's name for the round badge */
+const initials = (name: string) =>
+  name
+    .replace(/^(dr|mr|mrs|ms|prof)\.?\s+/i, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("") || "?";
+
+/** The guest's details (pop-up): a charcoal-and-gold pass */
 function GuestCard({ g, now }: { g: VipGuest; now: number }) {
   const t = useT();
   const s = vipStatus(g, now);
   const closed = s === "LEFT" || s === "CANCELLED";
-  const end = new Date(vipEndsAt(g)).toISOString();
+  const tone = hostTone(g.host.title || "");
+  const sub = [g.designation, g.organisation].filter(Boolean).join(" · ");
   return (
-    <article className={cn("relative overflow-hidden rounded-[22px] border border-zinc-800 bg-white p-4 shadow-card sm:p-5", closed && "bg-zinc-950/40")}>
-      {/* A thin gold edge marks a guest who is still expected or inside */}
-      {!closed && <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-[#f0d27a] to-[#c9a23f]" />}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={cn("text-sm font-semibold tracking-[0.14em]", GOLD_INK)}>{vipRef(g.ref)}</span>
-        <Chip g={g} now={now} />
-      </div>
-      <p className={cn("mt-2 truncate text-2xl font-semibold", closed ? "text-zinc-400" : "text-zinc-100")}>{g.guestName}</p>
-      <p className="truncate text-base text-zinc-400">{[g.designation, g.organisation].filter(Boolean).join(" · ")}</p>
-
-      <div className="mt-3 grid grid-cols-1 gap-x-6 border-t border-zinc-800 pt-1 sm:grid-cols-2">
-        <Fact icon={<UserRound className="h-5 w-5" />} label={t("Meeting")}>
-          <HostTag host={g.host} size="lg" />
-        </Fact>
-        <Fact icon={<CalendarClock className="h-5 w-5" />} label={t("Time")}>
-          {vipRange(g.visitAt, vipEndsAt(g), t)} <span className="text-sm text-zinc-400">· {durationText(g.durationMin, t)}</span>
-        </Fact>
-        <Fact icon={<Users className="h-5 w-5" />} label={t("People")}>
-          {g.people}
-        </Fact>
-        {g.vehicleNo && (
-          <Fact icon={<Car className="h-5 w-5" />} label={t("Vehicle")}>
-            {g.vehicleNo}
-          </Fact>
+    <article className="overflow-hidden rounded-[24px] border border-[#e3d3a6] bg-white shadow-[0_18px_40px_-24px_rgba(90,64,0,0.5)]">
+      {/* Header band: the pass number, status and the guest */}
+      <div
+        className={cn(
+          "relative overflow-hidden px-4 pb-4 pt-3.5 sm:px-5",
+          closed ? "bg-gradient-to-br from-[#3a3732] to-[#56524a]" : "bg-gradient-to-br from-[#1f1a12] via-[#2a2317] to-[#3d3119]"
         )}
-        <Fact icon={<Target className="h-5 w-5" />} label={t("Purpose")} wide>
-          {g.purpose}
-        </Fact>
-        {g.notes && (
-          <Fact icon={<MessageSquareText className="h-5 w-5" />} label={t("Note from host")} wide>
-            {g.notes}
-          </Fact>
-        )}
+      >
+        <span aria-hidden className="pointer-events-none absolute -right-12 -top-14 h-40 w-40 rounded-full bg-[#e3c46a]/20 blur-2xl" />
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#e3c46a]/70 to-transparent" />
+        <div className="relative flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e3c46a]/10 px-2.5 py-1 text-xs font-bold tracking-[0.16em] text-[#e3c46a] ring-1 ring-inset ring-[#e3c46a]/40">
+            <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+            {vipRef(g.ref)}
+          </span>
+          <Chip g={g} now={now} dark />
+        </div>
+        <p className={cn("relative mt-3 break-words text-2xl font-semibold leading-tight", closed ? "text-[#d8cfb8]" : CREAM)}>{g.guestName}</p>
+        {sub && <p className={cn("relative mt-0.5 break-words text-sm", MUTED)}>{sub}</p>}
       </div>
 
-      {!closed && (g.host.phone || g.phone) && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {g.host.phone && (
-            <a
-              href={`tel:${g.host.phone}`}
-              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#f0d27a] to-[#c9a23f] px-5 text-base font-semibold text-[#1d1606] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_10px_20px_-14px_rgba(154,107,0,0.8)] active:scale-[0.98] sm:flex-none"
-            >
-              <Phone className="h-5 w-5" />
-              {t("Call host")}
-            </a>
+      <div className="space-y-2.5 p-3.5 sm:p-5">
+        {/* Whom they meet: the host's initials and name in the designation's colour */}
+        <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-[#eadfc2] bg-gradient-to-br from-[#fffaf0] to-white p-3">
+          <span
+            aria-hidden
+            className={cn(
+              "flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-base font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_6px_14px_-8px_rgba(16,24,40,0.5)]",
+              tone.avatar
+            )}
+          >
+            {initials(g.host.name)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-[#9a8456]">{t("Meeting")}</p>
+            <p className={cn("break-words text-lg font-bold leading-snug", tone.name)}>{g.host.name}</p>
+            {g.host.title && <span className={cn("mt-1 inline-flex max-w-full rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset", tone.pill)}>{g.host.title}</span>}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <Tile icon={<CalendarClock />} label={t("Time")} wide>
+            <span className="block">{vipRange(g.visitAt, vipEndsAt(g), t)}</span>
+            <span className="mt-1 inline-flex rounded-full bg-[#f6e7bd] px-2.5 py-0.5 text-xs font-semibold text-[#6b4c00]">{durationText(g.durationMin, t)}</span>
+          </Tile>
+          <Tile icon={<Users />} label={t("People")} wide={!g.vehicleNo}>
+            <span className="text-xl font-normal tabular-nums">{g.people}</span>
+          </Tile>
+          {g.vehicleNo && (
+            <Tile icon={<Car />} label={t("Vehicle")}>
+              <span className="uppercase tracking-wide">{g.vehicleNo}</span>
+            </Tile>
           )}
-          {g.phone && (
-            <a
-              href={`tel:${g.phone}`}
-              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full border border-[#d9b45a] bg-white px-5 text-base font-semibold text-[#7a5600] active:scale-[0.98] sm:flex-none"
-            >
-              <Phone className="h-5 w-5" />
-              {t("Call guest")}
-            </a>
+          <Tile icon={<Target />} label={t("Purpose")} wide>
+            {g.purpose}
+          </Tile>
+          {g.notes && (
+            <Tile icon={<MessageSquareText />} label={t("Note from host")} wide>
+              <span className="font-medium">{g.notes}</span>
+            </Tile>
           )}
         </div>
-      )}
+
+        {!closed && (g.host.phone || g.phone) && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {g.host.phone && (
+              <a
+                href={`tel:${g.host.phone}`}
+                className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#f3d98a] to-[#c9a23f] px-5 text-base font-semibold text-[#1d1606] shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_12px_22px_-14px_rgba(154,107,0,0.9)] transition-[filter,transform] hover:brightness-105 active:scale-[0.98] sm:flex-none"
+              >
+                <Phone className="h-5 w-5" aria-hidden="true" />
+                {t("Call host")}
+              </a>
+            )}
+            {g.phone && (
+              <a
+                href={`tel:${g.phone}`}
+                className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full border-[1.5px] border-[#d9b45a] bg-white px-5 text-base font-semibold text-[#7a5600] transition-[background-color,transform] hover:bg-[#fffaf0] active:scale-[0.98] sm:flex-none"
+              >
+                <Phone className="h-5 w-5" aria-hidden="true" />
+                {t("Call guest")}
+              </a>
+            )}
+          </div>
+        )}
+      </div>
     </article>
   );
 }
@@ -164,11 +213,11 @@ function GuestCard({ g, now }: { g: VipGuest; now: number }) {
 /** The host's colour by designation: Principal / Director gold, Dean violet, HOD blue, Admin coral, others green */
 function hostTone(title: string) {
   const s = title.toLowerCase();
-  if (/principal|director/.test(s)) return { name: "text-[#8a5d00]", pill: "bg-gradient-to-b from-[#fbf1d6] to-[#f1dfae] text-[#7a5600] ring-[#d9b45a]/60", icon: "text-[#b08a2e]" };
-  if (/dean/.test(s)) return { name: "text-violet-800", pill: "bg-violet-500/10 text-violet-800 ring-violet-500/30", icon: "text-violet-600" };
-  if (/\bhod\b|head of/.test(s)) return { name: "text-sky-800", pill: "bg-sky-500/10 text-sky-800 ring-sky-500/30", icon: "text-sky-600" };
-  if (/admin/.test(s)) return { name: "text-[#b4321f]", pill: "bg-orange-500/10 text-[#b4321f] ring-orange-500/30", icon: "text-orange-600" };
-  return { name: "text-emerald-800", pill: "bg-emerald-500/10 text-emerald-800 ring-emerald-500/30", icon: "text-emerald-600" };
+  if (/principal|director/.test(s)) return { name: "text-[#8a5d00]", pill: "bg-gradient-to-b from-[#fbf1d6] to-[#f1dfae] text-[#7a5600] ring-[#d9b45a]/60", icon: "text-[#b08a2e]", avatar: "bg-gradient-to-b from-[#f3d98a] to-[#c9a23f] text-[#1d1606]" };
+  if (/dean/.test(s)) return { name: "text-violet-800", pill: "bg-violet-500/10 text-violet-800 ring-violet-500/30", icon: "text-violet-600", avatar: "bg-gradient-to-b from-violet-400 to-violet-600 text-white" };
+  if (/\bhod\b|head of/.test(s)) return { name: "text-sky-800", pill: "bg-sky-500/10 text-sky-800 ring-sky-500/30", icon: "text-sky-600", avatar: "bg-gradient-to-b from-sky-400 to-sky-600 text-white" };
+  if (/admin/.test(s)) return { name: "text-[#b4321f]", pill: "bg-orange-500/10 text-[#b4321f] ring-orange-500/30", icon: "text-orange-600", avatar: "bg-gradient-to-b from-[#ff7a63] to-[#dc3b24] text-white" };
+  return { name: "text-emerald-800", pill: "bg-emerald-500/10 text-emerald-800 ring-emerald-500/30", icon: "text-emerald-600", avatar: "bg-gradient-to-b from-emerald-400 to-emerald-600 text-white" };
 }
 
 /** Whom the guest meets: the name in the designation's colour, the designation as a matching pill */
@@ -400,7 +449,7 @@ export function VipRegister() {
       ) : null}
 
       {/* A guest's full details: who, whom they meet, when, and calls */}
-      <Modal open={!!shownNow} onClose={() => setShown(null)} title={shownNow ? shownNow.guestName : ""} className="max-w-xl">
+      <Modal open={!!shownNow} onClose={() => setShown(null)} title={t("VIP guest")} className="max-w-xl">
         {shownNow && <GuestCard g={shownNow} now={now} />}
       </Modal>
     </div>
