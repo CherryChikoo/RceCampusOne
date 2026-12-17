@@ -2625,4 +2625,5 @@ export const te: Record<string, string> = {
   "Waiting for approval": "ఆమోదం కోసం వేచి ఉంది",
   "Back to my pass": "నా పాస్‌కు తిరిగి",
   "Your current pass stays as it is": "మీ ప్రస్తుత పాస్ అలాగే ఉంటుంది",
+  "1-Hour": "1 గంట",
 };

@@ -259,7 +259,7 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
             [
               t("This month"),
               p.monthUsage
-                ? t("{n} 1-hour permissions · {h} half-day CL · {f} full-day CL", { n: String(p.monthUsage.permissions), h: String(p.monthUsage.halfDays), f: String(p.monthUsage.fullDays ?? 0) })
+                ? `${t("1-Hour")}: ${p.monthUsage.permissions} · ${t("Half-Day CL")}: ${p.monthUsage.halfDays} · ${t("Full-Day CL")}: ${p.monthUsage.fullDays ?? 0}`
                 : null,
             ],
           ]}

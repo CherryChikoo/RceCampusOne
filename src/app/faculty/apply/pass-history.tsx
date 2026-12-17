@@ -153,14 +153,24 @@ export function PassHistory({ pinnedId, onOpen }: { pinnedId: string | null; onO
 
       {/* This month: 1-Hour Permissions (one that ran into a second hour counts as 2) and Half-Day CLs */}
       {list.data?.monthUsage && (
-        <p className="glass-card flex items-center gap-2.5 rounded-2xl px-4 py-2.5 text-[13px] font-medium text-zinc-400">
-          <CalendarDays className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
-          <span className="min-w-0">
-            <span className="font-semibold text-zinc-200">{t("This month")}</span>
-            {" · "}
-            {t("{n} 1-hour permissions · {h} half-day CL · {f} full-day CL", { n: String(list.data.monthUsage.permissions), h: String(list.data.monthUsage.halfDays), f: String(list.data.monthUsage.fullDays ?? 0) })}
-          </span>
-        </p>
+        <section className="glass-card rounded-2xl px-3.5 py-3 sm:px-4" aria-label={t("This month")}>
+          <h3 className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-zinc-300">
+            <CalendarDays className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
+            {t("This month")}
+          </h3>
+          <dl className="grid grid-cols-3 gap-2">
+            {[
+              { label: t("1-Hour"), n: list.data.monthUsage.permissions, tone: "bg-orange-500/[0.08] text-[#b4412c]" },
+              { label: t("Half-Day CL"), n: list.data.monthUsage.halfDays, tone: "bg-amber-500/10 text-amber-800" },
+              { label: t("Full-Day CL"), n: list.data.monthUsage.fullDays ?? 0, tone: "bg-sky-500/10 text-sky-800" },
+            ].map((x) => (
+              <div key={x.label} className={`min-w-0 rounded-xl px-2 py-2 text-center ${x.tone}`}>
+                <dd className="stat-number text-2xl font-normal leading-none tabular-nums">{x.n}</dd>
+                <dt className="mt-1 truncate text-[12px] font-semibold">{x.label}</dt>
+              </div>
+            ))}
+          </dl>
+        </section>
       )}
 
       {list.error && (
