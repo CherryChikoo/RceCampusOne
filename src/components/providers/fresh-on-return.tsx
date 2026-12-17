@@ -22,8 +22,3 @@ export function FreshOnReturn({ at }: { at: number }) {
   }, [at, router]);
   return null;
 }
-
-/** When the server made this page (passed to FreshOnReturn) */
-export function renderedAt(): number {
-  return Date.now();
-}

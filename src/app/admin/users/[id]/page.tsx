@@ -4,7 +4,8 @@ import { getUserFullHistory } from "@/server/actions/admin";
 import { readSignedOutInfo } from "@/lib/auth/sign-out-all";
 import { prisma } from "@/lib/db/prisma";
 import { UserDetailClient } from "./client";
-import { FreshOnReturn, renderedAt } from "@/components/providers/fresh-on-return";
+import { FreshOnReturn } from "@/components/providers/fresh-on-return";
+import { renderedAt } from "@/lib/rendered-at";
 
 export default async function UserDetailsPage({
   params,
