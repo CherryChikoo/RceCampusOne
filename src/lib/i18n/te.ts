@@ -3092,4 +3092,5 @@ export const te: Record<string, string> = {
   "Could not delete. Please try again.": "తొలగించలేకపోయాం. మళ్లీ ప్రయత్నించండి.",
   "The gate already scanned this pass.": "గేట్ వద్ద ఈ పాస్ ఇప్పటికే స్కాన్ అయింది.",
   "Not in college after all": "కాలేజీలో లేరు",
+  "I'm not in college": "నేను కాలేజీలో లేను",
 };

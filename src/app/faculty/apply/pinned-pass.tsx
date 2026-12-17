@@ -293,17 +293,6 @@ export function PinnedPass({
                 <span className="mt-0.5 block text-[13px] font-medium opacity-90">
                   {cameIn ? t("Show this QR at the gate as you come in. The time until the scan counts.") : t("Show this QR at the gate when you leave. The leave stays.")}
                 </span>
-                {!cameIn && onNotInCollege && (
-                  <button
-                    type="button"
-                    onClick={onNotInCollege}
-                    disabled={leaveBusy}
-                    className="mt-2.5 inline-flex h-10 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-semibold text-sky-800 ring-1 ring-inset ring-sky-300 transition-colors hover:bg-sky-100 active:bg-sky-100 disabled:opacity-60"
-                  >
-                    {leaveBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Undo2 className="h-4 w-4" aria-hidden="true" />}
-                    {t("Not in college")}
-                  </button>
-                )}
               </span>
             </div>
           )}
@@ -351,6 +340,18 @@ export function PinnedPass({
             <Button onClick={onDetails} variant="outline" className={cn("h-11 w-full font-semibold sm:h-12 sm:w-auto", !canCancel && (!hasQr || !qrOpen) && "col-span-2")}>
               {t("Details")}
             </Button>
+            {/* "I came to college" tapped by mistake: back to the leave at home (clear, its own colour) */}
+            {visiting && pass.passKind === "VISIT" && onNotInCollege && (
+              <button
+                type="button"
+                onClick={onNotInCollege}
+                disabled={leaveBusy}
+                className="col-span-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-sky-600 px-5 text-[15px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] transition-colors hover:bg-sky-700 active:bg-sky-700 disabled:opacity-60 sm:h-12 sm:w-auto"
+              >
+                {leaveBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Undo2 className="h-4 w-4" aria-hidden="true" />}
+                {t("I'm not in college")}
+              </button>
+            )}
             {canCancel && (
               <Button onClick={onCancel} disabled={cancelling} variant="outline" className={cn("h-11 w-full font-semibold sm:h-12 sm:w-auto", hasQr && qrOpen && "col-span-2")}>
                 {cancelling ? t("Cancelling…") : t("Cancel request")}
