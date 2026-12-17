@@ -2623,4 +2623,6 @@ export const te: Record<string, string> = {
   "Show my QR pass": "నా QR పాస్ చూపించు",
   "Show return QR": "తిరిగి వచ్చే QR చూపించు",
   "Waiting for approval": "ఆమోదం కోసం వేచి ఉంది",
+  "Back to my pass": "నా పాస్‌కు తిరిగి",
+  "Your current pass stays as it is": "మీ ప్రస్తుత పాస్ అలాగే ఉంటుంది",
 };

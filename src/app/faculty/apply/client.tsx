@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
-import { CheckCircle2, ChevronRight, Layers, LogIn, LogOut, Plus } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronRight, Layers, LogIn, LogOut, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { scrollPageToTop } from "@/lib/ui/scroll-top";
 import { usePassWatch, QR_LIVE_CHECK_MS } from "@/hooks/use-pass-watch";
@@ -214,13 +214,45 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
   // Set when the reader picks a tab themselves during the success screen
   const switchedRef = useRef(false);
   // While a pass is active the form stays folded: "Add another pass" (above the pass) opens it and scrolls to it
+  // Two steps while a pass is active: 1 = my pass (QR) · 2 = "Add another pass" (its own screen, slides in).
+  // The phone's Back returns to step 1 (one history entry while step 2 is open).
   const [formOpen, setFormOpen] = useState(false);
-  const formRef = useRef<HTMLDivElement>(null);
+  const [cameBack, setCameBack] = useState(false);
   function openForm() {
+    setCameBack(false);
     setFormOpen(true);
-    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    try {
+      window.history.pushState({ ...(window.history.state ?? {}), addPass: true }, "");
+    } catch {
+      /* only a convenience */
+    }
+    scrollPageToTop();
   }
+  function closeForm() {
+    if (window.history.state?.addPass) window.history.back();
+    else {
+      setCameBack(true);
+      setFormOpen(false);
+      scrollPageToTop();
+    }
+  }
+  useEffect(() => {
+    const onPop = () => {
+      setCameBack(true);
+      setFormOpen(false);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   function submitted(r: { permissionId?: string; emergency?: boolean }) {
+    if (window.history.state?.addPass) {
+      try {
+        window.history.replaceState({ ...window.history.state, addPass: false }, "");
+      } catch {
+        /* only a convenience */
+      }
+    }
+    setCameBack(true);
     setFormOpen(false);
     // Emergency: approved at once — straight to the pass and its QR (no "Request submitted" screen)
     if (r.emergency && r.permissionId) {
@@ -375,33 +407,45 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
           </div>
         </div>
       ) : activeTab === "APPLY" ? (
-        // Several passes at once: the current pass, the others, and the form to add another
-        <div className="space-y-5 sm:space-y-6">
-          {pinnedCard && (
-            <div className="flex sm:justify-end">
-              <Button
+        pinnedCard && formOpen ? (
+          // Step 2: a new pass, on its own screen (Back returns to the pass)
+          <div className="step-enter-next space-y-4 sm:space-y-5">
+            <div className="flex items-center gap-3">
+              <button
                 type="button"
-                variant="ghost"
-                onClick={openForm}
-                className="h-12 w-full bg-gradient-to-b from-[#34446e] to-[#1d2747] px-6 text-[15px] font-semibold text-white ring-1 ring-inset ring-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_10px_22px_-12px_rgba(29,39,71,0.85)] hover:bg-transparent hover:text-white hover:brightness-110 sm:w-auto"
+                onClick={closeForm}
+                aria-label={t("Back to my pass")}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-white text-zinc-200 shadow-card transition-colors hover:border-orange-500/40 hover:text-orange-600"
               >
-                <Plus className="h-5 w-5 text-[#ffb4a6]" aria-hidden="true" /> {t("Add another pass")}
-              </Button>
-            </div>
-          )}
-          {pinnedCard}
-          {otherList}
-          {pinnedCard ? (
-            formOpen && (
-              <div ref={formRef} className="animate-fade-in scroll-mt-4 space-y-4">
-                <h2 className="pt-1 text-lg font-semibold text-zinc-100">{t("Add another pass")}</h2>
-                <ApplyForm onSubmitted={submitted} halfDay={halfDay} />
+                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold leading-snug text-zinc-100 sm:text-xl">{t("Add another pass")}</h2>
+                <p className="truncate text-[13px] font-medium text-zinc-500">{t("Your current pass stays as it is")}</p>
               </div>
-            )
-          ) : (
+            </div>
             <ApplyForm onSubmitted={submitted} halfDay={halfDay} />
-          )}
-        </div>
+          </div>
+        ) : (
+          // Step 1: the current pass (QR first), the other passes, and Add another pass on top
+          <div className={cn("space-y-5 sm:space-y-6", cameBack && "step-enter-back")}>
+            {pinnedCard && (
+              <div className="flex sm:justify-end">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={openForm}
+                  className="h-12 w-full bg-gradient-to-b from-[#34446e] to-[#1d2747] px-6 text-[15px] font-semibold text-white ring-1 ring-inset ring-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_10px_22px_-12px_rgba(29,39,71,0.85)] hover:bg-transparent hover:text-white hover:brightness-110 sm:w-auto"
+                >
+                  <Plus className="h-5 w-5 text-[#ffb4a6]" aria-hidden="true" /> {t("Add another pass")}
+                </Button>
+              </div>
+            )}
+            {pinnedCard}
+            {otherList}
+            {!pinnedCard && <ApplyForm onSubmitted={submitted} halfDay={halfDay} />}
+          </div>
+        )
       ) : (
         <PassHistory pinnedId={null} onOpen={setDetailsPass} />
       )}
