@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Briefcase, CalendarDays, Clock, FileText, LogIn, LogOut, MapPin, QrCode, ShieldCheck, Siren, UserRound, X } from "lucide-react";
+import { Briefcase, CalendarDays, ChevronRight, Clock, FileText, LogIn, LogOut, MapPin, QrCode, ShieldCheck, Siren, UserRound, X } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Button } from "@/components/ui/button";
 import { Collapse } from "@/components/ui/collapse";
@@ -162,7 +162,7 @@ export function PinnedPass({
               <h2 className="text-xl font-semibold leading-snug text-zinc-100 sm:text-2xl">{title}</h2>
               <p className="mt-0.5 flex items-center gap-1.5 text-[14px] font-medium text-zinc-500">
                 {away ? <MapPin className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" /> : pass.type === "ENTRY" ? <LogIn className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" /> : <LogOut className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" />}
-                {pending ? `${t("Waiting for")} ${waitingFor}` : away ? t("Not in college · no scan needed") : pass.type === "ENTRY" ? t("Coming in") : t("Going out")}
+                {pending ? `${t("Waiting for")} ${waitingFor}` : away ? t("Not in college") : pass.type === "ENTRY" ? t("Coming in") : t("Going out")}
               </p>
             </div>
             <StatusBadge status={pass.status} by="faculty" />
@@ -220,12 +220,14 @@ export function PinnedPass({
           </>
         )}
 
-        <div className={cn("min-w-0 space-y-4", hasQr && qrOpen && "lg:col-start-1 lg:row-start-2")}>
+        {/* On leave (no QR beside it): laptops split it — the pass on the left, what to do on the right */}
+        <div className={cn("min-w-0 space-y-4", hasQr && qrOpen && "lg:col-start-1 lg:row-start-2", away && "lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:space-y-0")}>
+          <div className="min-w-0 space-y-4">
           {/* The pass at a glance: type and date as chips, the time large */}
           <div className="rounded-2xl bg-gradient-to-br from-[#fff1ec] via-white to-white p-3.5 ring-1 ring-inset ring-orange-500/15 sm:p-4">
             {/* Emergency: its own full-width line on top (the chips below stay on one row) */}
             {pass.approvalMode === "EMERGENCY" && (
-              <p className="mb-2.5 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 sm:justify-start px-3 py-2 text-[14px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
+              <p className="mb-2.5 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 px-3 py-2 text-[14px] sm:inline-flex sm:rounded-full sm:py-1 sm:text-[13px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
                 <Siren className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {t("Emergency pass")}
               </p>
@@ -276,6 +278,8 @@ export function PinnedPass({
                 </div>
               ))}
           </dl>
+          </div>
+          <div className="min-w-0 space-y-4">
 
           {/* Leave day: the guard lets them in; the app says what the gate scan means */}
           {((visiting && pass.passKind === "VISIT") || cameIn) && (
@@ -289,23 +293,37 @@ export function PinnedPass({
               </span>
             </p>
           )}
+          {/* Leave day: its own panel — a heading, then one tap row per choice (icon, what it does, ›) */}
           {leaveToday && !visiting && (onLeaveVisit || onCameToWork) && (
-            <div className="grid gap-2 sm:grid-cols-2">
-              <p className="text-[13px] font-medium leading-snug text-zinc-500 sm:col-span-2">{t("Came to college anyway? Tap below. The QR opens for the gate.")}</p>
-              {onLeaveVisit && (
-                <Button onClick={onLeaveVisit} disabled={leaveBusy} variant="outline" className="h-12 w-full justify-start gap-2.5 border-sky-200 bg-sky-50/70 text-[14px] font-semibold text-sky-800 hover:bg-sky-100">
-                  <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" /> {t("I came to college (still on leave)")}
-                </Button>
-              )}
-              {onCameToWork && (
-                <Button onClick={onCameToWork} disabled={leaveBusy} variant="outline" className="h-12 w-full justify-start gap-2.5 border-emerald-200 bg-emerald-50/70 text-[14px] font-semibold text-emerald-800 hover:bg-emerald-100">
-                  <Briefcase className="h-4 w-4 shrink-0" aria-hidden="true" /> {t("Came to work (end the leave)")}
-                </Button>
-              )}
+            <div className="rounded-2xl bg-white/80 p-3 ring-1 ring-inset ring-zinc-800/70 sm:p-3.5">
+              <p className="px-0.5 text-[15px] font-semibold text-zinc-100">{t("Came to college today?")}</p>
+              <p className="mt-0.5 px-0.5 text-[13px] font-medium leading-snug text-zinc-500">{t("Tell us first. The QR opens for the gate.")}</p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {onLeaveVisit && (
+                  <LeaveChoice
+                    onClick={onLeaveVisit}
+                    disabled={leaveBusy}
+                    tone="sky"
+                    icon={<MapPin className="h-5 w-5" aria-hidden="true" />}
+                    title={t("I came to college")}
+                    sub={t("Still on leave · scan the QR when you leave")}
+                  />
+                )}
+                {onCameToWork && (
+                  <LeaveChoice
+                    onClick={onCameToWork}
+                    disabled={leaveBusy}
+                    tone="emerald"
+                    icon={<Briefcase className="h-5 w-5" aria-hidden="true" />}
+                    title={t("Came to work")}
+                    sub={t("Ends the leave · scan the QR as you come in")}
+                  />
+                )}
+              </div>
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:gap-2.5">
+          <div className={cn("grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:gap-2.5", away && "border-t border-zinc-800/60 pt-4")}>
             {hasQr && !qrOpen && (
               <Button onClick={onShowQr} size="lg" className="col-span-2 h-12 w-full text-[15px] font-semibold sm:w-auto">
                 <QrCode className="h-4 w-4" aria-hidden="true" /> {out ? t("Show return QR") : t("Show QR")}
@@ -325,8 +343,38 @@ export function PinnedPass({
               </Button>
             )}
           </div>
+          </div>
         </div>
       </div>
     </section>
+  );
+}
+
+/** One leave-day choice: a coloured icon tile, what it does in two short lines, and an arrow */
+function LeaveChoice({ onClick, disabled, tone, icon, title, sub }: { onClick: () => void; disabled: boolean; tone: "sky" | "emerald"; icon: React.ReactNode; title: string; sub: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "flex min-h-[64px] w-full items-center gap-3 rounded-2xl border bg-white px-3 py-2.5 text-left transition-[border-color,background-color,transform] duration-150 active:scale-[0.99] disabled:opacity-60",
+        tone === "sky" ? "border-sky-200 hover:bg-sky-50" : "border-emerald-200 hover:bg-emerald-50"
+      )}
+    >
+      <span
+        className={cn(
+          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]",
+          tone === "sky" ? "bg-gradient-to-b from-sky-500 to-sky-600" : "bg-gradient-to-b from-emerald-500 to-emerald-600"
+        )}
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold leading-snug text-zinc-100">{title}</span>
+        <span className="mt-0.5 block text-[13px] font-medium leading-snug text-zinc-500">{sub}</span>
+      </span>
+      <ChevronRight className={cn("h-5 w-5 shrink-0", tone === "sky" ? "text-sky-500" : "text-emerald-500")} aria-hidden="true" />
+    </button>
   );
 }

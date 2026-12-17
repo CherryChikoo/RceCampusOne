@@ -2665,4 +2665,11 @@ export const te: Record<string, string> = {
   "Not in college · no scan needed": "కాలేజీలో లేరు · స్కాన్ అవసరం లేదు",
   "Came to college anyway? Tap below. The QR opens for the gate.": "అయినా కాలేజీకి వచ్చారా? కింద నొక్కండి. గేట్ కోసం QR తెరుచుకుంటుంది.",
   "On leave": "సెలవులో",
+  "Came to college today?": "ఈరోజు కాలేజీకి వచ్చారా?",
+  "Tell us first. The QR opens for the gate.": "ముందు ఇక్కడ చెప్పండి. గేట్ కోసం QR తెరుచుకుంటుంది.",
+  "I came to college": "నేను కాలేజీకి వచ్చాను",
+  "Still on leave · scan the QR when you leave": "ఇంకా సెలవులో · వెళ్ళేటప్పుడు QR స్కాన్",
+  "Came to work": "పనికి వచ్చాను",
+  "Ends the leave · scan the QR as you come in": "సెలవు ముగుస్తుంది · లోపలికి వచ్చేటప్పుడు QR స్కాన్",
+  "Not in college": "కాలేజీలో లేరు",
 };
