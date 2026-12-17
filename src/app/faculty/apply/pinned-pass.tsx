@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarDays, Clock, FileText, LogIn, LogOut, QrCode, ShieldCheck, Siren, UserRound, X } from "lucide-react";
+import { Briefcase, CalendarDays, Clock, FileText, LogIn, LogOut, MapPin, QrCode, ShieldCheck, Siren, UserRound, X } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Button } from "@/components/ui/button";
 import { Collapse } from "@/components/ui/collapse";
@@ -53,6 +53,9 @@ export function PinnedPass({
   onCancel,
   onDetails,
   joined = [],
+  leaveBusy = false,
+  onLeaveVisit,
+  onCameToWork,
 }: {
   pass: any;
   options: FacultyApproverOptions | undefined;
@@ -68,6 +71,11 @@ export function PinnedPass({
   onDetails: () => void;
   /** Other passes joined with this one by time (one trip: one scan for all) */
   joined?: any[];
+  leaveBusy?: boolean;
+  /** Leave day: came to college anyway (still on leave) */
+  onLeaveVisit?: () => void;
+  /** Leave day: came to work (the leave ends at the entry scan) */
+  onCameToWork?: () => void;
 }) {
   const t = useT();
   const pending = pass.status === "PENDING";
@@ -100,6 +108,12 @@ export function PinnedPass({
         : null
       : null;
   const toHalfDay = PERMISSION_MINUTES + OVERSTAY_GRACE_MINUTES - delayMin;
+  // A leave running today, not used at the gate: they may still come in (visit, or to work)
+  const leaveToday =
+    pass.status === "APPROVED" && pass.type !== "ENTRY" && !out && !pass.movements?.length && !pass.qr?.usedForExit && (pass.requestType === "FULL_DAY_CL" || pass.requestType === "MULTI_DAY_CL");
+  // Already inside (came in on leave, or was in college when the leave began): only the exit scan is left
+  const visiting = leaveToday && (pass.passKind === "VISIT" || pass.passKind === "IN_COLLEGE");
+  const cameIn = pass.passKind === "CAME_TO_WORK" && pass.status === "APPROVED";
 
   // The QR with its time line (drawn in two places: folding in under the title on phones / tablets, on the right on laptops)
   const qrPanel = (
@@ -260,6 +274,33 @@ export function PinnedPass({
                 </div>
               ))}
           </dl>
+
+          {/* Leave day: the guard lets them in; the app says what the gate scan means */}
+          {((visiting && pass.passKind === "VISIT") || cameIn) && (
+            <p className={cn("flex items-start gap-2.5 rounded-2xl px-3.5 py-3 text-[14px] font-semibold leading-snug ring-1 ring-inset", cameIn ? "bg-emerald-50 text-emerald-800 ring-emerald-200" : "bg-sky-50 text-sky-800 ring-sky-200")}>
+              {cameIn ? <Briefcase className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}
+              <span>
+                {cameIn ? t("Came to work: scan this QR as you come in") : t("Came to college during leave")}
+                <span className="mt-0.5 block text-[13px] font-medium opacity-90">
+                  {cameIn ? t("Show this QR at the gate as you come in. The time until the scan counts.") : t("Show this QR at the gate when you leave. The leave stays.")}
+                </span>
+              </span>
+            </p>
+          )}
+          {leaveToday && !visiting && (onLeaveVisit || onCameToWork) && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {onLeaveVisit && (
+                <Button onClick={onLeaveVisit} disabled={leaveBusy} variant="outline" className="h-12 w-full justify-start gap-2.5 border-sky-200 bg-sky-50/70 text-[14px] font-semibold text-sky-800 hover:bg-sky-100">
+                  <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" /> {t("I came to college (still on leave)")}
+                </Button>
+              )}
+              {onCameToWork && (
+                <Button onClick={onCameToWork} disabled={leaveBusy} variant="outline" className="h-12 w-full justify-start gap-2.5 border-emerald-200 bg-emerald-50/70 text-[14px] font-semibold text-emerald-800 hover:bg-emerald-100">
+                  <Briefcase className="h-4 w-4 shrink-0" aria-hidden="true" /> {t("Came to work (end the leave)")}
+                </Button>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:gap-2.5">
             {hasQr && !qrOpen && (

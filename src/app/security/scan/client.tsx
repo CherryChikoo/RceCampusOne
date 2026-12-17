@@ -555,6 +555,21 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
               </div>
             )}
 
+            {/* On leave but came to work: let them in; the app counts the time until now */}
+            {verifyResult.cameToWork && (
+              <div role="status" className="rounded-2xl bg-emerald-600 px-4 py-3 text-white">
+                <p className="text-lg font-bold leading-tight">{t("Came to work (was on leave)")}</p>
+                <p className="mt-0.5 text-[15px] font-semibold text-white/90">{verifyResult.cameToWork.outcome === "NONE" ? t("On time: leave cancelled") : t("Counted as {type}", { type: t(verifyResult.cameToWork.label) })}</p>
+              </div>
+            )}
+            {/* On leave, visited college: this is their exit; the leave stays */}
+            {verifyResult.leaveVisit && verifyResult.allowedAction === "EXIT" && (
+              <div role="status" className="rounded-2xl bg-sky-600 px-4 py-3 text-white">
+                <p className="text-lg font-bold leading-tight">{t("On leave, visited college")}</p>
+                <p className="mt-0.5 text-[15px] font-semibold text-white/90">{t("Leaving now. The leave stays.")}</p>
+              </div>
+            )}
+
             {/* Faculty passes joined by time: this one scan marks all of them */}
             {verifyResult.tripPasses && verifyResult.tripPasses.length > 1 && (
               <div role="status" className="rounded-2xl bg-indigo-600 px-4 py-3.5 text-white">

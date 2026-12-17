@@ -18,6 +18,8 @@ import { getFacultyApproverOptions, type FacultyApproverChoice } from "@/lib/per
 import { parseFacultyPassInput } from "@/lib/passes/faculty-pass-input";
 import { everyWord } from "@/lib/search/words";
 import { NO_EXPIRY_QR_END } from "@/lib/passes/no-expiry";
+import { notifyLeaveDay } from "@/lib/realtime/notify";
+import { istDateString } from "@/lib/time/ist";
 
 /**
  * Faculty submits a new permission request (EXIT or ENTRY)
@@ -172,6 +174,14 @@ export async function cancelFacultyPermissionRequest(permissionId: string) {
   });
 
   if (!faculty) return { error: "Faculty not found" };
+
+  // A leave already running (its first day has come): "Came to work" instead — the time until the
+  // gate scans them in still counts (see cameToWork)
+  const running = await prisma.permission.findFirst({
+    where: { id: permissionId, facultyId: faculty.id, status: "APPROVED", requestType: { in: ["FULL_DAY_CL", "MULTI_DAY_CL"] }, exitDate: { lte: istDateToInstant(istDateString()) }, OR: [{ passKind: null }, { passKind: { not: "IN_COLLEGE" } }] },
+    select: { id: true },
+  });
+  if (running) return { error: "Your leave has started. Use \"Came to work\" — the gate scan when you arrive decides what counts." };
 
   // Pending, or approved but not yet used at the gate (no exit scan)
   const updated = await prisma.permission.updateMany({
@@ -402,4 +412,110 @@ export async function getMyFacultyPasses(params?: { tab?: string; kind?: string;
 
   // A 1-Hour Permission that ran over: what it became (tag on the row)
   return { rows: await withOverstay(rows), total, page: current, pageSize, counts, monthUsage };
+}
+
+/** A leave of theirs running today, not used at the gate yet (for the leave-day buttons) */
+async function runningLeave(permissionId: string) {
+  const user = await requireRole("FACULTY");
+  const faculty = await prisma.faculty.findUnique({ where: { profileId: user.profileId }, select: { id: true } });
+  if (!faculty) return { error: "Faculty not found" } as const;
+  const today = istDateToInstant(istDateString());
+  const p = await prisma.permission.findFirst({
+    where: {
+      id: permissionId,
+      facultyId: faculty.id,
+      status: "APPROVED",
+      type: { not: "ENTRY" },
+      requestType: { in: ["FULL_DAY_CL", "MULTI_DAY_CL"] },
+      exitDate: { lte: today },
+      OR: [{ endDate: null }, { endDate: { gte: today } }],
+      qr: { active: true, usedForExit: false, usedForEntry: false },
+    },
+    include: { qr: true },
+  });
+  if (!p) return { error: "This leave is not running today, or it was already used at the gate." } as const;
+  return { p, today } as const;
+}
+
+const clockIst = (d: Date) => d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
+
+/**
+ * On leave, but came to college (still on leave): the guard does not stop them coming in; the app
+ * notes the visit, and the leave QR is scanned when they leave (one exit scan, leave still taken).
+ */
+export async function markLeaveVisit(permissionId: string) {
+  const r = await runningLeave(permissionId);
+  if ("error" in r) return { error: r.error };
+  if (r.p.passKind === "VISIT") return { success: true };
+  const now = new Date();
+  await prisma.permission.update({
+    where: { id: r.p.id },
+    data: { passKind: "VISIT", remarks: [r.p.remarks, `Came to college during leave at ${clockIst(now)}`].filter(Boolean).join(" · ") },
+  });
+  notifyPassHolder(r.p.id);
+  notifyLeaveDay(r.p.id, "Came to college during leave", `At ${clockIst(now)} · the leave QR is scanned when they leave`);
+  revalidatePath("/faculty");
+  return { success: true };
+}
+
+/**
+ * On leave, but came to work: the leave ends from today. Today becomes an arrival pass — the gate's
+ * entry scan decides what the time until then counts as (none / 1-Hour Permission / Half-Day CL /
+ * the Full-Day CL stays; see came-to-work.ts). A several-day leave keeps the days before today.
+ */
+export async function cameToWork(permissionId: string) {
+  const r = await runningLeave(permissionId);
+  if ("error" in r) return { error: r.error };
+  const { p, today } = r;
+  // Already inside: there is no arrival to scan
+  if (p.passKind === "VISIT" || p.passKind === "IN_COLLEGE") return { error: "You are already in college on this leave. Show the QR at the gate when you leave." };
+  const dayEnd = istDayRange(today).end;
+  const DAY = 86_400_000;
+  try {
+    const todayPassId = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"gate-scan:" + p.id}))`;
+      const fresh = await tx.permission.findFirst({ where: { id: p.id, status: "APPROVED", qr: { usedForExit: false, usedForEntry: false } }, select: { id: true } });
+      if (!fresh) throw new Error("This leave was just used at the gate.");
+      const arrival = { type: "ENTRY" as const, passKind: "CAME_TO_WORK", requestType: "FULL_DAY_CL", endDate: null, numberOfDays: 1, expectedExit: null, expectedReturn: null };
+      if (p.exitDate.getTime() < today.getTime()) {
+        // Days already on leave stay a leave (to yesterday); today is a new arrival pass
+        const yesterday = new Date(today.getTime() - DAY);
+        const days = Math.round((yesterday.getTime() - p.exitDate.getTime()) / DAY) + 1;
+        await tx.permission.update({ where: { id: p.id }, data: { endDate: yesterday, numberOfDays: days, requestType: days > 1 ? "MULTI_DAY_CL" : "FULL_DAY_CL" } });
+        if (p.qr) await tx.qrCredential.update({ where: { id: p.qr.id }, data: { active: false } });
+        const created = await tx.permission.create({
+          data: {
+            facultyId: p.facultyId,
+            approverType: p.approverType,
+            approverId: p.approverId,
+            approvalMode: p.approvalMode,
+            hodApprovedAt: p.hodApprovedAt,
+            hodApproverId: p.hodApproverId,
+            deanApprovedAt: p.deanApprovedAt,
+            deanApproverId: p.deanApproverId,
+            status: "APPROVED",
+            approvedAt: p.approvedAt ?? new Date(),
+            purpose: p.purpose,
+            exitDate: today,
+            remarks: "Came to work during a leave",
+            ...arrival,
+          },
+          select: { id: true },
+        });
+        const { token } = await generateQrToken(created.id, p.facultyId!, dayEnd);
+        await tx.qrCredential.create({ data: { permissionId: created.id, token, expiresAt: dayEnd, active: true } });
+        return created.id;
+      }
+      // Starts today: the leave itself becomes today's arrival pass (later days dropped)
+      await tx.permission.update({ where: { id: p.id }, data: { ...arrival, remarks: [p.remarks, "Came to work during a leave"].filter(Boolean).join(" · ") } });
+      if (p.qr) await tx.qrCredential.update({ where: { id: p.qr.id }, data: { expiresAt: dayEnd } });
+      return p.id;
+    });
+    notifyPassHolder(p.id, todayPassId);
+    notifyLeaveDay(todayPassId, "Came to work: leave ends today", "The gate scan when they arrive decides what the time until then counts as");
+    revalidatePath("/faculty");
+    return { success: true, permissionId: todayPassId };
+  } catch (err: any) {
+    return { error: err?.message || "Could not change the leave. Try again." };
+  }
 }

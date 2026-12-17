@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/db/prisma";
 import { noPhonePassIds, raisedFor } from "@/lib/passes/raised-by";
 import type { Prisma } from "@prisma/client";
-import { notifyLive, notifyOverstay, notifyPassHolder } from "@/lib/realtime/notify";
+import { notifyLeaveDay, notifyLive, notifyOverstay, notifyPassHolder } from "@/lib/realtime/notify";
 import { requireRole, getAuthUser, type AuthUser } from "@/lib/auth/helpers";
 import { verifyScannedQr } from "@/lib/qr/token";
 import { revalidatePath } from "next/cache";
@@ -18,6 +18,8 @@ import { lastOfTrip, passWindow } from "@/lib/passes/faculty-trips";
 import { halfDayEarlyExitOf, halfDayShift, overstayOf, overstayTitle, type OverstayCalc } from "@/lib/passes/overstay-rule";
 import { PERMISSION_MINUTES, addMinutes, collegeHoursOf, earliestScanAt, facultyNeedsReturn, facultyWindowText, plannedScanAt, scanDelayMinutes } from "@/lib/passes/faculty-window";
 import { getHalfDayTimings } from "@/lib/passes/half-day-config";
+import { CAME_TO_WORK_LABEL, cameToWorkOutcome, type CameToWorkOutcome } from "@/lib/passes/came-to-work";
+import { istTimeOn } from "@/lib/passes/overstay-rule";
 import { everyWord, phoneWords } from "@/lib/search/words";
 
 const istClock = (d: Date) => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
@@ -458,6 +460,10 @@ async function verifyScan(token: string, _switched?: string): Promise<any> {
       : null,
     /** Faculty 1-Hour Permission that ran over: counts as 2 hours, or becomes a Half-Day CL, when marked now */
     overstay: overstayNow ? { outcome: overstayNow.outcome, session: overstayNow.session, minutesOut: overstayNow.minutesOut } : null,
+    /** On leave but came to work: what the time until now counts as, if scanned in now */
+    cameToWork: permission.passKind === "CAME_TO_WORK" && hourTimings ? { outcome: cameToWorkOutcome(new Date(), hourTimings).outcome, label: CAME_TO_WORK_LABEL[cameToWorkOutcome(new Date(), hourTimings).outcome] } : null,
+    /** On leave, came to college anyway (exit scan only; the leave stays) */
+    leaveVisit: permission.passKind === "VISIT",
     /** Raised by staff for the student: who, and whether the student has no phone (found by roll number) */
     raisedBy: raisedInfo ? { name: raisedInfo.name, role: raisedInfo.role, noPhone: raisedInfo.noPhone } : null,
     /** Who approved the pass: name + role (HOD and Dean both, for two-step passes) */
@@ -874,6 +880,8 @@ export async function registerEntry(
   // Faculty passes joined by time come back (or arrive) together on this one scan
   let entryTripIds: string[] = [];
   let overstayPassId = permissionId;
+  // On leave but came to work: what the time until this scan counted as (told to the HOD after the save)
+  let cameToWork: { outcome: CameToWorkOutcome; lateMinutes: number } | null = null;
   try {
     // Interactive transaction: reads + checks + writes are all atomic
     await prisma.$transaction(async (tx) => {
@@ -912,7 +920,10 @@ export async function registerEntry(
         assertPassWindow(permission.exitDate, permission.qr.expiresAt);
         // Faculty coming in later than planned: allowed, recorded as delayed
         const entryLate = permission.facultyId && !permission.studentId ? scanDelayMinutes(permission) : 0;
-        if (entryLate > 0) lateNote = `Entry delayed: ${formatDelay(entryLate)}${plannedScanAt(permission) ? ` (planned ${istClock(plannedScanAt(permission)!)})` : ""}`;
+        if (permission.passKind === "CAME_TO_WORK" && hourTimings) {
+          cameToWork = cameToWorkOutcome(new Date(), hourTimings);
+          lateNote = `Came to work during leave: ${CAME_TO_WORK_LABEL[cameToWork.outcome]}${cameToWork.lateMinutes > 0 ? ` (${formatDelay(cameToWork.lateMinutes)} after college start)` : ""}`;
+        } else if (entryLate > 0) lateNote = `Entry delayed: ${formatDelay(entryLate)}${plannedScanAt(permission) ? ` (planned ${istClock(plannedScanAt(permission)!)})` : ""}`;
       }
 
       // Passes joined with this one by time: all close on this scan; the LAST one carries the
@@ -984,6 +995,20 @@ export async function registerEntry(
         where: { id: permission.qr!.id },
         data: { usedForEntry: true, active: false },
       });
+      // Came to work: today's leave becomes what the time until now counts as
+      if (cameToWork && hourTimings) {
+        const now = new Date();
+        const start = istTimeOn(now, hourTimings.morningStart) ?? now;
+        const afternoon = istTimeOn(now, hourTimings.afternoonStart) ?? now;
+        const c = cameToWork as { outcome: CameToWorkOutcome };
+        if (c.outcome === "NONE") {
+          await tx.permission.update({ where: { id: permissionId }, data: { status: "CANCELLED", cancelledAt: now, numberOfDays: 0 } });
+        } else if (c.outcome === "ONE_HOUR") {
+          await tx.permission.update({ where: { id: permissionId }, data: { requestType: "ONE_HOUR", numberOfDays: 0, expectedExit: addMinutes(start, PERMISSION_MINUTES), expectedReturn: addMinutes(start, PERMISSION_MINUTES) } });
+        } else if (c.outcome === "HALF_DAY_CL") {
+          await tx.permission.update({ where: { id: permissionId }, data: { requestType: "HALF_DAY_CL", numberOfDays: 0.5, expectedExit: start, expectedReturn: afternoon } });
+        }
+      }
       if (permission.studentId) {
         await tx.student.update({
           where: { id: permission.studentId },
@@ -1004,6 +1029,10 @@ export async function registerEntry(
     clearSecurityCaches();
     notifyLive("gate");
     notifyPassHolder(permissionId, ...entryTripIds);
+    if (cameToWork) {
+      const c = cameToWork as { outcome: CameToWorkOutcome; lateMinutes: number };
+      notifyLeaveDay(permissionId, c.outcome === "NONE" ? "Came to work on time: leave cancelled" : `Came to work: counted as ${CAME_TO_WORK_LABEL[c.outcome]}`, `Scanned in at ${new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" })}${c.lateMinutes > 0 ? ` · ${formatDelay(c.lateMinutes)} after college start` : ""}`);
+    }
     revalidatePath("/security");
     revalidatePath("/security/log");
     revalidatePath("/student");

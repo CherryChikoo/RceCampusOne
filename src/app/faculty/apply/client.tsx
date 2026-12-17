@@ -8,7 +8,7 @@ import { scrollPageToTop } from "@/lib/ui/scroll-top";
 import { usePassWatch, QR_LIVE_CHECK_MS } from "@/hooks/use-pass-watch";
 import { holdPassScreen } from "@/lib/signed-out";
 import { passSig } from "@/lib/passes/pass-sig";
-import { cancelFacultyPermissionRequest } from "@/server/actions/faculty-permissions";
+import { cameToWork, cancelFacultyPermissionRequest, markLeaveVisit } from "@/server/actions/faculty-permissions";
 import { callGate } from "@/lib/gate-call";
 import { prefetchLiveQr, takePrefetchedLiveQr } from "@/lib/passes/live-qr-prefetch";
 import { useAppStore } from "@/stores/app-store";
@@ -43,6 +43,14 @@ const QR_FRESH_MS = 40_000;
  * Faculty's own passes (FACULTY login only: /faculty/apply): the request form and
  * the pass history, with today's active pass pinned on top (its QR when approved).
  */
+/** "09:00" + 65 → "10:05 AM" */
+function hmAfter(hm: string, minutes: number) {
+  const [h, m] = hm.split(":").map(Number);
+  const total = (h * 60 + m + minutes) % 1440;
+  const hh = Math.floor(total / 60);
+  return `${hh % 12 || 12}:${String(total % 60).padStart(2, "0")} ${hh < 12 ? "AM" : "PM"}`;
+}
+
 export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialTab?: TabState; halfDay: HalfDayTimings }) {
   const t = useT();
   const isReady = useStoreReady();
@@ -60,6 +68,28 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
   const [cancelling, setCancelling] = useState(false);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [detailsPass, setDetailsPass] = useState<any | null>(null);
+
+  // Leave day: came to college anyway (the leave QR is scanned on the way out), or came to work
+  // (the leave ends; the entry scan decides what the time until then counts as)
+  const [leaveBusy, setLeaveBusy] = useState(false);
+  const [confirmWorkId, setConfirmWorkId] = useState<string | null>(null);
+  async function leaveDay(kind: "visit" | "work", id: string) {
+    setLeaveBusy(true);
+    setError(null);
+    try {
+      const res: any = kind === "visit" ? await markLeaveVisit(id) : await cameToWork(id);
+      if (res?.error) setError(res.error);
+      else {
+        setHiddenKey(null);
+        setQrPassId(res?.permissionId ?? id);
+      }
+      useAppStore.getState().refresh(true);
+    } catch {
+      setError("Could not change the leave. Please try again.");
+    }
+    setLeaveBusy(false);
+    setConfirmWorkId(null);
+  }
 
   async function doCancel(id: string) {
     setCancelling(true);
@@ -304,7 +334,10 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
       qrOpen={!!selectedQrPass && selectedQrPass.id === pinned.id}
       qrImage={qrImage}
       qrError={qrError}
-      canCancel={pinned.status === "PENDING" || (pinned.status === "APPROVED" && !pinned.movements?.length && !pinned.qr?.usedForExit)}
+      canCancel={pinned.status === "PENDING" || (pinned.status === "APPROVED" && !pinned.movements?.length && !pinned.qr?.usedForExit && (pinned.passKind === "IN_COLLEGE" || (pinned.requestType !== "FULL_DAY_CL" && pinned.requestType !== "MULTI_DAY_CL")))}
+      leaveBusy={leaveBusy}
+      onLeaveVisit={() => leaveDay("visit", pinned.id)}
+      onCameToWork={() => setConfirmWorkId(pinned.id)}
       cancelling={cancelling}
       onShowQr={() => {
         setHiddenKey(null);
@@ -416,6 +449,20 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmWorkId !== null}
+        onClose={() => setConfirmWorkId(null)}
+        title="End your leave and come to work?"
+        description={t("Arrive by {a}: leave cancelled · by {b}: 1-Hour Permission · by {c}: Half-Day CL · later: Full-Day CL stays", {
+          a: hmAfter(halfDay.morningStart, 5),
+          b: hmAfter(halfDay.morningStart, 65),
+          c: hmAfter(halfDay.afternoonStart, 5),
+        })}
+        confirmText="Yes, came to work"
+        cancelText="Cancel"
+        onConfirm={() => confirmWorkId && leaveDay("work", confirmWorkId)}
+      />
 
       <ConfirmDialog
         open={confirmCancelId !== null}

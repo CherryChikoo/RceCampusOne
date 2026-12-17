@@ -530,6 +530,44 @@ export function notifyTripJoin(permissionId: string) {
   });
 }
 
+/**
+ * A faculty leave day changed by the faculty member (came to college / came to work, and what the
+ * gate scan made of it): the holder, the pass's approvers and the department HODs are told.
+ */
+export function notifyLeaveDay(permissionId: string, title: string, body: string | null) {
+  if (!permissionId) return;
+  later(async () => {
+    try {
+      const pass = await prisma.permission.findUnique({
+        where: { id: permissionId },
+        select: { id: true, approverId: true, hodApproverId: true, deanApproverId: true, faculty: { select: { department: true, profile: { select: { id: true, userId: true, role: true, name: true } } } } },
+      });
+      const fp = pass?.faculty?.profile;
+      if (!pass || !fp) return;
+      await sendMessages([{ topic: personalTopic(fp.userId), topics: [`pass:${pass.id}`] }]);
+      const key = `leave-day:${pass.id}:${title}`;
+      const notes: NoteInput[] = [{ profileId: fp.id, userId: fp.userId, link: passLinkFor(fp.role), kind: "pass", level: "INFO", title, body, dedupeKey: key }];
+      const ids = [pass.approverId, pass.hodApproverId, pass.deanApproverId].filter((x): x is string => !!x);
+      const dept = pass.faculty?.department;
+      const people = await prisma.profile.findMany({
+        where: {
+          active: true,
+          id: { not: fp.id },
+          OR: [
+            ...(ids.length ? [{ id: { in: ids } }, { faculty: { id: { in: ids } } }] : []),
+            ...(dept ? [{ role: "FACULTY_ADMIN" as const, faculty: { department: { in: [dept, ...getDepartmentVariants(dept)] } } }] : []),
+          ],
+        },
+        select: profileSel,
+      });
+      for (const p of people) notes.push({ profileId: p.id, userId: p.userId, link: requestsLinkFor(p.role), kind: "request", level: "INFO", title: `${fp.name}: ${title.charAt(0).toLowerCase()}${title.slice(1)}`, body, dedupeKey: `${key}:${p.id}` });
+      await saveNotifications(notes, pingUsers);
+    } catch (err: any) {
+      console.warn("[live] leave-day alert failed:", err?.message);
+    }
+  });
+}
+
 export function notifyVisitorForHost(hostProfileId: string | null | undefined, visitorName: string, visitKey: string) {
   if (!hostProfileId) return;
   later(async () => {
