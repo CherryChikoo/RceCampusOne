@@ -191,12 +191,13 @@ export function PinnedPass({
           <div className="rounded-2xl bg-gradient-to-br from-[#fff1ec] via-white to-white p-3.5 ring-1 ring-inset ring-orange-500/15 sm:p-4">
             {/* Emergency: its own full-width line on top (the chips below stay on one row) */}
             {pass.approvalMode === "EMERGENCY" && (
-              <p className="mb-2.5 flex items-center gap-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 px-3 py-2 text-[14px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
+              <p className="mb-2.5 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 sm:justify-start px-3 py-2 text-[14px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
                 <Siren className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {t("Emergency pass")}
               </p>
             )}
-            <div className="flex flex-wrap items-center gap-1.5">
+            {/* Phones: centred under the centred QR; wider screens: left-aligned */}
+            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] px-3 py-1 text-[13px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
                 <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                 {t(reqType || "Pass")}
@@ -210,7 +211,7 @@ export function PinnedPass({
               )}
             </div>
             {windowText && (
-              <p className="mt-2.5 flex items-center gap-2 text-[22px] font-semibold leading-tight tracking-tight text-zinc-100 tabular-nums sm:text-2xl">
+              <p className="mt-2.5 flex items-center justify-center gap-2 text-[22px] sm:justify-start font-semibold leading-tight tracking-tight text-zinc-100 tabular-nums sm:text-2xl">
                 <Clock className="h-5 w-5 shrink-0 text-orange-500" aria-hidden="true" />
                 {windowText}
               </p>
