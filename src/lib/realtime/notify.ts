@@ -31,6 +31,9 @@ import { raisedFor, raisedLine } from "@/lib/passes/raised-by";
 import { overstaysFor } from "@/lib/passes/overstay";
 import { originalTypeLabel, overstayTitle } from "@/lib/passes/overstay-rule";
 import { getDepartmentVariants } from "@/lib/constants";
+import { tripAround } from "@/lib/passes/faculty-trips";
+import { facultyWindowText } from "@/lib/passes/faculty-window";
+import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
 import { LIVE_CHANNEL, LIVE_EVENT, personalTopic } from "./topics";
 import { isMentorUnavailable } from "@/lib/permissions/mentor";
 import { departmentMemberWhere } from "@/lib/visits/department";
@@ -483,6 +486,46 @@ export function notifyOverstay(permissionId: string) {
       await saveNotifications(notes, pingUsers);
     } catch (err: any) {
       console.warn("[live] over-time alert failed:", err?.message);
+    }
+  });
+}
+
+/**
+ * A faculty pass just approved that joins another of theirs by time: tell them both go through the
+ * gate on ONE scan (e.g. "1-Hour Permission 10:00–11:00 + Half-Day CL 11:00–4:50").
+ */
+export function notifyTripJoin(permissionId: string) {
+  if (!permissionId) return;
+  later(async () => {
+    try {
+      const p = await prisma.permission.findUnique({ where: { id: permissionId }, select: { id: true, facultyId: true, studentId: true, type: true, status: true, exitDate: true, faculty: { select: { profile: { select: { id: true, userId: true, role: true } } } } } });
+      const fp = p?.faculty?.profile;
+      if (!p || !fp || !p.facultyId || p.studentId || p.type === "ENTRY" || (p.status !== "APPROVED" && p.status !== "EXITED")) return;
+      const day = p.exitDate.getTime();
+      const others = await prisma.permission.findMany({
+        where: {
+          facultyId: p.facultyId,
+          studentId: null,
+          id: { not: p.id },
+          type: { not: "ENTRY" },
+          status: { in: ["APPROVED", "EXITED"] },
+          exitDate: { gte: new Date(day - 86_400_000), lte: new Date(day + 86_400_000) },
+        },
+        select: { id: true, requestType: true, type: true, exitDate: true, endDate: true, expectedExit: true, expectedReturn: true },
+        take: 20,
+      });
+      if (!others.length) return;
+      const self = await prisma.permission.findUnique({ where: { id: p.id }, select: { id: true, requestType: true, type: true, exitDate: true, endDate: true, expectedExit: true, expectedReturn: true } });
+      if (!self) return;
+      const trip = tripAround([self, ...others], self.id);
+      if (trip.length < 2) return;
+      const body = trip.map((x) => [facultyRequestTypeLabel(x.requestType) || "Pass", facultyWindowText(x)].filter(Boolean).join(" ")).join(" + ");
+      await saveNotifications(
+        [{ profileId: fp.id, userId: fp.userId, link: passLinkFor(fp.role), kind: "pass", level: "INFO", title: `Passes joined: one gate scan for ${trip.length}`, body, dedupeKey: `trip:${trip.map((x) => x.id).sort().join(",")}` }],
+        pingUsers
+      );
+    } catch (err: any) {
+      console.warn("[live] trip alert failed:", err?.message);
     }
   });
 }

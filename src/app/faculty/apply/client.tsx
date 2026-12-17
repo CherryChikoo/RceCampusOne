@@ -20,6 +20,7 @@ import { useT } from "@/components/providers/language-provider";
 import { useStoreReady } from "@/components/providers/store-hydrator";
 import { delayMinutes, returnDueAt } from "@/lib/passes/return-scan";
 import { cn } from "@/lib/utils";
+import { passWindow } from "@/lib/passes/faculty-trips";
 import { ApplyForm } from "./apply-form";
 import type { HalfDayTimings } from "@/lib/passes/faculty-window";
 import { PassHistory } from "./pass-history";
@@ -322,11 +323,14 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
   // The other open passes: tap for details (each has its own QR on its day)
   const otherList = otherPasses.length ? (
     <section className="space-y-2.5">
-      <h2 className="text-[15px] font-semibold text-zinc-300">{t("Your other passes")}</h2>
+      <h2 className="text-[15px] font-semibold text-zinc-300">{t("Other active passes")}</h2>
       <ul className="space-y-2.5">
         {otherPasses.map((p: any) => {
           const inTrip = joined.some((j: any) => j.id === p.id);
           const when = [passDates(p), facultyWindowText(p)].filter(Boolean).join(" · ");
+          // Approved: running now, or not started yet (its day / time is still ahead)
+          const win = p.status === "APPROVED" ? passWindow(p) : null;
+          const notYet = !!win && win.start.getTime() > Date.now();
           return (
             <li key={p.id}>
               <button
@@ -350,7 +354,14 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
                   <span className="mt-0.5 block truncate text-[13px] font-medium text-zinc-400">{when}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
-                  <StatusBadge status={p.status} by="faculty" />
+                  {p.status === "APPROVED" ? (
+                    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold ring-1 ring-inset", notYet ? "bg-sky-50 text-sky-700 ring-sky-200" : "bg-emerald-50 text-emerald-700 ring-emerald-200")}>
+                      <span className={cn("h-1.5 w-1.5 rounded-full", notYet ? "bg-sky-500" : "bg-emerald-500")} aria-hidden="true" />
+                      {notYet ? t("Not active yet") : t("Active now")}
+                    </span>
+                  ) : (
+                    <StatusBadge status={p.status} by="faculty" />
+                  )}
                   <ChevronRight className="h-5 w-5 text-orange-500 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
                 </span>
               </button>

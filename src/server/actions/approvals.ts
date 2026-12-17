@@ -4,7 +4,7 @@ import { exitQrExpiresAt } from "@/lib/passes/return-scan";
 import { joinOpenTrip } from "@/lib/passes/faculty-trips-db";
 import { getHalfDayTimings } from "@/lib/passes/half-day-config";
 import type { ApproverType, Prisma } from "@prisma/client";
-import { notifyApprovers, notifyLive, notifyPassHolder } from "@/lib/realtime/notify";
+import { notifyApprovers, notifyLive, notifyPassHolder, notifyTripJoin } from "@/lib/realtime/notify";
 import { prisma } from "@/lib/db/prisma";
 import { avatarUrlFor, requireRole } from "@/lib/auth/helpers";
 import { generateQrToken } from "@/lib/qr/token";
@@ -196,7 +196,10 @@ export async function handleApproval(
   }
 
   // A faculty pass approved while they are already out on a pass it joins by time: added to that trip
-  if (finalized && permission.facultyId) await joinOpenTrip(permissionId, await getHalfDayTimings());
+  if (finalized && permission.facultyId) {
+    await joinOpenTrip(permissionId, await getHalfDayTimings());
+    notifyTripJoin(permissionId);
+  }
   invalidateApprovalsCache();
   revalidateApprovalPaths();
   notifyPassHolder(permissionId);

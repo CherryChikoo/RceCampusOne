@@ -59,8 +59,11 @@ export async function facultyTrip(db: Db, anchor: TripPass, mode: "EXIT" | "RETU
     select: TRIP_SELECT,
     take: 20,
   });
-  if (!others.length) return [anchor];
-  const trip = tripAround([anchor, ...others], anchor.id);
+  // Going out: a pass of theirs whose planned time is already over (never used) does not go with this
+  // scan — it stays unused and ends at the day's end, not counted
+  const live = mode === "EXIT" ? others.filter((o) => (passWindow(o)?.end.getTime() ?? Infinity) > now.getTime()) : others;
+  if (!live.length) return [anchor];
+  const trip = tripAround([anchor, ...live], anchor.id);
   return [anchor, ...trip.filter((p) => p.id !== anchor.id)];
 }
 

@@ -2636,4 +2636,10 @@ export const te: Record<string, string> = {
   "Used for exit": "బయటకు ఉపయోగించారు",
   "Used for entry": "లోపలికి ఉపయోగించారు",
   "Not used yet": "ఇంకా ఉపయోగించలేదు",
+  "Using their running pass": "ప్రస్తుతం నడుస్తున్న పాస్ ఉపయోగిస్తున్నాం",
+  "{pass} was not used (its time is over)": "{pass} ఉపయోగించలేదు (సమయం ముగిసింది)",
+  "Passes joined: one gate scan for {n}": "పాస్‌లు కలిశాయి: {n} కి ఒకే గేట్ స్కాన్",
+  "Other active passes": "ఇతర చురుకైన పాస్‌లు",
+  "Not active yet": "ఇంకా మొదలవలేదు",
+  "Active now": "ఇప్పుడు చురుకుగా ఉంది",
 };

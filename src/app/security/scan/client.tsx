@@ -547,6 +547,14 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
               </div>
             )}
 
+            {/* Scanned a pass whose time was over: their running pass is used instead (the old one stays unused) */}
+            {verifyResult.switchedFrom && (
+              <div role="status" className="rounded-2xl bg-sky-600 px-4 py-3 text-white">
+                <p className="text-lg font-bold leading-tight">{t("Using their running pass")}</p>
+                <p className="mt-0.5 text-[15px] font-semibold text-white/90">{t("{pass} was not used (its time is over)", { pass: verifyResult.switchedFrom })}</p>
+              </div>
+            )}
+
             {/* Faculty passes joined by time: this one scan marks all of them */}
             {verifyResult.tripPasses && verifyResult.tripPasses.length > 1 && (
               <div role="status" className="rounded-2xl bg-indigo-600 px-4 py-3.5 text-white">

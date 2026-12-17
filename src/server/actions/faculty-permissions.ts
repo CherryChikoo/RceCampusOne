@@ -7,7 +7,7 @@ import { requireRole } from "@/lib/auth/helpers";
 import { revalidatePath } from "next/cache";
 import { OPEN_TRIP_WHERE } from "@/lib/passes/return-scan";
 import { closeAllSupersededTrips } from "@/lib/passes/close-trips";
-import { notifyApprovers, notifyEmergencyPass, notifyLive, notifyPassHolder } from "@/lib/realtime/notify";
+import { notifyApprovers, notifyEmergencyPass, notifyLive, notifyPassHolder, notifyTripJoin } from "@/lib/realtime/notify";
 import { generateQrToken } from "@/lib/qr/token";
 import { expireStaleFacultyPasses } from "@/lib/permissions/auto-expire";
 import { assertNotCovered, joinOpenTrip } from "@/lib/passes/faculty-trips-db";
@@ -151,6 +151,7 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
   if (emergency) {
     // Approved at once: if they are already out on a pass it joins by time, it is added to that trip
     await joinOpenTrip(permission.id, await getHalfDayTimings());
+    notifyTripJoin(permission.id);
     // Their screen shows the QR; the HOD, the Dean and the Principal get the full details (Important)
     notifyPassHolder(permission.id);
     notifyEmergencyPass(permission.id, [options.hod?.id, options.dean?.id, options.principal?.id]);

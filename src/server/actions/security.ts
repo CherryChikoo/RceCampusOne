@@ -13,8 +13,8 @@ import { fillMovementPeople } from "@/lib/people";
 import { canScanReturn, delayMinutes, formatDelay, OPEN_TRIP_WHERE, returnDueAt } from "@/lib/passes/return-scan";
 import { closeSupersededTrips } from "@/lib/passes/close-trips";
 import { applyOverstay, ensureOverstayTable } from "@/lib/passes/overstay";
-import { facultyTrip, lockFacultyTrip, passLabel, type TripPass } from "@/lib/passes/faculty-trips-db";
-import { lastOfTrip } from "@/lib/passes/faculty-trips";
+import { TRIP_SELECT, facultyTrip, lockFacultyTrip, passLabel, type TripPass } from "@/lib/passes/faculty-trips-db";
+import { lastOfTrip, passWindow } from "@/lib/passes/faculty-trips";
 import { halfDayEarlyExitOf, halfDayShift, overstayOf, overstayTitle, type OverstayCalc } from "@/lib/passes/overstay-rule";
 import { PERMISSION_MINUTES, addMinutes, collegeHoursOf, earliestScanAt, facultyNeedsReturn, facultyWindowText, plannedScanAt, scanDelayMinutes } from "@/lib/passes/faculty-window";
 import { getHalfDayTimings } from "@/lib/passes/half-day-config";
@@ -113,6 +113,11 @@ export async function getNoPhonePasses(): Promise<{ passes: GatePick[] }> {
  * and return the pass details for the guard.
  */
 export async function verifyQrScan(token: string) {
+  return verifyScan(token);
+}
+
+/** (inner: `_switched` = the label of a pass whose time was over, when the scan moved to their running pass) */
+async function verifyScan(token: string, _switched?: string): Promise<any> {
   await requireRole("SECURITY", "ADMIN");
   if (typeof token !== "string" || !token.trim()) {
     return { valid: false, error: "Scan a QR code or enter a roll number" };
@@ -289,6 +294,37 @@ export async function verifyQrScan(token: string) {
     return { valid: false, error: "This is a hostel pass. It is scanned by the hostel warden, not at the gate." };
   }
 
+  // Faculty going out on a pass whose planned time is over, while another approved pass of theirs is
+  // running now (e.g. 1-Hour 10–11 never used, Half-Day from 11:00): the scan uses the running pass.
+  // The old one stays unused (ends at the day's end, not counted).
+  if (!_switched && permission.facultyId && !permission.studentId && permission.status === "APPROVED" && permission.type !== "ENTRY" && !permission.qr?.usedForExit) {
+    const now = new Date();
+    const mine = passWindow(permission as unknown as TripPass);
+    if (mine && mine.end.getTime() <= now.getTime()) {
+      const candidates = await prisma.permission.findMany({
+        where: {
+          facultyId: permission.facultyId,
+          studentId: null,
+          id: { not: permission.id },
+          status: "APPROVED",
+          type: { not: "ENTRY" },
+          exitDate: { lte: now },
+          qr: { active: true, usedForExit: false, expiresAt: { gt: now } },
+        },
+        select: TRIP_SELECT,
+        take: 20,
+      });
+      const running = candidates.find((c) => {
+        const w = passWindow(c);
+        return !!w && w.start.getTime() <= now.getTime() && w.end.getTime() > now.getTime();
+      });
+      if (running) {
+        const r = await verifyScan(`ID:${running.id}`, `${passLabel(permission as unknown as TripPass)}${facultyWindowText(permission as unknown as TripPass) ? ` (${facultyWindowText(permission as unknown as TripPass)})` : ""}`);
+        return r.valid ? { ...r, manualOverride: false } : r;
+      }
+    }
+  }
+
   if (!permission.qr) {
     return { valid: false, error: "This pass has no QR credential (not approved)" };
   }
@@ -406,6 +442,8 @@ export async function verifyQrScan(token: string) {
     valid: true,
     allowedAction,
     manualOverride,
+    /** Scanned an unused pass whose time was over: this is their running pass instead (the old one's label) */
+    switchedFrom: _switched ?? null,
     /** Return after the planned time: minutes late (0 = on time), and when it was due */
     delayedMinutes,
     returnDueAt: delayedMinutes > 0 && dueAt ? dueAt.toISOString() : null,

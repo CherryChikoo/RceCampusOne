@@ -37,7 +37,7 @@ import { everyWord } from "@/lib/search/words";
 import { containsText } from "@/lib/activity/paged";
 import { istDateString, istDateTime, istDateToInstant, istDayRange, istStartOfDay } from "@/lib/time/ist";
 import { ensureRaisedTable, isRaiseReason, saveRaised, type RaiseReason } from "@/lib/passes/raised-by";
-import { notifyApprovers, notifyLive, notifyRaisedFor } from "@/lib/realtime/notify";
+import { notifyApprovers, notifyLive, notifyRaisedFor, notifyTripJoin } from "@/lib/realtime/notify";
 
 const RAISE_ROLES = ["FACULTY", "FACULTY_ADMIN", "WARDEN", "DEAN", "DIRECTOR"] as const satisfies readonly Role[];
 const MAX_DAYS_AHEAD = 30;
@@ -320,6 +320,7 @@ export async function raiseFacultyPass(formData: FormData) {
 
     // Approved at once: if they are already out on a pass it joins by time, it is added to that trip
     await joinOpenTrip(id, await getHalfDayTimings());
+    notifyTripJoin(id);
     for (const p of ["/faculty", "/faculty/apply", "/faculty-admin/requests", "/dean/requests", "/director/requests"]) revalidatePath(p);
     notifyRaisedFor(id, `${raiser.name} (${label})`, user.profileId);
     notifyApprovers(id);
