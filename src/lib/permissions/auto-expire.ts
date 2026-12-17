@@ -85,11 +85,12 @@ export async function autoExpireOutdatedPermissions(force: boolean = false) {
     const [expiredByDayEnd] = await prisma.$transaction([
       prisma.permission.updateMany({
         // Faculty passes over several days (leave, OD) run until their last day
-        where: { status: { in: ["PENDING", "APPROVED"] }, exitDate: { lt: today }, NOT: { facultyId: { not: null }, endDate: { gte: today } } },
+        // (an approved emergency pass has no time limit: it waits until used or cancelled)
+        where: { status: { in: ["PENDING", "APPROVED"] }, exitDate: { lt: today }, NOT: [{ facultyId: { not: null }, endDate: { gte: today } }, { status: "APPROVED", approvalMode: "EMERGENCY" }] },
         data: { status: "EXPIRED" },
       }),
       prisma.qrCredential.updateMany({
-        where: { active: true, usedForExit: false, usedForEntry: false, permission: { exitDate: { lt: today }, NOT: { facultyId: { not: null }, endDate: { gte: today } } } },
+        where: { active: true, usedForExit: false, usedForEntry: false, permission: { exitDate: { lt: today }, NOT: [{ facultyId: { not: null }, endDate: { gte: today } }, { status: "APPROVED", approvalMode: "EMERGENCY" }] } },
         data: { active: false },
       }),
     ]);
@@ -186,14 +187,14 @@ export async function expireStaleFacultyPasses(facultyId: string) {
   const today = istStartOfDay(now);
   const open = await prisma.permission.findMany({
     where: { facultyId, status: { in: ["PENDING", "APPROVED"] } },
-    select: { id: true, status: true, requestType: true, exitDate: true, endDate: true, qr: { select: { active: true, expiresAt: true } } },
+    select: { id: true, status: true, requestType: true, approvalMode: true, exitDate: true, endDate: true, qr: { select: { active: true, expiresAt: true } } },
     take: 100,
   });
   const done: string[] = [];
   const expired: string[] = [];
   for (const p of open) {
     const qrEnded = p.status === "APPROVED" && p.qr && (!p.qr.active || p.qr.expiresAt <= now);
-    const dayEnded = (p.endDate ?? p.exitDate) < today;
+    const dayEnded = (p.endDate ?? p.exitDate) < today && !(p.status === "APPROVED" && p.approvalMode === "EMERGENCY");
     if (!qrEnded && !dayEnded) continue;
     const leaveTaken = p.status === "APPROVED" && LEAVE_TYPES.includes(p.requestType as (typeof LEAVE_TYPES)[number]);
     (leaveTaken ? done : expired).push(p.id);

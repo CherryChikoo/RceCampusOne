@@ -17,6 +17,7 @@ import { istDateToInstant, istDayRange, parseDateParam } from "@/lib/time/ist";
 import { getFacultyApproverOptions, type FacultyApproverChoice } from "@/lib/permissions/approver";
 import { parseFacultyPassInput } from "@/lib/passes/faculty-pass-input";
 import { everyWord } from "@/lib/search/words";
+import { NO_EXPIRY_QR_END } from "@/lib/passes/no-expiry";
 
 /**
  * Faculty submits a new permission request (EXIT or ENTRY)
@@ -124,8 +125,8 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
         select: { id: true },
       });
       if (emergency) {
-        // The QR at once, valid like an approved faculty pass: until the end of the pass's last day
-        const expiresAt = istDayRange(fields.endDate ?? exitDate).end;
+        // The QR at once, with no time limit: valid until it is used or cancelled
+        const expiresAt = NO_EXPIRY_QR_END;
         const { token } = await generateQrToken(created.id, faculty.id, expiresAt);
         await tx.qrCredential.create({ data: { permissionId: created.id, token, expiresAt, active: true } });
       }

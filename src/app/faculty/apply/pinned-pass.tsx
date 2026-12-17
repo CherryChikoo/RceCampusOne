@@ -12,6 +12,7 @@ import { OVERSTAY_GRACE_MINUTES, durationText, overstayOutcome } from "@/lib/pas
 import { PERMISSION_MINUTES } from "@/lib/passes/faculty-window";
 import { cn, formatDateTime } from "@/lib/utils";
 import { Cell, approverText, isOutOnPass, passDates, type FacultyApproverOptions } from "./parts";
+import { isNoExpiry } from "@/lib/passes/no-expiry";
 
 /** Milliseconds now, ticking every second while `on` (0 until the page has loaded: nothing differs from the server) */
 function useNow(on: boolean) {
@@ -71,7 +72,8 @@ export function PinnedPass({
   const pending = pass.status === "PENDING";
   const out = isOutOnPass(pass);
   const hasQr = !pending;
-  const expiresAt: string | null = !pending && !out ? pass.qr?.expiresAt ?? null : null;
+  const noLimit = isNoExpiry(pass.qr?.expiresAt);
+  const expiresAt: string | null = !pending && !out && !noLimit ? pass.qr?.expiresAt ?? null : null;
   const now = useNow(!!expiresAt && qrOpen);
   const left = expiresAt && now ? new Date(expiresAt).getTime() - now : null;
 
@@ -176,6 +178,8 @@ export function PinnedPass({
               </div>
             ) : out ? (
               <p className="text-[15px] font-semibold text-zinc-100">{t("Show this when you come back")}</p>
+            ) : noLimit ? (
+              <p className="rounded-full bg-red-50 px-3.5 py-1.5 text-[14px] font-semibold text-red-700 ring-1 ring-inset ring-red-200">{t("Emergency · no time limit")}</p>
             ) : expiresAt ? (
               <p className="text-[15px] font-semibold text-zinc-100">{formatDateTime(expiresAt)}</p>
             ) : null}

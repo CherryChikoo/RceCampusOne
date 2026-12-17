@@ -2618,4 +2618,6 @@ export const te: Record<string, string> = {
   "No pass is waiting for someone without a phone.": "ఫోన్ లేని వారి కోసం ఏ పాస్ వేచి లేదు.",
   "This pass cannot be used now": "ఈ పాస్ ఇప్పుడు ఉపయోగించలేరు",
   "You already have a {type} for this time ({when}).": "ఈ సమయానికి మీకు ఇప్పటికే {type} ఉంది ({when}).",
+  "Emergency · no time limit": "అత్యవసరం · సమయ పరిమితి లేదు",
+  "No time limit": "సమయ పరిమితి లేదు",
 };

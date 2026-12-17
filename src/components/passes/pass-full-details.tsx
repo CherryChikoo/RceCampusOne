@@ -12,6 +12,7 @@ import type { getPassFullDetails } from "@/server/actions/pass-details";
 import { callGate } from "@/lib/gate-call";
 import { studyLabel } from "@/lib/students/study";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
+import { isNoExpiry } from "@/lib/passes/no-expiry";
 
 type Details = Exclude<Awaited<ReturnType<typeof getPassFullDetails>>, { error: string }>;
 
@@ -420,7 +421,7 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
               [t("Status"), p.qr.active ? t("Active") : t("Inactive")],
               [t("Used for exit"), yes(p.qr.usedForExit)],
               [t("Used for entry"), yes(p.qr.usedForEntry)],
-              [t("Valid until"), dt(p.qr.expiresAt)],
+              [t("Valid until"), isNoExpiry(p.qr.expiresAt) ? t("No time limit") : dt(p.qr.expiresAt)],
             ]}
           />
         </Section>
