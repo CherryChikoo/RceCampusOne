@@ -240,7 +240,7 @@ export function FacultyBookView({ canMarkIn }: { canMarkIn: boolean }) {
                       <span className={rowTitle}>{r.facultyName}</span>
                       <span className="flex shrink-0 flex-col items-end gap-1">
                         <span className={cn(chipCls, "shrink-0 bg-orange-500/10 text-orange-400")}>{t(r.requestType)}</span>
-                        {r.overstay && <span className={cn(chipCls, "shrink-0 bg-amber-500/15 text-amber-800")}>{r.overstay === "TWO_HOURS" ? t("2 hours · counts as 2") : t("Was 1 hour")}</span>}
+                        {r.overstay && <span className={cn(chipCls, "shrink-0 bg-amber-500/15 text-amber-800")}>{t(r.overstay)}</span>}
                       </span>
                     </span>
                     <RowPairs
@@ -291,7 +291,7 @@ export function FacultyBookView({ canMarkIn }: { canMarkIn: boolean }) {
                     <td className={cn(dt.td, "whitespace-nowrap")}>{r.department || "—"}</td>
                     <td className={cn(dt.td, "whitespace-nowrap")}>
                       <span className={cn(chipCls, "bg-orange-500/10 text-orange-400")}>{t(r.requestType)}</span>
-                      {r.overstay && <span className={cn(chipCls, "ml-1.5 bg-amber-500/15 text-amber-800")}>{r.overstay === "TWO_HOURS" ? t("2 hours · counts as 2") : t("Was 1 hour")}</span>}
+                      {r.overstay && <span className={cn(chipCls, "ml-1.5 bg-amber-500/15 text-amber-800")}>{t(r.overstay)}</span>}
                     </td>
                     <td className={cn(dt.td, "whitespace-nowrap tabular-nums")}>{formatDay(r.startDate)}</td>
                     <td className={cn(dt.td, "whitespace-nowrap tabular-nums")}>{formatDay(r.endDate)}</td>

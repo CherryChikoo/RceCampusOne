@@ -63,7 +63,7 @@ import { delayMinutes, formatDelay, returnDueAt } from "@/lib/passes/return-scan
 import { closeSupersededTrips } from "@/lib/passes/close-trips";
 import { applyOverstay, ensureOverstayTable, overstaysFor } from "@/lib/passes/overstay";
 import { getHalfDayTimings } from "@/lib/passes/half-day-config";
-import { overstayTitle, type OverstayCalc } from "@/lib/passes/overstay-rule";
+import { overstayTag, overstayTitle, type OverstayCalc } from "@/lib/passes/overstay-rule";
 import { yearLabel } from "@/lib/students/study";
 
 /**
@@ -632,7 +632,7 @@ export async function getFacultyBook(params: { date?: string; q?: string; page?:
       const out = p.movements.find((m) => m.type === "EXIT");
       const back = p.movements.find((m) => m.type === "ENTRY");
       const ov = overstays.get(p.id);
-      const ran = ov && !ov.undone ? ov.outcome : null;
+      const ran = ov && !ov.undone ? overstayTag(ov) : null;
       return {
         id: p.id,
         requestDate: iso(p.createdAt),
@@ -641,7 +641,7 @@ export async function getFacultyBook(params: { date?: string; q?: string; page?:
         designation: p.faculty?.designation ?? null,
         department: p.faculty?.department ?? null,
         requestType: facultyRequestTypeLabel(p.requestType) || (p.type === "ENTRY" ? "Entry pass" : "Gate pass"),
-        /** Ran over the hour: TWO_HOURS (counts as 2) / HALF_DAY (was a 1-Hour Permission) */
+        /** Ran over its time: "2 hours · counts as 2" / "Was 1 hour" / "Was half day" (English tag) */
         overstay: ran,
         startDate: iso(p.exitDate),
         endDate: iso(p.endDate ?? p.exitDate),
@@ -770,14 +770,14 @@ export async function markFacultyReturn(permissionId: string, gateId?: string) {
         where: { id: permissionId },
         select: {
           id: true, facultyId: true, studentId: true, status: true, exitDate: true, endDate: true, expectedReturn: true,
-          requestType: true, type: true, expectedExit: true,
+          requestType: true, type: true, expectedExit: true, destination: true,
           qr: { select: { id: true } }, movements: { select: { type: true } },
         },
       });
       if (!p || !p.facultyId) throw new Error("Faculty pass not found");
       if (p.status !== "EXITED") throw new Error("This pass has no recorded exit to return from");
       if (p.movements.some((m) => m.type === "ENTRY")) throw new Error("Return already recorded");
-      if (overstayOk && p.requestType === "ONE_HOUR" && !p.studentId) overstay = await applyOverstay(tx, p, new Date(), hourTimings);
+      if (overstayOk && (p.requestType === "ONE_HOUR" || p.requestType === "HALF_DAY_CL") && !p.studentId) overstay = await applyOverstay(tx, p, new Date(), hourTimings);
 
       await tx.movement.create({
         data: {

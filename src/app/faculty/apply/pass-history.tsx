@@ -15,6 +15,7 @@ import { callList } from "@/lib/gate-call";
 import { useDebounced, usePagedList } from "@/hooks/use-paged-list";
 import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
 import { facultyWindowText } from "@/lib/passes/faculty-window";
+import { overstayTag } from "@/lib/passes/overstay-rule";
 import { istDateString } from "@/lib/time/ist";
 import { useAppStore } from "@/stores/app-store";
 import { cn, formatTime } from "@/lib/utils";
@@ -25,7 +26,7 @@ type Tab = "ALL" | "APPROVED" | "PENDING" | "REJECTED" | "EXPIRED" | "CANCELLED"
 type Kind = "" | "EXIT" | "ENTRY";
 const PAGE_SIZE = 10;
 const NO_ROWS: any[] = [];
-type PassesPage = { rows?: any[]; total?: number; page?: number; counts?: Record<Tab, number>; monthUsage?: { permissions: number; halfDays: number } | null; error?: string };
+type PassesPage = { rows?: any[]; total?: number; page?: number; counts?: Record<Tab, number>; monthUsage?: { permissions: number; halfDays: number; fullDays?: number } | null; error?: string };
 const NO_COUNTS: Record<Tab, number> = { ALL: 0, APPROVED: 0, PENDING: 0, REJECTED: 0, EXPIRED: 0, CANCELLED: 0 };
 
 /**
@@ -157,7 +158,7 @@ export function PassHistory({ pinnedId, onOpen }: { pinnedId: string | null; onO
           <span className="min-w-0">
             <span className="font-semibold text-zinc-200">{t("This month")}</span>
             {" · "}
-            {t("{n} 1-hour permissions · {h} half-day CL", { n: String(list.data.monthUsage.permissions), h: String(list.data.monthUsage.halfDays) })}
+            {t("{n} 1-hour permissions · {h} half-day CL · {f} full-day CL", { n: String(list.data.monthUsage.permissions), h: String(list.data.monthUsage.halfDays), f: String(list.data.monthUsage.fullDays ?? 0) })}
           </span>
         </p>
       )}
@@ -214,7 +215,7 @@ export function PassHistory({ pinnedId, onOpen }: { pinnedId: string | null; onO
                         <span className="truncate text-[15px] font-semibold text-zinc-100">{reqType || (p.type === "ENTRY" ? t("Coming in") : t("Going out"))}</span>
                         {p.overstay && !p.overstay.undone && (
                           <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                            {p.overstay.outcome === "TWO_HOURS" ? t("2 hours · counts as 2") : t("Was 1 hour")}
+                            {t(overstayTag(p.overstay))}
                           </span>
                         )}
                       </span>

@@ -530,7 +530,7 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
               <div role="status" className="flex items-start gap-2.5 rounded-2xl bg-orange-600 px-4 py-3.5 text-white">
                 <Timer className="mt-0.5 h-6 w-6 shrink-0" aria-hidden="true" />
                 <span className="text-xl font-bold leading-tight">
-                  {verifyResult.overstay.outcome === "TWO_HOURS" ? t("Counts as 2 hours") : t("Becomes Half-Day CL")}
+                  {verifyResult.overstay.outcome === "TWO_HOURS" ? t("Counts as 2 hours") : verifyResult.overstay.outcome === "FULL_DAY" ? t("Becomes Full-Day CL") : t("Becomes Half-Day CL")}
                 </span>
               </div>
             )}

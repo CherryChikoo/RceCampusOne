@@ -85,7 +85,14 @@ export function PinnedPass({
   const windowText = facultyWindowText(pass);
   const session = halfDaySession(pass);
   // 1-Hour Permission past its hour: what it becomes if they come back now (the gate settles it)
-  const hourOver = out && pass.requestType === "ONE_HOUR" && delayMin > 0 ? overstayOutcome(delayMin) : null;
+  const hourOver =
+    out && delayMin > 0
+      ? pass.requestType === "ONE_HOUR"
+        ? overstayOutcome(delayMin)
+        : pass.requestType === "HALF_DAY_CL" && delayMin > OVERSTAY_GRACE_MINUTES
+        ? "FULL_DAY"
+        : null
+      : null;
   const toHalfDay = PERMISSION_MINUTES + OVERSTAY_GRACE_MINUTES - delayMin;
 
   return (
@@ -115,7 +122,7 @@ export function PinnedPass({
               {hourOver && (
                 <p className="mt-0.5 text-[14px]">
                   {t("Out {time}", { time: durationText(PERMISSION_MINUTES + delayMin) })} ·{" "}
-                  {hourOver === "TWO_HOURS" ? t("now counts as 2 hours (2 passes)") : t("now becomes a Half-Day CL")}
+                  {hourOver === "TWO_HOURS" ? t("now counts as 2 hours (2 passes)") : hourOver === "FULL_DAY" ? t("now becomes a Full-Day CL") : t("now becomes a Half-Day CL")}
                 </p>
               )}
               {hourOver === "TWO_HOURS" && toHalfDay > 0 && (
@@ -123,6 +130,9 @@ export function PinnedPass({
               )}
               {!hourOver && pass.requestType === "ONE_HOUR" && delayMin <= OVERSTAY_GRACE_MINUTES && (
                 <p className="mt-0.5 text-[13px] font-medium">{t("After {min} min it counts as 2 hours", { min: String(OVERSTAY_GRACE_MINUTES) })}</p>
+              )}
+              {!hourOver && pass.requestType === "HALF_DAY_CL" && delayMin <= OVERSTAY_GRACE_MINUTES && (
+                <p className="mt-0.5 text-[13px] font-medium">{t("After {min} min it becomes a Full-Day CL", { min: String(OVERSTAY_GRACE_MINUTES) })}</p>
               )}
             </div>
           )}

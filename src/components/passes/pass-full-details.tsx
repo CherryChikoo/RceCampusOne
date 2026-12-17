@@ -258,7 +258,7 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
             [
               t("This month"),
               p.monthUsage
-                ? t("{n} 1-hour permissions · {h} half-day CL", { n: String(p.monthUsage.permissions), h: String(p.monthUsage.halfDays) })
+                ? t("{n} 1-hour permissions · {h} half-day CL · {f} full-day CL", { n: String(p.monthUsage.permissions), h: String(p.monthUsage.halfDays), f: String(p.monthUsage.fullDays ?? 0) })
                 : null,
             ],
           ]}
@@ -421,6 +421,7 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
 /** "Half-Day CL · Morning (was a 1-Hour Permission)" / "1-Hour Permission · counted as 2 hours" */
 function passTypeText(p: any, t: (s: string, v?: Record<string, string>) => string): string {
   const o = p.overstay && !p.overstay.undone ? p.overstay : null;
+  if (o?.outcome === "FULL_DAY") return [t("Full-Day CL"), t("was a Half-Day CL")].join(" · ");
   if (o?.outcome === "HALF_DAY") {
     const session = o.session === "MORNING" ? t("Morning") : o.session === "AFTERNOON" ? t("Afternoon") : null;
     return [t("Half-Day CL"), session, t("was a 1-Hour Permission")].filter(Boolean).join(" · ");

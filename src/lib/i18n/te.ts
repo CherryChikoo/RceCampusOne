@@ -2591,4 +2591,11 @@ export const te: Record<string, string> = {
   "Could not undo. Try again.": "తిరిగి మార్చలేకపోయాం. మళ్ళీ ప్రయత్నించండి.",
   "Delayed return": "ఆలస్యంగా తిరిగి రాక",
   late: "ఆలస్యం",
+  "Became Full-Day CL": "పూర్తి రోజు CLగా మారింది",
+  "Becomes Full-Day CL": "పూర్తి రోజు CL అవుతుంది",
+  "Was half day": "ముందు అర్ధ రోజు",
+  "now becomes a Full-Day CL": "ఇప్పుడు పూర్తి రోజు CLగా మారుతుంది",
+  "After {min} min it becomes a Full-Day CL": "{min} నిమిషాల తర్వాత పూర్తి రోజు CL అవుతుంది",
+  "was a Half-Day CL": "ముందు అర్ధ రోజు CL",
+  "{n} 1-hour permissions · {h} half-day CL · {f} full-day CL": "{n} 1 గంట అనుమతులు · {h} అర్ధ రోజు CL · {f} పూర్తి రోజు CL",
 };

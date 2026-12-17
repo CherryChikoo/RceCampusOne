@@ -483,7 +483,7 @@ export function PassesSection({ role, today: todayAtLoad, initialView, initialDa
                   key={r.id}
                   req={r}
                   muted={view === "DECIDE" && isWaitingMentor(r)}
-                  tag={r.approvalMode === "EMERGENCY" ? t("Emergency") : r.overstay && !r.overstay.undone ? (r.overstay.outcome === "TWO_HOURS" ? t("2 hours · counts as 2") : t("Became Half-Day CL")) : r.raisedBy ? t("Raised by {role}", { role: t(r.raisedBy.role) }) : view === "DECIDE" && r.mine ? t("Your mentee") : undefined}
+                  tag={r.approvalMode === "EMERGENCY" ? t("Emergency") : r.overstay && !r.overstay.undone ? (r.overstay.outcome === "TWO_HOURS" ? t("2 hours · counts as 2") : r.overstay.outcome === "FULL_DAY" ? t("Became Full-Day CL") : t("Became Half-Day CL")) : r.raisedBy ? t("Raised by {role}", { role: t(r.raisedBy.role) }) : view === "DECIDE" && r.mine ? t("Your mentee") : undefined}
                   onOpen={setOpenReq}
                   select={view === "DECIDE" && canBatch && canDecide(r, actRole) ? { checked: selected.has(r.id), toggle: () => toggleSelect(r.id) } : undefined}
                 />

@@ -1,11 +1,11 @@
 /**
- * Over time on a faculty 1-Hour Permission — what the pass became and why (server only).
+ * Over time on a faculty 1-Hour Permission or Half-Day CL — what the pass became and why (server only).
  * The rule itself is in overstay-rule.ts.
  *
  * One row per pass that ran over: the type it was, what it became (a second hour, or a
  * Half-Day CL), the minutes and the reason — and, if the HOD undid it, who and why. A
- * Half-Day also changes the pass itself (type Half-Day CL, 0.5 day), so every book and
- * count follows; a second hour keeps the type and counts as 2 passes.
+ * Half-Day / Full-Day also changes the pass itself (type Half-Day CL 0.5 day, or Full-Day CL 1 day),
+ * so every book and count follows; a second hour keeps the type and counts as 2 passes.
  *
  * Settled at the return scan / "Mark In" (inside the same save), or — not back by college
  * closing — by the regular clean-up (autoExpireOutdatedPermissions). The table is made by the
@@ -89,6 +89,7 @@ type PassForOverstay = {
   studentId?: string | null;
   requestType: string | null;
   type: string;
+  destination?: string | null;
   expectedExit: Date | null;
   expectedReturn: Date | null;
 };
@@ -105,10 +106,12 @@ export async function applyOverstay(
   tx: Prisma.TransactionClient,
   p: PassForOverstay,
   at: Date,
-  timings: HalfDayTimings
+  timings: HalfDayTimings,
+  /** Already worked out (a Half-Day CL left early at the exit scan); otherwise from `at` */
+  precomputed?: OverstayCalc | null
 ): Promise<OverstayCalc | null> {
-  if (!p.facultyId || p.studentId || p.requestType !== "ONE_HOUR") return null;
-  const calc = overstayOf(p, at, timings);
+  if (!p.facultyId || p.studentId || (p.requestType !== "ONE_HOUR" && p.requestType !== "HALF_DAY_CL")) return null;
+  const calc = precomputed ?? overstayOf(p, at, timings);
   if (!calc) return null;
   await tx.$executeRawUnsafe(`SAVEPOINT pass_overstay_sp`);
   try {
@@ -118,6 +121,9 @@ export async function applyOverstay(
       ON CONFLICT ("permission_id") DO NOTHING RETURNING "permission_id"`;
     if (inserted.length && calc.outcome === "HALF_DAY") {
       await tx.permission.update({ where: { id: p.id }, data: { requestType: "HALF_DAY_CL", numberOfDays: 0.5 } });
+    }
+    if (inserted.length && calc.outcome === "FULL_DAY") {
+      await tx.permission.update({ where: { id: p.id }, data: { requestType: "FULL_DAY_CL", numberOfDays: 1 } });
     }
     await tx.$executeRawUnsafe(`RELEASE SAVEPOINT pass_overstay_sp`);
     return inserted.length ? calc : null;
@@ -143,7 +149,7 @@ type Row = {
 };
 
 const toInfo = (r: Row): OverstayInfo => ({
-  outcome: r.outcome === "HALF_DAY" ? "HALF_DAY" : "TWO_HOURS",
+  outcome: r.outcome === "HALF_DAY" || r.outcome === "FULL_DAY" ? r.outcome : "TWO_HOURS",
   originalType: r.original_type,
   session: r.session === "MORNING" || r.session === "AFTERNOON" ? r.session : null,
   lateMinutes: r.late_minutes,
@@ -180,21 +186,21 @@ export async function withOverstay<T extends { id: string }>(rows: T[]): Promise
   return rows.map((r) => ({ ...r, overstay: map.get(r.id) ?? null }));
 }
 
-/** HOD (or the approver) takes it back: the pass is a 1-Hour Permission again, with who and why kept */
+/** HOD (or the approver) takes it back: the pass is its original type again, with who and why kept */
 export async function undoOverstayRow(tx: Prisma.TransactionClient, permissionId: string, byName: string, reason: string): Promise<OverstayInfo | null> {
   const rows = await tx.$queryRaw<Row[]>`UPDATE "pass_overstay" SET "undone_at" = now(), "undone_by_name" = ${byName}, "undone_reason" = ${reason}
     WHERE "permission_id" = ${permissionId} AND "undone_at" IS NULL RETURNING *`;
   const row = rows[0];
   if (!row) return null;
-  if (row.outcome === "HALF_DAY") {
-    await tx.permission.update({ where: { id: permissionId }, data: { requestType: row.original_type, numberOfDays: 0 } });
+  if (row.outcome !== "TWO_HOURS") {
+    await tx.permission.update({ where: { id: permissionId }, data: { requestType: row.original_type, numberOfDays: row.original_type === "HALF_DAY_CL" ? 0.5 : 0 } });
   }
   return toInfo(row);
 }
 
 /**
  * This month's 1-Hour Permissions of a faculty member (one that ran into a second hour counts as
- * 2) and Half-Day CLs (converted ones included). Passes approved, used or in use.
+ * 2), Half-Day CLs and Full-Day CLs (converted ones included). Passes approved, used or in use.
  */
 export async function facultyMonthUsage(facultyId: string, now: Date = new Date()) {
   const ym = istDateString(now).slice(0, 7);
@@ -207,27 +213,27 @@ export async function facultyMonthUsage(facultyId: string, now: Date = new Date(
       studentId: null,
       exitDate: { gte: start, lt: next },
       status: { in: ["APPROVED", "EXITED", "COMPLETED"] },
-      requestType: { in: ["ONE_HOUR", "HALF_DAY_CL"] },
+      requestType: { in: ["ONE_HOUR", "HALF_DAY_CL", "FULL_DAY_CL"] },
     },
     select: { id: true, requestType: true },
   });
   const ov = await overstaysFor(rows.map((r) => r.id));
   let permissions = 0;
   let halfDays = 0;
+  let fullDays = 0;
   let converted = 0;
   for (const r of rows) {
     const o = ov.get(r.id);
+    if (o && !o.undone && o.outcome !== "TWO_HOURS") converted += 1;
     if (r.requestType === "ONE_HOUR") permissions += permissionWeight(o ? { outcome: o.outcome, undone: !!o.undone } : null);
-    else {
-      halfDays += 1;
-      if (o?.outcome === "HALF_DAY" && !o.undone) converted += 1;
-    }
+    else if (r.requestType === "HALF_DAY_CL") halfDays += 1;
+    else fullDays += 1;
   }
-  return { permissions, halfDays, converted };
+  return { permissions, halfDays, fullDays, converted };
 }
 
 /**
- * 1-Hour Permissions still out after college closed (not back, no "Mark In"): counted up to
+ * 1-Hour Permissions / Half-Day CLs still out after college closed (not back, no "Mark In"): counted up to
  * closing and settled now. Runs with the regular clean-up (every few minutes at most, and nightly).
  * Returns the passes that changed (for the alerts).
  */
@@ -235,7 +241,7 @@ export async function settleOpenOverstays(timings: HalfDayTimings): Promise<stri
   const now = new Date();
   const open = await prisma.permission.findMany({
     where: {
-      requestType: "ONE_HOUR",
+      requestType: { in: ["ONE_HOUR", "HALF_DAY_CL"] },
       facultyId: { not: null },
       studentId: null,
       type: { not: "ENTRY" },
@@ -243,7 +249,7 @@ export async function settleOpenOverstays(timings: HalfDayTimings): Promise<stri
       exitDate: { gte: new Date(now.getTime() - 7 * 86_400_000) },
       expectedReturn: { not: null, lt: now },
     },
-    select: { id: true, facultyId: true, studentId: true, requestType: true, type: true, expectedExit: true, expectedReturn: true },
+    select: { id: true, facultyId: true, studentId: true, requestType: true, type: true, destination: true, expectedExit: true, expectedReturn: true },
     take: 200,
   });
   const closed = open.filter((p) => {

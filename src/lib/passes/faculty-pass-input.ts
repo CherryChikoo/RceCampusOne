@@ -144,6 +144,8 @@ export async function parseFacultyPassInput(formData: FormData, type: "EXIT" | "
     expectedReturn = istDateTime(input.startDate, endHm);
     if (!expectedExit || !expectedReturn) return { error: "Invalid dates" };
     if (passType === "EXIT" && expectedReturn.getTime() < nowMs) return { error: "This half of the day has already ended." };
+    // Morning / Custom arrival: the arrival time must still be ahead (it ends the half-day)
+    if (passType === "ENTRY" && expectedReturn.getTime() < nowMs - 5 * 60_000) return { error: "That arrival time has already passed. Choose a later time." };
     sessionLabel = input.session === "MORNING" ? "Morning" : input.session === "AFTERNOON" ? "Afternoon" : "Custom";
   }
   if (exitDate < today) return { error: "Start date cannot be in the past." };

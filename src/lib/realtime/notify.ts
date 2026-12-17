@@ -29,7 +29,7 @@ import { after } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { raisedFor, raisedLine } from "@/lib/passes/raised-by";
 import { overstaysFor } from "@/lib/passes/overstay";
-import { overstayTitle } from "@/lib/passes/overstay-rule";
+import { originalTypeLabel, overstayTitle } from "@/lib/passes/overstay-rule";
 import { getDepartmentVariants } from "@/lib/constants";
 import { LIVE_CHANNEL, LIVE_EVENT, personalTopic } from "./topics";
 import { isMentorUnavailable } from "@/lib/permissions/mentor";
@@ -455,14 +455,14 @@ export function notifyOverstay(permissionId: string) {
       await sendMessages([{ topic: personalTopic(fp.userId), topics: [`pass:${pass.id}`] }]);
       if (o.undone) {
         await saveNotifications(
-          [{ profileId: fp.id, userId: fp.userId, link: passLinkFor(fp.role), kind: "pass", level: "INFO", title: "Back to a 1-Hour Permission", body: [o.undone.by && `By ${o.undone.by}`, o.undone.reason].filter(Boolean).join(" · ") || null, dedupeKey: `overstay:${pass.id}:undone` }],
+          [{ profileId: fp.id, userId: fp.userId, link: passLinkFor(fp.role), kind: "pass", level: "INFO", title: `Back to a ${originalTypeLabel(o.originalType)}`, body: [o.undone.by && `By ${o.undone.by}`, o.undone.reason].filter(Boolean).join(" · ") || null, dedupeKey: `overstay:${pass.id}:undone` }],
           pingUsers
         );
         return;
       }
       const title = overstayTitle(o);
       const notes: NoteInput[] = [
-        { profileId: fp.id, userId: fp.userId, link: passLinkFor(fp.role), kind: "pass", level: "IMPORTANT", title: `Your 1-Hour Permission: ${title.toLowerCase()}`, body: o.reason, dedupeKey: `overstay:${pass.id}` },
+        { profileId: fp.id, userId: fp.userId, link: passLinkFor(fp.role), kind: "pass", level: "IMPORTANT", title: `Your ${originalTypeLabel(o.originalType)}: ${title.toLowerCase()}`, body: o.reason, dedupeKey: `overstay:${pass.id}` },
       ];
       const ids = [pass.approverId, pass.hodApproverId, pass.deanApproverId].filter((x): x is string => !!x);
       const dept = pass.faculty?.department;

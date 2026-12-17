@@ -6,6 +6,16 @@ import { getHalfDayTimings } from "@/lib/passes/half-day-config";
 import { notifyOverstay } from "@/lib/realtime/notify";
 
 let lastRunTime = 0;
+
+/** Full / Multiple-Day CL: leave (scanned only if they leave from college, never a return) */
+const LEAVE_TYPES = ["FULL_DAY_CL", "MULTI_DAY_CL"] as const;
+
+/** A faculty leave whose last day has not ended yet */
+const runningLeave = (today: Date) => ({
+  facultyId: { not: null },
+  requestType: { in: [...LEAVE_TYPES] },
+  OR: [{ endDate: { gte: today } }, { endDate: null, exitDate: { gte: today } }],
+});
 // Opportunistic cleanup from request handlers, at most every 5 minutes per
 // instance. Correctness does not depend on it: QR expiry and pass dates are
 // re-checked at scan time, and the nightly cron does the full sweep.
@@ -30,6 +40,25 @@ export async function autoExpireOutdatedPermissions(force: boolean = false) {
     const nowDate = new Date();
     const today = istStartOfDay(nowDate);
 
+    // 0. Leave (Full / Multiple-Day CL) approved and never scanned (not in college that day, or a
+    //    future leave): once its last day is over the leave was taken — Completed, never "Expired"
+    const leaveDone = await prisma.permission.findMany({
+      where: {
+        status: "APPROVED",
+        facultyId: { not: null },
+        requestType: { in: [...LEAVE_TYPES] },
+        OR: [{ endDate: { lt: today } }, { endDate: null, exitDate: { lt: today } }],
+      },
+      select: { id: true },
+    });
+    if (leaveDone.length) {
+      const ids = leaveDone.map((p) => p.id);
+      await prisma.$transaction([
+        prisma.permission.updateMany({ where: { id: { in: ids }, status: "APPROVED" }, data: { status: "COMPLETED" } }),
+        prisma.qrCredential.updateMany({ where: { permissionId: { in: ids } }, data: { active: false } }),
+      ]);
+    }
+
     // 1. QR validity window ended
     const expiredQrs = await prisma.qrCredential.findMany({
       where: { active: true, expiresAt: { lt: nowDate } },
@@ -40,7 +69,8 @@ export async function autoExpireOutdatedPermissions(force: boolean = false) {
     if (expiredQrs.length > 0) {
       const [updatedPerms] = await prisma.$transaction([
         prisma.permission.updateMany({
-          where: { id: { in: expiredQrs.map((q) => q.permissionId) }, status: "APPROVED" },
+          // (a leave still running is never expired here: an older QR may end on its first day)
+          where: { id: { in: expiredQrs.map((q) => q.permissionId) }, status: "APPROVED", NOT: runningLeave(today) },
           data: { status: "EXPIRED" },
         }),
         prisma.qrCredential.updateMany({
@@ -54,11 +84,12 @@ export async function autoExpireOutdatedPermissions(force: boolean = false) {
     // 2. Scheduled day is over
     const [expiredByDayEnd] = await prisma.$transaction([
       prisma.permission.updateMany({
-        where: { status: { in: ["PENDING", "APPROVED"] }, exitDate: { lt: today } },
+        // Faculty passes over several days (leave, OD) run until their last day
+        where: { status: { in: ["PENDING", "APPROVED"] }, exitDate: { lt: today }, NOT: { facultyId: { not: null }, endDate: { gte: today } } },
         data: { status: "EXPIRED" },
       }),
       prisma.qrCredential.updateMany({
-        where: { active: true, usedForExit: false, usedForEntry: false, permission: { exitDate: { lt: today } } },
+        where: { active: true, usedForExit: false, usedForEntry: false, permission: { exitDate: { lt: today }, NOT: { facultyId: { not: null }, endDate: { gte: today } } } },
         data: { active: false },
       }),
     ]);
@@ -113,13 +144,18 @@ async function resolveActivePass(owner: ActivePassOwner, withApproverNames: bool
     existingActive.status === "APPROVED" &&
     existingActive.qr &&
     (!existingActive.qr.active || existingActive.qr.expiresAt <= now);
-  const dayEnded = existingActive.exitDate < today;
+  // Faculty passes over several days (leave, OD) run until their last day
+  const lastDay = existingActive.facultyId ? existingActive.endDate ?? existingActive.exitDate : existingActive.exitDate;
+  const dayEnded = lastDay < today;
+  // An approved leave that is over was taken (Completed), never "Expired"
+  const leaveTaken =
+    existingActive.status === "APPROVED" && !!existingActive.facultyId && LEAVE_TYPES.includes(existingActive.requestType as (typeof LEAVE_TYPES)[number]);
 
   if (qrEnded || dayEnded) {
     await prisma.$transaction([
       prisma.permission.updateMany({
         where: { id: existingActive.id, status: { in: ["PENDING", "APPROVED"] } },
-        data: { status: "EXPIRED" },
+        data: { status: leaveTaken ? "COMPLETED" : "EXPIRED" },
       }),
       prisma.qrCredential.updateMany({
         where: { permissionId: existingActive.id },

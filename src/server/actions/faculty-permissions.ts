@@ -138,8 +138,8 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
         select: { id: true },
       });
       if (emergency) {
-        // The QR at once, valid like an approved faculty pass: until the end of the pass's first day
-        const expiresAt = istDayRange(exitDate).end;
+        // The QR at once, valid like an approved faculty pass: until the end of the pass's last day
+        const expiresAt = istDayRange(fields.endDate ?? exitDate).end;
         const { token } = await generateQrToken(created.id, faculty.id, expiresAt);
         await tx.qrCredential.create({ data: { permissionId: created.id, token, expiresAt, active: true } });
       }

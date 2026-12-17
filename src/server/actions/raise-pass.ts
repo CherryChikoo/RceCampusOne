@@ -311,8 +311,8 @@ export async function raiseFacultyPass(formData: FormData) {
       await tx.permissionApproval.create({
         data: { permissionId: created.id, approverType: approverRole, facultyId: raiser.facultyId, approved: true, reason: `Raised by ${label}` },
       });
-      // Valid like an approved faculty pass: until the end of the pass's first day
-      const expiresAt = istDayRange(fields.exitDate).end;
+      // Valid like an approved faculty pass: until the end of the pass's last day
+      const expiresAt = istDayRange(fields.endDate ?? fields.exitDate).end;
       const { token } = await generateQrToken(created.id, target.id, expiresAt);
       await tx.qrCredential.create({ data: { permissionId: created.id, token, expiresAt, active: true } });
       await saveRaised(tx, created.id, { byId: user.profileId, name: raiser.name, role: label, reason: reason as RaiseReason, note, noPhone });
