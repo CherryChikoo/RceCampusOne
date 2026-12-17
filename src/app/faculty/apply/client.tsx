@@ -370,7 +370,7 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
                 if (key !== activeTab) setTabMoved(true);
                 setActiveTab(key);
               }}
-              className={cn("h-11 rounded-full text-[15px] font-semibold transition-colors", activeTab === key ? "text-white" : "text-zinc-400 hover:text-zinc-100")}
+              className={cn("h-11 rounded-full text-[15px] font-semibold transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none", activeTab === key ? "text-white" : "text-zinc-500 hover:text-zinc-200")}
             >
               {label}
             </button>
@@ -440,7 +440,7 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
           </div>
         ) : (
           // Step 1: the current pass (QR first), the other passes, and Add another pass on top
-          <div className={cn("space-y-5 sm:space-y-6", (cameBack || tabMoved) && "step-enter-back")}>
+          <div className={cn("space-y-5 sm:space-y-6", cameBack ? "step-enter-back" : tabMoved && "animate-fade-in")}>
             {pinnedCard && (
               <div className="flex sm:justify-end">
                 <Button
@@ -459,7 +459,7 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
           </div>
         )
       ) : (
-        <div className={cn(tabMoved && "step-enter-next")}>
+        <div className={cn(tabMoved && "animate-fade-in")}>
           <PassHistory pinnedId={null} onOpen={setDetailsPass} />
         </div>
       )}
