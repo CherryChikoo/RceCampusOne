@@ -2608,4 +2608,5 @@ export const te: Record<string, string> = {
   "Before you raise it": "పాస్ ఇచ్చే ముందు",
   "Tell the parents before you raise it": "పాస్ ఇచ్చే ముందు తల్లిదండ్రులకు తెలియజేయండి",
   "Pass and time": "పాస్, సమయం",
+  "Waiting for the approver. You can only see it.": "ఆమోదించేవారి నిర్ణయం కోసం వేచి ఉంది. మీరు చూడగలరు మాత్రమే.",
 };

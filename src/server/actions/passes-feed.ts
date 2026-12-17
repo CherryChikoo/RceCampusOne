@@ -212,26 +212,56 @@ export async function getPassesFeed(params?: PassesFeedParams) {
       ? { mentor: { profileId: user.profileId }, mentorStatus: "WAITING", status: "PENDING" }
       : null;
   const withMentorBlocked: Prisma.PermissionWhereInput = { mentorStatus: "WAITING", NOT: MENTOR_UNAVAILABLE_WHERE };
+  /**
+   * Waiting passes this login only follows (no buttons, listed last): the ones they raised for
+   * someone, and — for a faculty mentor — every waiting pass of their own mentees (with the HOD
+   * or the Warden). Never the ones this login can act on (those are in the list above them).
+   */
+  const watchParts: Prisma.PermissionWhereInput[] = [];
+  if (myRaised.length) watchParts.push({ id: { in: myRaised } });
+  if (user.role === "FACULTY" && scope.students) watchParts.push({ studentId: { not: null }, student: scope.students });
+  const watchBase: Prisma.PermissionWhereInput | null =
+    watchParts.length === 0 || (!decide.approvable && !decide.mentorOnly)
+      ? null
+      : {
+          AND: [
+            pendingNow,
+            watchParts.length === 1 ? watchParts[0] : { OR: watchParts },
+            ...(decide.approvable ? [{ NOT: { AND: [decide.approvable, decide.dual] } }] : []),
+            ...(mineWhere ? [{ NOT: mineWhere }] : []),
+          ],
+        };
+  const watchWhere = (w: Who, filtered: boolean): Prisma.PermissionWhereInput | null =>
+    watchBase ? { AND: [watchBase, whoOnly(w), ...(filtered ? [typeWhere, searchWhere] : [])] } : null;
 
   /** Everything this login may see in "To decide" (the actionable ones first, then the ones still with a mentor) */
   const decideUnion = (w: Who, filtered: boolean): Prisma.PermissionWhereInput => {
     const extra: Prisma.PermissionWhereInput[] = filtered ? [typeWhere, searchWhere] : [];
-    if (decide.mentorOnly) return { AND: [mineWhere!, whoOnly(w), ...extra] };
+    const watch = watchBase ? [watchBase] : [];
+    if (decide.mentorOnly) return { AND: [watch.length ? { OR: [mineWhere!, ...watch] } : mineWhere!, whoOnly(w), ...extra] };
     if (!decide.approvable) return { AND: [pendingNow, kindWhere(w), ...extra] };
     const reach: Prisma.PermissionWhereInput = { AND: [pendingNow, decide.approvable, decide.dual] };
-    return { AND: [mineWhere ? { OR: [reach, mineWhere] } : reach, whoOnly(w), ...extra] };
+    const any = [reach, ...(mineWhere ? [mineWhere] : []), ...watch];
+    return { AND: [any.length === 1 ? reach : { OR: any }, whoOnly(w), ...extra] };
   };
   /** The part of it the login can act on now */
   const decideActionable = (w: Who, filtered: boolean): Prisma.PermissionWhereInput => {
-    if (decide.mentorOnly || !decide.approvable) return decideUnion(w, filtered);
+    if (decide.mentorOnly) return { AND: [mineWhere!, whoOnly(w), ...(filtered ? [typeWhere, searchWhere] : [])] };
+    if (!decide.approvable) return decideUnion(w, filtered);
     const extra: Prisma.PermissionWhereInput[] = filtered ? [typeWhere, searchWhere] : [];
     const reach: Prisma.PermissionWhereInput = { AND: [pendingNow, decide.approvable, decide.dual, { NOT: withMentorBlocked }] };
     return { AND: [mineWhere ? { OR: [reach, mineWhere] } : reach, whoOnly(w), ...extra] };
   };
-  const decideMuted = (): Prisma.PermissionWhereInput => ({
-    AND: [pendingNow, decide.approvable ?? {}, decide.dual, withMentorBlocked, whoOnly(who), typeWhere, searchWhere, mineWhere ? { NOT: { mentor: { profileId: user.profileId } } } : {}],
-  });
-  const hasMutedGroup = !!decide.approvable && (user.role === "FACULTY_ADMIN" || user.role === "WARDEN");
+  const blockedGroup = !!decide.approvable && (user.role === "FACULTY_ADMIN" || user.role === "WARDEN");
+  const decideMuted = (): Prisma.PermissionWhereInput => {
+    const parts: Prisma.PermissionWhereInput[] = [];
+    if (blockedGroup)
+      parts.push({ AND: [pendingNow, decide.approvable ?? {}, decide.dual, withMentorBlocked, whoOnly(who), typeWhere, searchWhere, mineWhere ? { NOT: { mentor: { profileId: user.profileId } } } : {}] });
+    const watch = watchWhere(who, true);
+    if (watch) parts.push(watch);
+    return parts.length === 1 ? parts[0] : { OR: parts };
+  };
+  const hasMutedGroup = blockedGroup || !!watchBase;
 
   const filtersOn = who !== "ALL" || type !== "ALL" || !!q;
   const decideBadge = () => (view === "DECIDE" && !filtersOn ? null : prisma.permission.count({ where: decideActionable("ALL", false) }));
@@ -271,10 +301,15 @@ export async function getPassesFeed(params?: PassesFeedParams) {
       }
     }
     const decideCount = badge ?? first;
+    // Rows past the actionable ones that are only followed (raised by me / my mentee's): no buttons
+    const actionableIds = new Set(rows.slice(0, Math.max(0, Math.min(PAGE_SIZE, first - skip))).map((r) => r.id));
+    function skipWatch(r: PassRow) {
+      return !actionableIds.has(r.id) && (myRaised.includes(r.id) || (user.role === "FACULTY" && r.mentor?.profileId !== user.profileId));
+    }
     return {
       view,
       canApprove: decide.canApprove,
-      rows: await withOverstay(await withRaised(rows.map((r) => shapePass(r, user)))),
+      rows: await withOverstay(await withRaised(rows.map((r) => ({ ...shapePass(r, user), watch: !!watchBase && skipWatch(r) })))),
       total,
       page: current,
       pageSize: PAGE_SIZE,
