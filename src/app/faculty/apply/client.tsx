@@ -21,6 +21,7 @@ import { useT } from "@/components/providers/language-provider";
 import { useStoreReady } from "@/components/providers/store-hydrator";
 import { delayMinutes, returnDueAt } from "@/lib/passes/return-scan";
 import { cn } from "@/lib/utils";
+import { actionErrorMessage } from "@/lib/deployment";
 import { passWindow } from "@/lib/passes/faculty-trips";
 import { ApplyForm } from "./apply-form";
 import type { HalfDayTimings } from "@/lib/passes/faculty-window";
@@ -85,8 +86,8 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
         setQrPassId(res?.permissionId ?? id);
       }
       useAppStore.getState().refresh(true);
-    } catch {
-      setError("Could not change the leave. Please try again.");
+    } catch (err) {
+      setError(actionErrorMessage(err, t("Could not change the leave. Please try again.")));
     }
     setLeaveBusy(false);
     setConfirmWorkId(null);
@@ -99,8 +100,8 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
       const res: any = await cancelFacultyPermissionRequest(id);
       if (res?.error) setError(res.error);
       useAppStore.getState().refresh(true);
-    } catch {
-      setError("Could not cancel the request. Please try again.");
+    } catch (err) {
+      setError(actionErrorMessage(err, t("Could not cancel the request. Please try again.")));
     }
     setCancelling(false);
     setConfirmCancelId(null);

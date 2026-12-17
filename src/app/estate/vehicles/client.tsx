@@ -146,8 +146,9 @@ export function VehiclesView({ canPay }: { canPay: boolean }) {
       const res: any = await runQuick(row, fn);
       if (res?.error) setError(res.error);
       else await reload();
-    } catch {
-      setError("Could not save. Please try again.");
+    } catch (err: any) {
+      // callGate gives readable messages (offline, timeout, sign in again)
+      setError(err?.message || "Could not save. Please try again.");
     }
     setBusyId(null);
   }
@@ -694,8 +695,9 @@ export function ActionDialog({ dialog, onClose, onDone }: { dialog: Dialog; onCl
         await onDone();
         return;
       }
-    } catch {
-      setError("Could not save. Please try again.");
+    } catch (err: any) {
+      // callGate gives readable messages (offline, timeout, sign in again)
+      setError(err?.message || "Could not save. Please try again.");
     }
     setBusy(false);
   }

@@ -14,6 +14,8 @@ import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/providers/language-provider";
+import { actionErrorMessage } from "@/lib/deployment";
 import { setAccountsActive } from "@/server/actions/accounts-bulk";
 
 const MAX_REMARK = 300;
@@ -189,6 +191,7 @@ export function BulkAccountsDialog({
   /** After a change: refresh the list, clear the ticks */
   onDone: () => void;
 }) {
+  const t = useT();
   const [remark, setRemark] = useState("");
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -214,20 +217,20 @@ export function BulkAccountsDialog({
     setError(null);
     try {
       const res = await setAccountsActive(ids, !disabling, clean, groupLabel);
-      if ("error" in res) setError(res.error ?? "Could not change the accounts.");
+      if ("error" in res) setError(res.error ?? t("Could not change the accounts."));
       else {
         setDone({ changed: res.changed, already: res.already, skipped: res.skipped, failed: res.failed ?? 0 });
         onDone();
       }
-    } catch {
-      setError("Could not change the accounts. Check the connection and try again.");
+    } catch (err) {
+      setError(actionErrorMessage(err, t("Could not change the accounts. Check the connection and try again.")));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Modal open={open} onClose={() => !busy && onClose()} title={disabling ? "Disable accounts" : "Enable accounts"} className="max-w-lg">
+    <Modal open={open} onClose={() => !busy && onClose()} title={disabling ? t("Disable accounts") : t("Enable accounts")} className="max-w-lg">
       {done ? (
         <div className="flex flex-col items-center py-4 text-center animate-in fade-in-0 duration-200">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">

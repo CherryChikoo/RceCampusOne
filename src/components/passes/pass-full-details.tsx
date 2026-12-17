@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BadgeCheck, CheckCircle2, ClipboardList, Timer, Undo2, DoorOpen, Home, Loader2, LogIn, LogOut, Phone, PhoneOff, QrCode, UserPlus, UserRound, XCircle } from "lucide-react";
 import { StatusBadge } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/button";
 import { useT } from "@/components/providers/language-provider";
 import { formatDateTime } from "@/lib/utils";
 import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
@@ -100,7 +101,23 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new status on the row loads it again
   }, [permissionId, preview?.status, preview?.mentorStatus]);
 
-  if (error) return <p role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">{t(error)}</p>;
+  if (error)
+    return (
+      <div className="space-y-3">
+        <p role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">{t(error)}</p>
+        {/* Try again: clears the message and loads the details once more */}
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={() => {
+            setError(null);
+            reload();
+          }}
+        >
+          {t("Try again")}
+        </Button>
+      </div>
+    );
   if (!data) {
     // What the tapped row already knows, at once; the rest fills in
     const person = preview?.student ?? preview?.faculty ?? null;

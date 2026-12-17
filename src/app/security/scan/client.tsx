@@ -146,6 +146,7 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
       setState("verified");
     } catch (err: any) {
       if (id !== scanIdRef.current) return;
+      // gate-call gives readable messages (offline, timeout, sign in again)
       setError(err?.message || "Could not verify the pass. Check the network connection and try again.");
       setState("error");
     }

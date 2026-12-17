@@ -74,6 +74,7 @@ import { Part } from "@/components/users/form-part";
 import { Banner } from "@/components/ui/banner";
 import { useT } from "@/components/providers/language-provider";
 import { IconBadge } from "@/components/ui/icon-badge";
+import { actionErrorMessage } from "@/lib/deployment";
 
 interface Props {
   user: { name: string; email: string; role: string; profileId: string };
@@ -576,6 +577,7 @@ function PendingApprovalView({
   isHosteller: boolean;
 }) {
   const router = useRouter();
+  const t = useT();
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useAutoClear(error, setError);
@@ -597,14 +599,16 @@ function PendingApprovalView({
       const res = await cancelPermissionRequest(permission.id);
       if (res?.error) {
         setError(res.error);
+        // The pass may have changed meanwhile: reload so the screen is not stale
+        useAppStore.getState().refresh(true);
         setCancelling(false);
       } else {
         // The screen changes once the refreshed pass arrives; the button is freed either way
         await useAppStore.getState().refresh(true);
         setCancelling(false);
       }
-    } catch {
-      setError("Failed to cancel request. Please try again.");
+    } catch (err) {
+      setError(actionErrorMessage(err, t("Failed to cancel request. Please try again.")));
       setCancelling(false);
     }
   }
@@ -858,6 +862,7 @@ function PermissionFormView({
   latestPermission: any | null;
 }) {
   const router = useRouter();
+  const t = useT();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useAutoClear(error, setError);
@@ -997,17 +1002,21 @@ function PermissionFormView({
       if (result?.error) {
         if (result.field && document.querySelector(`[name="${result.field}"]`)) showFieldError(result.field, result.error);
         else setError(result.error);
+        // Reload so the screen does not keep stale data
+        useAppStore.getState().refresh(true);
         setLoading(false);
       } else if (result?.success) {
         // The screen changes once the refreshed pass arrives; the button is freed either way
         await useAppStore.getState().refresh(true);
         setLoading(false);
       } else {
-        setError("Could not submit. Please try again.");
+        setError(t("Could not submit. Please try again."));
+        // Reload so the screen does not keep stale data
+        useAppStore.getState().refresh(true);
         setLoading(false);
       }
-    } catch {
-      setError("An unexpected error occurred. Please try again.");
+    } catch (err) {
+      setError(actionErrorMessage(err, t("An unexpected error occurred. Please try again.")));
       setLoading(false);
     }
   }

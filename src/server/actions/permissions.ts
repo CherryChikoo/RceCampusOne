@@ -451,7 +451,7 @@ export async function generateLiveQrToken(permissionId: string) {
     permission.passKind !== "IN_COLLEGE" &&
     !permission.qr?.usedForExit
   ) {
-    return { error: "You're on leave. Tap \"I came to college\" first to show the QR." };
+    return { error: "You are on leave. Tap \"I came to college\" first to show the QR." };
   }
   if (!permission.qr || !permission.qr.active) return { error: "QR credential is not active" };
   if (permission.qr.expiresAt < new Date()) return { error: "This gate pass has expired." };

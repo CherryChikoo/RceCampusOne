@@ -4,6 +4,7 @@ import Image from "next/image";
 import { Lock, Eye, EyeOff, AlertCircle, Loader2, LogOut, ArrowLeft } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { hardNavigate, logoutAndClear } from "@/stores/app-store";
+import { actionErrorMessage } from "@/lib/deployment";
 import { resetActivity } from "@/lib/signed-out";
 import { timeoutSignal } from "@/lib/timeout-signal";
 import { passwordProblem } from "@/lib/auth/set-password";
@@ -51,8 +52,8 @@ export function SetPasswordForm({ home }: { home: string }) {
         return;
       }
       setError(typeof data?.error === "string" ? data.error : "Could not change the password. Please try again.");
-    } catch {
-      setError("Could not change the password. Please try again.");
+    } catch (err) {
+      setError(actionErrorMessage(err, t("Could not change the password. Please try again.")));
     }
     setLoading(false);
   }

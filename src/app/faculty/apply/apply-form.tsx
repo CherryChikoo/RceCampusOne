@@ -18,6 +18,7 @@ import { facultyWindowText } from "@/lib/passes/faculty-window";
 import { nextIstTime } from "@/lib/time/parse-time";
 import { PERMISSION_MINUTES, type HalfDayTimings } from "@/lib/passes/faculty-window";
 import { useAppStore } from "@/stores/app-store";
+import { actionErrorMessage } from "@/lib/deployment";
 import { cn } from "@/lib/utils";
 import { Cell, type FacultyApproverOptions } from "./parts";
 
@@ -433,13 +434,15 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: (r: { permiss
       const result = await createFacultyPermissionRequest(formData, direction);
       if (result?.error) {
         setError(result.error);
+        // Reload so the screen does not keep stale data
+        useAppStore.getState().refresh(true);
       } else if (result?.success) {
         // Refresh the store so the new pass is loaded into myPasses
         useAppStore.getState().refresh(true);
         onSubmitted({ permissionId: "permissionId" in result ? (result.permissionId as string) : undefined, emergency: "emergency" in result && !!result.emergency });
       }
-    } catch {
-      setError("Something went wrong. Please try again.");
+    } catch (err) {
+      setError(actionErrorMessage(err, t("Something went wrong. Please try again.")));
     } finally {
       setLoading(false);
     }

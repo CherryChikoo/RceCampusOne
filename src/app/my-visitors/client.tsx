@@ -20,6 +20,7 @@ import { useOwnLive } from "@/lib/realtime/live";
 import { claimVisit, markVisitMet, type MyVisit, type MyVisitsPage } from "@/server/actions/visits";
 import { callGate } from "@/lib/gate-call";
 import { useGateData } from "@/lib/gate-cache";
+import { actionErrorMessage } from "@/lib/deployment";
 import { ToolbarDate } from "@/components/ui/search-box";
 import { Collapse } from "@/components/ui/collapse";
 import { ViewingDay } from "@/components/ui/viewing-day";
@@ -181,8 +182,8 @@ export function MyVisitorsClient() {
       const res = await markVisitMet(id);
       if (res?.error) setError(res.error);
       await reload();
-    } catch {
-      setError("Could not update. Please try again.");
+    } catch (err) {
+      setError(actionErrorMessage(err, t("Could not update. Please try again.")));
     } finally {
       setBusyId(null);
     }
@@ -195,8 +196,8 @@ export function MyVisitorsClient() {
       const res = await claimVisit(id);
       if ("error" in res && res.error) setError("alreadyBy" in res && res.alreadyBy ? t(res.error, { name: res.alreadyBy }) : t(res.error));
       await reload();
-    } catch {
-      setError("Could not update. Please try again.");
+    } catch (err) {
+      setError(actionErrorMessage(err, t("Could not update. Please try again.")));
     } finally {
       setBusyId(null);
     }
@@ -299,7 +300,7 @@ export function MyVisitorsClient() {
       </div>
 
       {error && (
-        <Banner tone="error" onClose={() => setError(null)}>{error}</Banner>
+        <Banner tone="error" onClose={() => setError(null)}>{t(error)}</Banner>
       )}
 
       <div className="flex flex-wrap items-center gap-3">
