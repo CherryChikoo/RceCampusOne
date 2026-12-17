@@ -161,7 +161,7 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
   const selectedQrPassId: string | null = selectedQrPass?.id ?? null;
   useEffect(() => {
     if (!selectedQrPassId) {
-      setQrImage(null);
+      // Hidden: the last code stays drawn while the QR folds away (it is never shown for another pass, see below)
       setQrError(null);
       return;
     }
@@ -173,6 +173,9 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
     if (cached) {
       setQrImage(cached.url);
       setQrError(null);
+    } else {
+      // No fresh code for this pass: nothing old on screen until the new one comes
+      setQrImage(null);
     }
     async function refreshToken() {
       try {

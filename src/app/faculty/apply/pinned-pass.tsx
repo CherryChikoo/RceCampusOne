@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CalendarDays, Clock, FileText, LogIn, LogOut, QrCode, ShieldCheck, Siren, UserRound, X } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Button } from "@/components/ui/button";
+import { Collapse } from "@/components/ui/collapse";
 import { StatusBadge } from "@/components/ui/primitives";
 import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
 import { facultyWindowText, halfDaySession } from "@/lib/passes/faculty-window";
@@ -100,6 +101,37 @@ export function PinnedPass({
       : null;
   const toHalfDay = PERMISSION_MINUTES + OVERSTAY_GRACE_MINUTES - delayMin;
 
+  // The QR with its time line (drawn in two places: folding in under the title on phones / tablets, on the right on laptops)
+  const qrPanel = (
+    <>
+          {qrError ? (
+            <div className="flex h-60 w-60 max-w-full items-center justify-center rounded-3xl border border-orange-500/15 bg-white p-5 shadow-card sm:h-64 sm:w-64">
+              <p className="text-sm font-medium text-zinc-300">{qrError}</p>
+            </div>
+          ) : qrImage ? (
+            <div className="rounded-3xl border border-orange-500/15 bg-white p-3 shadow-[0_18px_40px_-20px_rgba(207,62,37,0.45)]">
+              <img src={qrImage} alt={t("Gate pass QR code")} className="h-56 w-56 max-w-full sm:h-60 sm:w-60" />
+            </div>
+          ) : (
+            <div className="flex h-60 w-60 max-w-full items-center justify-center rounded-3xl border border-orange-500/15 bg-white shadow-card sm:h-64 sm:w-64">
+              <QrCode className="h-12 w-12 text-orange-300" aria-hidden="true" />
+            </div>
+          )}
+          {left !== null ? (
+            <div>
+              <p className="text-[13px] font-medium text-zinc-500">{t("Time left")}</p>
+              <p className="text-3xl font-semibold tabular-nums text-zinc-100 sm:text-4xl">{left > 0 ? clock(left) : t("Expired")}</p>
+            </div>
+          ) : out ? (
+            <p className="text-[15px] font-semibold text-zinc-100">{t("Show this when you come back")}</p>
+          ) : noLimit ? (
+            <p className="rounded-full bg-red-50 px-3.5 py-1.5 text-[14px] font-semibold text-red-700 ring-1 ring-inset ring-red-200">{t("Emergency · no time limit")}</p>
+          ) : expiresAt ? (
+            <p className="text-[15px] font-semibold text-zinc-100">{formatDateTime(expiresAt)}</p>
+          ) : null}
+    </>
+  );
+
   return (
     <section className="glass-card relative overflow-hidden rounded-3xl">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-br from-orange-500/[0.09] via-orange-500/[0.03] to-transparent" />
@@ -156,34 +188,20 @@ export function PinnedPass({
           )}
         </div>
 
-        {hasQr && qrOpen && (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-3xl bg-white/70 p-3 text-center sm:gap-4 sm:p-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-            {qrError ? (
-              <div className="flex h-60 w-60 max-w-full items-center justify-center rounded-3xl border border-orange-500/15 bg-white p-5 shadow-card sm:h-64 sm:w-64">
-                <p className="text-sm font-medium text-zinc-300">{qrError}</p>
-              </div>
-            ) : qrImage ? (
-              <div className="rounded-3xl border border-orange-500/15 bg-white p-3 shadow-[0_18px_40px_-20px_rgba(207,62,37,0.45)]">
-                <img src={qrImage} alt={t("Gate pass QR code")} className="h-56 w-56 max-w-full sm:h-60 sm:w-60" />
-              </div>
-            ) : (
-              <div className="flex h-60 w-60 max-w-full items-center justify-center rounded-3xl border border-orange-500/15 bg-white shadow-card sm:h-64 sm:w-64">
-                <QrCode className="h-12 w-12 text-orange-300" aria-hidden="true" />
-              </div>
+        {hasQr && (
+          <>
+            {/* Phones / tablets: the QR folds open and closed smoothly (the negative margin cancels the grid gap while closed) */}
+            <div className="-mt-4 sm:-mt-5 lg:hidden">
+              <Collapse open={qrOpen}>
+                <div className="pt-4 sm:pt-5">
+                  <div className="flex flex-col items-center justify-center gap-3 rounded-3xl bg-white/70 p-3 text-center sm:gap-4 sm:p-4">{qrPanel}</div>
+                </div>
+              </Collapse>
+            </div>
+            {qrOpen && (
+              <div className="hidden flex-col items-center justify-center gap-4 rounded-3xl bg-white/70 p-4 text-center lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:flex">{qrPanel}</div>
             )}
-            {left !== null ? (
-              <div>
-                <p className="text-[13px] font-medium text-zinc-500">{t("Time left")}</p>
-                <p className="text-3xl font-semibold tabular-nums text-zinc-100 sm:text-4xl">{left > 0 ? clock(left) : t("Expired")}</p>
-              </div>
-            ) : out ? (
-              <p className="text-[15px] font-semibold text-zinc-100">{t("Show this when you come back")}</p>
-            ) : noLimit ? (
-              <p className="rounded-full bg-red-50 px-3.5 py-1.5 text-[14px] font-semibold text-red-700 ring-1 ring-inset ring-red-200">{t("Emergency · no time limit")}</p>
-            ) : expiresAt ? (
-              <p className="text-[15px] font-semibold text-zinc-100">{formatDateTime(expiresAt)}</p>
-            ) : null}
-          </div>
+          </>
         )}
 
         <div className={cn("min-w-0 space-y-4", hasQr && qrOpen && "lg:col-start-1 lg:row-start-2")}>
@@ -245,7 +263,7 @@ export function PinnedPass({
 
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:gap-2.5">
             {hasQr && !qrOpen && (
-              <Button onClick={onShowQr} size="lg" className="h-11 w-full font-semibold sm:h-12 sm:w-auto">
+              <Button onClick={onShowQr} size="lg" className="col-span-2 h-12 w-full text-[15px] font-semibold sm:w-auto">
                 <QrCode className="h-4 w-4" aria-hidden="true" /> {out ? t("Show return QR") : t("Show QR")}
               </Button>
             )}
@@ -254,11 +272,11 @@ export function PinnedPass({
                 <X className="h-4 w-4" aria-hidden="true" /> {t("Hide QR")}
               </Button>
             )}
-            <Button onClick={onDetails} variant="outline" className="h-11 w-full font-semibold sm:h-12 sm:w-auto">
+            <Button onClick={onDetails} variant="outline" className={cn("h-11 w-full font-semibold sm:h-12 sm:w-auto", !canCancel && qrOpen === false && hasQr && "col-span-2")}>
               {t("Details")}
             </Button>
             {canCancel && (
-              <Button onClick={onCancel} disabled={cancelling} variant="outline" className={cn("h-11 w-full font-semibold sm:h-12 sm:w-auto", hasQr && "col-span-2")}>
+              <Button onClick={onCancel} disabled={cancelling} variant="outline" className={cn("h-11 w-full font-semibold sm:h-12 sm:w-auto", hasQr && qrOpen && "col-span-2")}>
                 {cancelling ? t("Cancelling…") : t("Cancel request")}
               </Button>
             )}
