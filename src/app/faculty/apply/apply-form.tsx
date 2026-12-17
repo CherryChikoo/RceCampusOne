@@ -335,6 +335,8 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: (r: { permiss
   const odOrder = isOd && !isMultiDay && !!startTime && !!endTime && endTime <= startTime;
   const permPast = isPermission && startDate === today && !!startTime && startTime < addHm(nowHm, -6);
   const permLate = isPermission && type === "EXIT" && !!startTime && startTime > "23:00";
+  // Coming in late: the arrival is within college hours (before it opens needs no pass; after it closes is not "late")
+  const permArriveOutside = isPermission && type === "ENTRY" && !!startTime && (startTime <= collegeOpen || startTime > collegeClose);
   const step1Hint =
     askWhere && !whereNow
       ? t("Choose where you are now to continue.")
@@ -346,7 +348,9 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: (r: { permiss
             ? t("That time has already passed. Choose a later time.")
             : permLate
               ? t("The hour must end within the day. Choose 11:00 PM or earlier.")
-              : "";
+              : permArriveOutside
+                ? t("Choose an arrival time within college hours ({open} – {close}).", { open: clock12(collegeOpen), close: clock12(collegeClose) })
+                : "";
   // Step 1 filled: only then can they go to step 2 (Back is always open)
   // Inside the time of a pass they already have (waiting, approved or out on) — not allowed; starting when it ends is fine
   const myPasses = useAppStore((s) => s.data.myPasses) as any[] | undefined;
@@ -385,6 +389,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: (r: { permiss
     !odOrder &&
     !permPast &&
     !permLate &&
+    !permArriveOutside &&
     !!requestType &&
     !!startDate &&
     (!isPermission || !!startTime) &&
@@ -626,8 +631,9 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: (r: { permiss
                   value={startTime}
                   onChange={setStartTime}
                   // Today: not a time that has passed · going out: the hour must end within the day
-                  min={startDate === today ? nowHm : undefined}
-                  max={type === "EXIT" ? "23:00" : undefined}
+                  // Coming in late: within college hours
+                  min={type === "ENTRY" ? (startDate === today && nowHm > collegeOpen ? nowHm : addHm(collegeOpen, 1)) : startDate === today ? nowHm : undefined}
+                  max={type === "EXIT" ? "23:00" : collegeClose}
                   required
                 />
                 <input type="hidden" name="startTime" value={startTime} />

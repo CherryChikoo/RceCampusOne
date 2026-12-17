@@ -94,6 +94,13 @@ export async function parseFacultyPassInput(formData: FormData, type: "EXIT" | "
     if (!start) return { error: type === "ENTRY" ? (who === "you" ? "Choose the time you will arrive" : "Choose the time they will arrive") : who === "you" ? "Choose the time you are going out" : "Choose the time they are going out" };
     if (input.startDate === istDateString() && start.getTime() < nowMs - 5 * 60_000) return { error: "That time has already passed. Choose a later time." };
     expectedExit = start;
+    if (type === "ENTRY") {
+      // Coming in late: the arrival is within college hours (Admin's timings)
+      const timings = await getHalfDayTimings();
+      if (!input.startTime || input.startTime <= timings.morningStart || input.startTime > timings.afternoonEnd) {
+        return { error: `Choose an arrival time within college hours (${hm12(timings.morningStart)} – ${hm12(timings.afternoonEnd)})` };
+      }
+    }
     if (type === "EXIT") {
       // Going out: back by start + 1 hour (counted from the gate scan if they leave later)
       const end = addMinutes(start, PERMISSION_MINUTES);

@@ -2658,4 +2658,5 @@ export const te: Record<string, string> = {
   "Arrive by {a}: leave cancelled · by {b}: 1-Hour Permission · by {c}: Half-Day CL · later: Full-Day CL stays": "{a} లోపు: సెలవు రద్దు · {b} లోపు: 1-గంట అనుమతి · {c} లోపు: అర్ధ-రోజు CL · తర్వాత: పూర్తి-రోజు CL ఉంటుంది",
   "End your leave and come to work?": "సెలవు ముగించి పనికి వస్తున్నారా?",
   "Yes, came to work": "అవును, పనికి వచ్చాను",
+  "Choose an arrival time within college hours ({open} – {close}).": "కాలేజీ సమయంలో ({open} – {close}) వచ్చే సమయం ఎంచుకోండి.",
 };
