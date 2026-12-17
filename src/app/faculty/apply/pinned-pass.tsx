@@ -101,8 +101,9 @@ export function PinnedPass({
   return (
     <section className="glass-card relative overflow-hidden rounded-3xl">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-br from-orange-500/[0.09] via-orange-500/[0.03] to-transparent" />
-      <div className={cn("relative grid gap-5 p-4 sm:p-6", hasQr && qrOpen && "lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8")}>
-        <div className="min-w-0 space-y-4">
+      {/* Phones: title, then the QR, then the details (the QR without scrolling). Wide screens: the QR on the right. */}
+      <div className={cn("relative grid gap-4 p-4 sm:gap-5 sm:p-6", hasQr && qrOpen && "lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-8")}>
+        <div className={cn("min-w-0 space-y-4", hasQr && qrOpen && "lg:col-start-1 lg:row-start-1")}>
           <div className="flex items-start gap-3 sm:gap-4">
             <span className="icon-tile flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
               {pending ? <Clock className="h-6 w-6" aria-hidden="true" /> : <ShieldCheck className="h-6 w-6" aria-hidden="true" />}
@@ -151,57 +152,27 @@ export function PinnedPass({
               ))}
             </div>
           )}
-
-          <dl className="grid grid-cols-2 gap-2 sm:gap-3">
-            <Cell icon={<FileText />} label={t("Request type")} value={reqType || pass.purpose} />
-            <Cell icon={<CalendarDays />} label={t("Date")} value={passDates(pass)} />
-            {windowText && <Cell icon={<Clock />} label={session ? t(session === "MORNING" ? "Morning" : session === "AFTERNOON" ? "Afternoon" : "Custom") : t("Time")} value={windowText} />}
-            <Cell icon={<UserRound />} label={t("Approver")} value={approverText(pass, options, t)} />
-            <Cell icon={<Clock />} label={t("Requested")} value={pass.createdAt ? formatDateTime(pass.createdAt) : "—"} />
-            <Cell icon={<FileText />} label={t("Reason")} value={pass.purpose} className="col-span-2" />
-          </dl>
-
-          <div className="flex flex-col gap-2.5 sm:flex-row">
-            {hasQr && !qrOpen && (
-              <Button onClick={onShowQr} size="lg" className="h-12 w-full font-semibold sm:w-auto">
-                <QrCode className="h-4 w-4" aria-hidden="true" /> {out ? t("Show return QR") : t("Show QR")}
-              </Button>
-            )}
-            {hasQr && qrOpen && (
-              <Button onClick={onHideQr} variant="outline" className="h-12 w-full font-semibold sm:w-auto">
-                <X className="h-4 w-4" aria-hidden="true" /> {t("Hide QR")}
-              </Button>
-            )}
-            <Button onClick={onDetails} variant="outline" className="h-12 w-full font-semibold sm:w-auto">
-              {t("Details")}
-            </Button>
-            {canCancel && (
-              <Button onClick={onCancel} disabled={cancelling} variant="outline" className="h-12 w-full font-semibold sm:w-auto">
-                {cancelling ? t("Cancelling…") : t("Cancel request")}
-              </Button>
-            )}
-          </div>
         </div>
 
         {hasQr && qrOpen && (
-          <div className="flex flex-col items-center justify-center gap-4 rounded-3xl bg-white/70 p-4 text-center">
+          <div className="flex flex-col items-center justify-center gap-3 rounded-3xl bg-white/70 p-3 text-center sm:gap-4 sm:p-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
             {qrError ? (
-              <div className="flex h-64 w-64 max-w-full items-center justify-center rounded-3xl border border-orange-500/15 bg-white p-5 shadow-card">
+              <div className="flex h-60 w-60 max-w-full items-center justify-center rounded-3xl border border-orange-500/15 bg-white p-5 shadow-card sm:h-64 sm:w-64">
                 <p className="text-sm font-medium text-zinc-300">{qrError}</p>
               </div>
             ) : qrImage ? (
               <div className="rounded-3xl border border-orange-500/15 bg-white p-3 shadow-[0_18px_40px_-20px_rgba(207,62,37,0.45)]">
-                <img src={qrImage} alt={t("Gate pass QR code")} className="h-60 w-60 max-w-full" />
+                <img src={qrImage} alt={t("Gate pass QR code")} className="h-56 w-56 max-w-full sm:h-60 sm:w-60" />
               </div>
             ) : (
-              <div className="flex h-64 w-64 max-w-full items-center justify-center rounded-3xl border border-orange-500/15 bg-white shadow-card">
+              <div className="flex h-60 w-60 max-w-full items-center justify-center rounded-3xl border border-orange-500/15 bg-white shadow-card sm:h-64 sm:w-64">
                 <QrCode className="h-12 w-12 text-orange-300" aria-hidden="true" />
               </div>
             )}
             {left !== null ? (
               <div>
                 <p className="text-[13px] font-medium text-zinc-500">{t("Time left")}</p>
-                <p className="text-4xl font-semibold tabular-nums text-zinc-100">{left > 0 ? clock(left) : t("Expired")}</p>
+                <p className="text-3xl font-semibold tabular-nums text-zinc-100 sm:text-4xl">{left > 0 ? clock(left) : t("Expired")}</p>
               </div>
             ) : out ? (
               <p className="text-[15px] font-semibold text-zinc-100">{t("Show this when you come back")}</p>
@@ -210,6 +181,38 @@ export function PinnedPass({
             ) : null}
           </div>
         )}
+
+        <div className={cn("min-w-0 space-y-4", hasQr && qrOpen && "lg:col-start-1 lg:row-start-2")}>
+          <dl className="grid grid-cols-2 gap-2 sm:gap-3">
+            <Cell icon={<FileText />} label={t("Request type")} value={reqType || pass.purpose} />
+            <Cell icon={<CalendarDays />} label={t("Date")} value={passDates(pass)} />
+            {windowText && <Cell icon={<Clock />} label={session ? t(session === "MORNING" ? "Morning" : session === "AFTERNOON" ? "Afternoon" : "Custom") : t("Time")} value={windowText} />}
+            <Cell icon={<UserRound />} label={t("Approver")} value={approverText(pass, options, t)} />
+            <Cell icon={<Clock />} label={t("Requested")} value={pass.createdAt ? formatDateTime(pass.createdAt) : "—"} className="max-sm:hidden" />
+            <Cell icon={<FileText />} label={t("Reason")} value={pass.purpose} className="col-span-2" />
+          </dl>
+
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:gap-2.5">
+            {hasQr && !qrOpen && (
+              <Button onClick={onShowQr} size="lg" className="h-11 w-full font-semibold sm:h-12 sm:w-auto">
+                <QrCode className="h-4 w-4" aria-hidden="true" /> {out ? t("Show return QR") : t("Show QR")}
+              </Button>
+            )}
+            {hasQr && qrOpen && (
+              <Button onClick={onHideQr} variant="outline" className="h-11 w-full font-semibold sm:h-12 sm:w-auto">
+                <X className="h-4 w-4" aria-hidden="true" /> {t("Hide QR")}
+              </Button>
+            )}
+            <Button onClick={onDetails} variant="outline" className="h-11 w-full font-semibold sm:h-12 sm:w-auto">
+              {t("Details")}
+            </Button>
+            {canCancel && (
+              <Button onClick={onCancel} disabled={cancelling} variant="outline" className={cn("h-11 w-full font-semibold sm:h-12 sm:w-auto", hasQr && "col-span-2")}>
+                {cancelling ? t("Cancelling…") : t("Cancel request")}
+              </Button>
+            )}
+          </div>
+        </div>
       </div>
     </section>
   );

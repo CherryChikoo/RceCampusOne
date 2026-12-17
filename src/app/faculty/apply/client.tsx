@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
-import { CheckCircle2, ChevronRight, Layers, LogIn, LogOut } from "lucide-react";
+import { CheckCircle2, ChevronRight, Layers, LogIn, LogOut, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { scrollPageToTop } from "@/lib/ui/scroll-top";
 import { usePassWatch, QR_LIVE_CHECK_MS } from "@/hooks/use-pass-watch";
 import { holdPassScreen } from "@/lib/signed-out";
@@ -212,7 +213,15 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
 
   // Set when the reader picks a tab themselves during the success screen
   const switchedRef = useRef(false);
+  // While a pass is active the form stays folded: "Add another pass" (above the pass) opens it and scrolls to it
+  const [formOpen, setFormOpen] = useState(false);
+  const formRef = useRef<HTMLDivElement>(null);
+  function openForm() {
+    setFormOpen(true);
+    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
   function submitted(r: { permissionId?: string; emergency?: boolean }) {
+    setFormOpen(false);
     // Emergency: approved at once — straight to the pass and its QR (no "Request submitted" screen)
     if (r.emergency && r.permissionId) {
       prefetchLiveQr(r.permissionId);
@@ -368,10 +377,25 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
       ) : activeTab === "APPLY" ? (
         // Several passes at once: the current pass, the others, and the form to add another
         <div className="space-y-5 sm:space-y-6">
+          {pinnedCard && (
+            <div className="flex sm:justify-end">
+              <Button type="button" variant="outline" onClick={openForm} className="h-12 w-full px-5 text-[15px] font-semibold sm:w-auto">
+                <Plus className="h-5 w-5" aria-hidden="true" /> {t("Add another pass")}
+              </Button>
+            </div>
+          )}
           {pinnedCard}
           {otherList}
-          {pinnedCard && <h2 className="pt-1 text-lg font-semibold text-zinc-100">{t("Add another pass")}</h2>}
-          <ApplyForm onSubmitted={submitted} halfDay={halfDay} />
+          {pinnedCard ? (
+            formOpen && (
+              <div ref={formRef} className="animate-fade-in scroll-mt-4 space-y-4">
+                <h2 className="pt-1 text-lg font-semibold text-zinc-100">{t("Add another pass")}</h2>
+                <ApplyForm onSubmitted={submitted} halfDay={halfDay} />
+              </div>
+            )
+          ) : (
+            <ApplyForm onSubmitted={submitted} halfDay={halfDay} />
+          )}
         </div>
       ) : (
         <PassHistory pinnedId={null} onOpen={setDetailsPass} />
