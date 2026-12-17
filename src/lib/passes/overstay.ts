@@ -12,6 +12,7 @@
  * server itself the first time it is needed (like pass_raised_by): nobody runs any SQL.
  */
 import { prisma } from "@/lib/db/prisma";
+import { allowPassChange } from "@/lib/db/pass-change";
 import type { Prisma } from "@prisma/client";
 import { istDateString, istDateToInstant } from "@/lib/time/ist";
 import type { HalfDayTimings } from "./faculty-window";
@@ -120,6 +121,10 @@ export async function applyOverstay(
       ("permission_id", "faculty_id", "original_type", "outcome", "session", "late_minutes", "minutes_out", "reason")
       VALUES (${p.id}, ${p.facultyId}, ${p.requestType}, ${calc.outcome}, ${calc.session}, ${calc.lateMinutes}, ${calc.minutesOut}, ${overstayReason(p, calc)})
       ON CONFLICT ("permission_id") DO NOTHING RETURNING "permission_id"`;
+    // The pass's type changes: a portal workflow change, kept in the pass's change history
+    if (inserted.length && (calc.outcome === "HALF_DAY" || calc.outcome === "FULL_DAY")) {
+      await allowPassChange(tx, `Over time: ${p.requestType} became ${calc.outcome === "HALF_DAY" ? "Half-Day CL" : "Full-Day CL"} (${calc.lateMinutes} min late)`);
+    }
     if (inserted.length && calc.outcome === "HALF_DAY") {
       await tx.permission.update({ where: { id: p.id }, data: { requestType: "HALF_DAY_CL", numberOfDays: 0.5 } });
     }
@@ -171,8 +176,9 @@ export async function overstaysFor(permissionIds: string[]): Promise<Map<string,
   const ids = [...new Set(permissionIds.filter(Boolean))];
   const map = new Map<string, OverstayInfo>();
   if (!ids.length) return map;
+  // Made once per server copy (a quick check after that); not ready = nothing ran over
+  if (!(await ensureOverstayTable())) return map;
   try {
-    // No setup here (reads run on lists and scans): no table yet = nothing ran over
     const rows = await prisma.$queryRaw<Row[]>`SELECT * FROM "pass_overstay" WHERE "permission_id" = ANY(${ids}::text[])`;
     for (const r of rows) map.set(r.permission_id, toInfo(r));
   } catch (err) {
@@ -194,6 +200,7 @@ export async function undoOverstayRow(tx: Prisma.TransactionClient, permissionId
   const row = rows[0];
   if (!row) return null;
   if (row.outcome !== "TWO_HOURS") {
+    await allowPassChange(tx, `Over time undone by ${byName}: ${reason}`);
     await tx.permission.update({ where: { id: permissionId }, data: { requestType: row.original_type, numberOfDays: row.original_type === "HALF_DAY_CL" ? 0.5 : 0 } });
   }
   return toInfo(row);

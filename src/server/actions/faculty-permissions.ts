@@ -19,6 +19,7 @@ import { parseFacultyPassInput } from "@/lib/passes/faculty-pass-input";
 import { everyWord } from "@/lib/search/words";
 import { NO_EXPIRY_QR_END } from "@/lib/passes/no-expiry";
 import { notifyLeaveDay } from "@/lib/realtime/notify";
+import { allowPassChange } from "@/lib/db/pass-change";
 import { istDateString } from "@/lib/time/ist";
 
 /**
@@ -448,10 +449,16 @@ export async function markLeaveVisit(permissionId: string) {
   if ("error" in r) return { error: r.error };
   if (r.p.passKind === "VISIT") return { success: true };
   const now = new Date();
-  await prisma.permission.update({
-    where: { id: r.p.id },
-    data: { passKind: "VISIT", remarks: [r.p.remarks, `Came to college during leave at ${clockIst(now)}`].filter(Boolean).join(" · ") },
-  });
+  try {
+    // What they typed (remarks) never changes; the visit is a workflow mark, kept in the pass's change history
+    await prisma.$transaction(async (tx) => {
+      await allowPassChange(tx, `Came to college during leave at ${clockIst(now)}`);
+      await tx.permission.update({ where: { id: r.p.id }, data: { passKind: "VISIT" } });
+    });
+  } catch (err: any) {
+    console.error("[markLeaveVisit] failed:", err?.message);
+    return { error: "Could not save that you came to college. Please try again." };
+  }
   notifyPassHolder(r.p.id);
   notifyLeaveDay(r.p.id, "Came to college during leave", `At ${clockIst(now)} · the leave QR is scanned when they leave`);
   revalidatePath("/faculty");
@@ -474,6 +481,8 @@ export async function cameToWork(permissionId: string) {
   try {
     const todayPassId = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"gate-scan:" + p.id}))`;
+      // The leave's type / dates change: a portal workflow change, kept in the pass's change history
+      await allowPassChange(tx, "Came to work during a leave");
       const fresh = await tx.permission.findFirst({ where: { id: p.id, status: "APPROVED", qr: { usedForExit: false, usedForEntry: false } }, select: { id: true } });
       if (!fresh) throw new Error("This leave was just used at the gate.");
       const arrival = { type: "ENTRY" as const, passKind: "CAME_TO_WORK", requestType: "FULL_DAY_CL", endDate: null, numberOfDays: 1, expectedExit: null, expectedReturn: null };
@@ -507,7 +516,7 @@ export async function cameToWork(permissionId: string) {
         return created.id;
       }
       // Starts today: the leave itself becomes today's arrival pass (later days dropped)
-      await tx.permission.update({ where: { id: p.id }, data: { ...arrival, remarks: [p.remarks, "Came to work during a leave"].filter(Boolean).join(" · ") } });
+      await tx.permission.update({ where: { id: p.id }, data: { ...arrival } });
       if (p.qr) await tx.qrCredential.update({ where: { id: p.qr.id }, data: { expiresAt: dayEnd } });
       return p.id;
     });
@@ -516,6 +525,7 @@ export async function cameToWork(permissionId: string) {
     revalidatePath("/faculty");
     return { success: true, permissionId: todayPassId };
   } catch (err: any) {
-    return { error: err?.message || "Could not change the leave. Try again." };
+    console.error("[cameToWork] failed:", err?.message);
+    return { error: err?.message === "This leave was just used at the gate." ? err.message : "Could not end the leave. Please try again." };
   }
 }

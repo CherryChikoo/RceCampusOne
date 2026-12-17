@@ -1,6 +1,7 @@
 "use server";
 
 import { Role } from "@prisma/client";
+import { passChangeStep } from "@/lib/db/pass-change";
 import { getAdminMonitorCounts } from "@/lib/dashboard/admin-monitor";
 import { prisma } from "@/lib/db/prisma";
 import type { Prisma } from "@prisma/client";
@@ -2096,6 +2097,7 @@ export async function changeStaffRole(profileId: string, newRole: string, confir
       ...(from === "DEAN" || to === "DEAN" || (from === "DIRECTOR" && principalCanApprove(fac)) ? [prisma.faculty.update({ where: { id: fac.id }, data: { maxApprovals: 0 } })] : []),
       ...(reroute
         ? [
+            passChangeStep("Approver changed role: pending passes sent to the Dean"),
             prisma.permission.updateMany({
               where: { facultyId: fac.id, status: "PENDING", approverType: { not: "DEAN" } },
               data: { approverType: "DEAN", approverId: reroute.id, approvalMode: "SINGLE" },

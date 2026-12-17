@@ -18,6 +18,7 @@ import { lastOfTrip, passWindow } from "@/lib/passes/faculty-trips";
 import { halfDayEarlyExitOf, halfDayShift, overstayOf, overstayTitle, type OverstayCalc } from "@/lib/passes/overstay-rule";
 import { PERMISSION_MINUTES, addMinutes, collegeHoursOf, earliestScanAt, facultyNeedsReturn, facultyWindowText, plannedScanAt, scanDelayMinutes } from "@/lib/passes/faculty-window";
 import { getHalfDayTimings } from "@/lib/passes/half-day-config";
+import { allowPassChange } from "@/lib/db/pass-change";
 import { CAME_TO_WORK_LABEL, cameToWorkOutcome, type CameToWorkOutcome } from "@/lib/passes/came-to-work";
 import { istTimeOn } from "@/lib/passes/overstay-rule";
 import { everyWord, phoneWords } from "@/lib/search/words";
@@ -137,7 +138,7 @@ async function verifyScan(token: string, _switched?: string): Promise<any> {
     if (!picked) return { valid: false, error: "This pass cannot be used now" };
     permissionId = picked.id;
     manualOverride = true;
-  } else if (input.startsWith("GP1.") || input.split(".").length === 3) {
+  } else if (input.startsWith("GP1.") || input.startsWith("GP2.") || input.split(".").length === 3) {
     // Signed rotating code (compact, or a legacy JWT). Only live codes are
     // accepted, so screenshots of an old QR stop working within a minute.
     const result = await verifyScannedQr(input);
@@ -779,6 +780,10 @@ export async function registerExit(
         if (sibMoved.count !== 1) throw new Error("A joined pass changed at the same moment. Scan again.");
         if (sib.qr) await tx.qrCredential.update({ where: { id: sib.qr.id }, data: { usedForExit: true, ...(oneScan ? { usedForEntry: true } : {}), active: false } });
       }
+      // The hour / custom half day now counts from this scan: a portal workflow change (kept in the pass's change history)
+      if ((oneHour && !inTrip) || (halfShift && !exitOverstay)) {
+        await allowPassChange(tx, oneHour && !inTrip ? "1-Hour Permission counted from the exit scan" : "Half-Day CL (custom) counted from the exit scan");
+      }
       // Mark permission as EXITED (they are currently outside) — only from APPROVED
       const moved = await tx.permission.updateMany({
         where: { id: permissionId, status: "APPROVED" },
@@ -1001,6 +1006,7 @@ export async function registerEntry(
         const start = istTimeOn(now, hourTimings.morningStart) ?? now;
         const afternoon = istTimeOn(now, hourTimings.afternoonStart) ?? now;
         const c = cameToWork as { outcome: CameToWorkOutcome };
+        await allowPassChange(tx, `Came to work during leave: ${CAME_TO_WORK_LABEL[c.outcome]}`);
         if (c.outcome === "NONE") {
           await tx.permission.update({ where: { id: permissionId }, data: { status: "CANCELLED", cancelledAt: now, numberOfDays: 0 } });
         } else if (c.outcome === "ONE_HOUR") {
