@@ -2617,4 +2617,5 @@ export const te: Record<string, string> = {
   "Several people match. Tap the right one.": "చాలా మంది సరిపోతున్నారు. సరైన వారిని తాకండి.",
   "No pass is waiting for someone without a phone.": "ఫోన్ లేని వారి కోసం ఏ పాస్ వేచి లేదు.",
   "This pass cannot be used now": "ఈ పాస్ ఇప్పుడు ఉపయోగించలేరు",
+  "You already have a {type} for this time ({when}).": "ఈ సమయానికి మీకు ఇప్పటికే {type} ఉంది ({when}).",
 };

@@ -11,7 +11,10 @@ import { Time12Input } from "@/components/ui/time-field";
 import { ThemedSelect } from "@/components/ui/themed-select";
 import { createFacultyPermissionRequest } from "@/server/actions/faculty-permissions";
 import { FACULTY_REQUEST_TYPES, facultyRequestDays } from "@/lib/registers/definitions";
-import { istDateString } from "@/lib/time/ist";
+import { istDateString, istDateTime, istDateToInstant } from "@/lib/time/ist";
+import { coveringPass, passWindow } from "@/lib/passes/faculty-trips";
+import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
+import { facultyWindowText } from "@/lib/passes/faculty-window";
 import { nextIstTime } from "@/lib/time/parse-time";
 import { PERMISSION_MINUTES, type HalfDayTimings } from "@/lib/passes/faculty-window";
 import { useAppStore } from "@/stores/app-store";
@@ -345,7 +348,40 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: (r: { permiss
               ? t("The hour must end within the day. Choose 11:00 PM or earlier.")
               : "";
   // Step 1 filled: only then can they go to step 2 (Back is always open)
+  // The same time again: a pass they already have (waiting, approved or out on) covers this one — not allowed
+  const myPasses = useAppStore((s) => s.data.myPasses) as any[] | undefined;
+  const coveredBy = (() => {
+    if (!startDate || !myPasses?.length) return null;
+    const at = (d: string, hm: string) => (hm ? istDateTime(d, hm) : null);
+    let exit: Date | null = null;
+    let back: Date | null = null;
+    if (isPermission) exit = at(startDate, startTime);
+    else if (isHalfDay) {
+      if (session === "MORNING") [exit, back] = [at(startDate, halfDay.morningStart), at(startDate, halfDay.morningEnd)];
+      else if (session === "AFTERNOON") [exit, back] = [at(startDate, halfDay.afternoonStart), at(startDate, halfDay.afternoonEnd)];
+      else [exit, back] = type === "ENTRY" ? [at(startDate, collegeOpen), at(startDate, customEnd)] : [at(startDate, customStart), at(startDate, customEnd)];
+    } else if (isOd) [exit, back] = [at(startDate, startTime), at(isMultiDay ? endDate || startDate : startDate, endTime)];
+    const win = passWindow({
+      id: "new",
+      requestType,
+      type: direction,
+      exitDate: istDateToInstant(startDate),
+      endDate: isMultiDay && endDate ? istDateToInstant(endDate) : null,
+      expectedExit: exit,
+      expectedReturn: back,
+    });
+    if (!win) return null;
+    const open = myPasses.filter(
+      (p) => p.facultyId !== null && (p.status === "PENDING" || p.status === "APPROVED" || (p.status === "EXITED" && !(p.movements ?? []).some((m: any) => m.type === "ENTRY")))
+    );
+    return coveringPass(open, win, direction);
+  })();
+  const coveredText = coveredBy
+    ? t("You already have a {type} for this time ({when}).", { type: t(facultyRequestTypeLabel(coveredBy.requestType) || "Pass"), when: facultyWindowText(coveredBy) || "" })
+    : null;
+
   const step1Ready =
+    !coveredBy &&
     !odOrder &&
     !permPast &&
     !permLate &&
@@ -770,7 +806,11 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: (r: { permiss
 
         <div className="flex flex-col gap-3 border-t border-zinc-800 pt-5 sm:flex-row sm:items-center sm:justify-end">
           {/* Why Next is not ready yet */}
-          {!step1Ready && step1Hint && <p className="text-sm font-semibold text-amber-700 sm:mr-auto">{step1Hint}</p>}
+          {coveredText ? (
+            <p role="alert" className="rounded-2xl bg-red-50 px-4 py-2.5 text-[14px] font-semibold text-red-700 ring-1 ring-inset ring-red-200 sm:mr-auto">{coveredText}</p>
+          ) : (
+            !step1Ready && step1Hint && <p className="text-sm font-semibold text-amber-700 sm:mr-auto">{step1Hint}</p>
+          )}
           <Button type="button" size="lg" onClick={() => goStep(2)} disabled={!step1Ready} className="h-14 w-full text-base font-semibold sm:w-auto sm:min-w-[260px]">
             {t("Next")} <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>

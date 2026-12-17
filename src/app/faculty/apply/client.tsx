@@ -379,7 +379,7 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
         <div className="space-y-5 sm:space-y-6">
           {pinnedCard && (
             <div className="flex sm:justify-end">
-              <Button type="button" variant="outline" onClick={openForm} className="h-12 w-full px-5 text-[15px] font-semibold sm:w-auto">
+              <Button type="button" onClick={openForm} className="h-12 w-full px-6 text-[15px] font-semibold sm:w-auto">
                 <Plus className="h-5 w-5" aria-hidden="true" /> {t("Add another pass")}
               </Button>
             </div>

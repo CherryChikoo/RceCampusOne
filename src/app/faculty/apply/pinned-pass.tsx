@@ -187,7 +187,7 @@ export function PinnedPass({
             <Cell icon={<FileText />} label={t("Request type")} value={reqType || pass.purpose} />
             <Cell icon={<CalendarDays />} label={t("Date")} value={passDates(pass)} />
             {windowText && <Cell icon={<Clock />} label={session ? t(session === "MORNING" ? "Morning" : session === "AFTERNOON" ? "Afternoon" : "Custom") : t("Time")} value={windowText} />}
-            <Cell icon={<UserRound />} label={t("Approver")} value={approverText(pass, options, t)} />
+            <Cell icon={<UserRound />} label={t("Approver")} value={approverText(pass, options, t)} className="max-sm:col-span-2" />
             <Cell icon={<Clock />} label={t("Requested")} value={pass.createdAt ? formatDateTime(pass.createdAt) : "—"} className="max-sm:hidden" />
             <Cell icon={<FileText />} label={t("Reason")} value={pass.purpose} className="col-span-2" />
           </dl>
