@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { LOGGED_OUT_COOKIE } from "@/lib/supabase/middleware";
 import { AUTH_PROFILE_SELECT, getRoleDashboardPath, rememberProfile } from "@/lib/auth/helpers";
 import { checkRateLimit, resetRateLimit } from "@/lib/auth/rate-limiter";
+import { checkSharedRateLimit } from "@/lib/auth/shared-rate-limit";
 import { logger } from "@/lib/logger";
 import { LIMITS } from "@/lib/constants";
 import { createClient } from "@supabase/supabase-js";
@@ -47,8 +48,18 @@ export async function signIn(input: { email?: unknown; password?: unknown }): Pr
       blockDurationMs: LIMITS.LOGIN_BLOCK_DURATION_MS,
     });
 
-    if (!rateLimitResult.allowed) {
-      const minutesRemaining = Math.ceil((rateLimitResult.resetAt - Date.now()) / 60000);
+    // Also counted in a table every server copy shares, so a new Vercel copy does not
+    // reset the count. Wider than the quick per-copy limit above (a right password
+    // does not clear it), so a real user who signs in a few times is not blocked.
+    const shared = rateLimitResult.allowed
+      ? await checkSharedRateLimit(`login-shared:${ip}:${email}`, {
+          maxAttempts: LIMITS.MAX_LOGIN_ATTEMPTS * 3,
+          windowMs: LIMITS.LOGIN_RATE_LIMIT_WINDOW_MS,
+        })
+      : { allowed: false };
+
+    if (!rateLimitResult.allowed || !shared.allowed) {
+      const minutesRemaining = Math.max(1, Math.ceil((rateLimitResult.resetAt - Date.now()) / 60000));
       logger.warn('Login rate limit exceeded', { minutesRemaining });
       return { 
         error: `Too many login attempts. Please try again in ${minutesRemaining} minutes.` 

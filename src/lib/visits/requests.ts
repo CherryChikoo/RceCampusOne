@@ -27,6 +27,7 @@ import { z } from "zod";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { checkRateLimit, type RateLimitConfig } from "@/lib/auth/rate-limiter";
+import { overSharedLimit } from "@/lib/auth/shared-rate-limit";
 import { notifyLive } from "@/lib/realtime/notify";
 import { verifyCheckInToken, type CheckInRegister } from "@/lib/qr/token";
 import { resolveHost } from "@/lib/visits/passes";
@@ -98,11 +99,18 @@ const windowOf = (maxAttempts: number, minutes = 10): RateLimitConfig => ({ maxA
 export const VISIT_LIMITS = {
   formIp: windowOf(1000),
   submitIp: windowOf(300),
-  submitToken: windowOf(40),
+  submitToken: windowOf(15),
+  /** One phone number sending again and again (a visitor may retry a few times) */
+  submitPhone: windowOf(5, 60),
   /** A parent's roll-number search (one per tap of Find) */
-  studentIp: windowOf(300),
-  studentToken: windowOf(60),
+  studentIp: windowOf(120),
+  studentToken: windowOf(30),
 } as const;
+
+/** Same as overLimit, but counted in the shared table so every server copy sees it (falls back to in-memory) */
+export async function overLimitShared(checks: [string, RateLimitConfig][]): Promise<boolean> {
+  return overSharedLimit(checks.map(([key, config]) => [`visit:${key}`, config] as [string, RateLimitConfig]));
+}
 
 /** True when any of these limits is used up (every one is counted). */
 export function overLimit(checks: [string, RateLimitConfig][]): boolean {
@@ -264,14 +272,45 @@ export type VisitStudentResult =
   | { ok: false; error: string };
 
 /** A name search needs this many letters, and sends at most this many students */
-const NAME_MIN = 3;
+const NAME_MIN = 4;
 const NAME_MAX_ROWS = 5;
 const NO_NAME = "No student found with this name. Check the spelling or type the roll number.";
-const SHORT_NAME = "Type at least 3 letters of the student's name";
+const SHORT_NAME = "Type at least 4 letters of the student's name";
 
-const asMatch = (s: StudentForVisit): VisitStudentMatch => ({
-  roll: s.studentRoll,
-  studentName: s.profile.name,
+/** "Ravi Kumar Reddy" -> "Ravi K": enough to tell students apart, not enough to list the college */
+function shortName(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 1) return words[0] ?? "";
+  return `${words[0]} ${[...words[words.length - 1]][0]?.toUpperCase() ?? ""}`;
+}
+
+/** "22AB1A05G7" -> "22…05G7": first two and last four characters only (see resolveMaskedRoll) */
+function maskRoll(roll: string): string {
+  return roll.length <= 7 ? roll : `${roll.slice(0, 2)}…${roll.slice(-4)}`;
+}
+
+/**
+ * The phone sends back the masked roll it was shown (it cannot hold the real
+ * one). Found again only when exactly one active student fits it.
+ */
+async function resolveMaskedRoll(masked: string): Promise<string | null> {
+  const m = /^([A-Za-z0-9]{2})…([A-Za-z0-9]{4})$/.exec(masked.replace(/\s+/g, ""));
+  if (!m) return null;
+  const rows = await prisma.student.findMany({
+    where: {
+      studentRoll: { startsWith: m[1].toUpperCase(), endsWith: m[2].toUpperCase() },
+      profile: { active: true },
+    },
+    select: { studentRoll: true },
+    take: 2,
+  });
+  return rows.length === 1 ? rows[0].studentRoll : null;
+}
+
+const asMatch = (s: StudentForVisit, typedRoll: boolean): VisitStudentMatch => ({
+  // A roll number the visitor typed is shown back as typed; a name search shows it masked
+  roll: typedRoll ? s.studentRoll : maskRoll(s.studentRoll),
+  studentName: shortName(s.profile.name),
   department: s.department,
   year: s.year,
   has: { father: !!savedParent(s, "FATHER"), mother: !!savedParent(s, "MOTHER"), guardian: !!savedParent(s, "GUARDIAN") },
@@ -302,7 +341,7 @@ export async function lookupVisitStudent(token: unknown, query: unknown): Promis
   const [rows, guard] = await Promise.all([find, checkInGuard(t.guardProfileId)]);
   if (!guard) return { ok: false, error: "invalid" };
   if (rows.length === 0) return { ok: false, error: byRoll ? NO_STUDENT : NO_NAME };
-  const students = rows.map(asMatch);
+  const students = rows.map((s) => asMatch(s, byRoll));
   const { roll: _roll, ...first } = students[0];
   return { ok: true, students, ...first };
 }
@@ -366,8 +405,10 @@ async function cleanVisitorsForm(raw: unknown, hostId: string | null, hostDept: 
     const rollGiven = typeof input.studentRoll === "string" && input.studentRoll.trim() !== "";
     const who = input.parentWho;
     if (rollGiven) {
-      const roll = cleanRoll(input.studentRoll);
-      if (!roll) return { error: BAD_ROLL };
+      // A picked name search sends the masked roll it was shown; a typed one is the real roll
+      const rawRoll = String(input.studentRoll);
+      const roll = rawRoll.includes("…") ? await resolveMaskedRoll(rawRoll) : cleanRoll(rawRoll);
+      if (!roll) return { error: rawRoll.includes("…") ? "Please type the student's roll number" : BAD_ROLL };
       const s = await findStudentForVisit(roll);
       if (!s) return { error: NO_STUDENT };
       if (who !== undefined && who !== null && who !== "") {

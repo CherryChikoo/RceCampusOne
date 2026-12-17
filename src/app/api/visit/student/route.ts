@@ -1,4 +1,4 @@
-import { clientIp, lookupVisitStudent, overLimit, TOO_MANY, VISIT_LIMITS, visitJson } from "@/lib/visits/requests";
+import { clientIp, lookupVisitStudent, overLimitShared, TOO_MANY, VISIT_LIMITS, visitJson } from "@/lib/visits/requests";
 
 /**
  * GET /api/visit/student?t=<check-in token>&roll=<roll number> (public: a
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const token = (params.get("t") ?? "").slice(0, 200);
-  if (overLimit([[`student:${clientIp(req)}`, VISIT_LIMITS.studentIp], [`student-t:${token}`, VISIT_LIMITS.studentToken]])) {
+  if (await overLimitShared([[`student:${clientIp(req)}`, VISIT_LIMITS.studentIp], [`student-t:${token}`, VISIT_LIMITS.studentToken]])) {
     return visitJson({ ok: false, error: TOO_MANY }, 429);
   }
   try {

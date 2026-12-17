@@ -30,6 +30,8 @@ export async function getExitPhotoUrl(storagePath: string): Promise<string | nul
   await requireRole("SECURITY", "ADMIN");
   if (!storagePath || typeof storagePath !== "string") return null;
   if (storagePath.startsWith("data:image/")) return storagePath;
+  // Only the folders the gate's own photos live in (never avatars or anything else in the bucket)
+  if (!/^(students|outsiders|registers)\//.test(storagePath) || storagePath.includes("..")) return null;
   return createSignedPhotoUrl(storagePath);
 }
 

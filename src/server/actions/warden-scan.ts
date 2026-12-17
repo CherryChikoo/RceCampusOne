@@ -20,6 +20,27 @@ async function wardenId(user: AuthUser): Promise<string | null> {
   return w?.id ?? null;
 }
 
+/** The warden's own hostel block (null when none is set) */
+async function wardenBlock(id: string): Promise<string | null> {
+  const w = await prisma.warden.findUnique({ where: { id }, select: { hostelBlock: true } });
+  return w?.hostelBlock?.trim().toLowerCase() || null;
+}
+
+/**
+ * May this warden handle the student? Their own hostellers, or a hosteller with
+ * no warden set whose hostel block is this warden's block. A student with no
+ * warden and no matching block is nobody's to handle here.
+ */
+function handlesStudent(
+  s: { wardenId: string | null; hostelBlock?: string | null },
+  myWardenId: string,
+  myBlock: string | null
+): boolean {
+  if (s.wardenId) return s.wardenId === myWardenId;
+  const block = s.hostelBlock?.trim().toLowerCase();
+  return !!myBlock && !!block && block === myBlock;
+}
+
 const passSelect = {
   id: true, status: true, purpose: true, expectedExit: true, approvedAt: true, passKind: true, createdAt: true,
   wardenScannedAt: true, mentorStatus: true,
@@ -66,7 +87,7 @@ export async function verifyHostelPass(input: string) {
     return { valid: false, error: "Outdated QR code. Ask the student to refresh their pass screen." };
   }
   if (pass.passKind !== "HOSTEL") return { valid: false, error: "This is a gate pass. It is scanned by security at the gate." };
-  if (pass.student.wardenId && pass.student.wardenId !== myWardenId) {
+  if (!handlesStudent(pass.student, myWardenId, await wardenBlock(myWardenId))) {
     return { valid: false, error: "This student belongs to another warden's hostel." };
   }
   if (pass.status === "COMPLETED" || pass.wardenScannedAt) return { valid: false, error: "Already scanned in at the hostel." };
@@ -116,10 +137,10 @@ export async function confirmHostelArrival(permissionId: string) {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"hostel-arrival:" + permissionId}))`;
       const pass = await tx.permission.findUnique({
         where: { id: permissionId },
-        select: { status: true, passKind: true, wardenScannedAt: true, qr: { select: { id: true, active: true, expiresAt: true } }, student: { select: { wardenId: true } } },
+        select: { status: true, passKind: true, wardenScannedAt: true, qr: { select: { id: true, active: true, expiresAt: true } }, student: { select: { wardenId: true, hostelBlock: true } } },
       });
       if (!pass || pass.passKind !== "HOSTEL") throw new Error("Hostel pass not found");
-      if (pass.student?.wardenId && pass.student.wardenId !== myWardenId) throw new Error("This student belongs to another warden's hostel");
+      if (!pass.student || !handlesStudent(pass.student, myWardenId, await wardenBlock(myWardenId))) throw new Error("This student belongs to another warden's hostel");
       if (pass.wardenScannedAt || pass.status === "COMPLETED") throw new Error("Already scanned in at the hostel");
       if (pass.status !== "APPROVED") throw new Error("This pass is not approved");
       if (!pass.qr?.active || pass.qr.expiresAt < new Date()) throw new Error("This pass has expired");
@@ -147,11 +168,18 @@ export async function getHostelPassesToday() {
   const myWardenId = await wardenId(user);
   if (!myWardenId) return { expected: [], arrived: [] };
   const { start, end } = istDayRange();
+  // Same rule as handlesStudent: no-warden hostellers only when they live in this warden's block
+  const myBlock = await wardenBlock(myWardenId);
 
   const rows = await prisma.permission.findMany({
     where: {
       passKind: "HOSTEL",
-      student: { OR: [{ wardenId: myWardenId }, { wardenId: null, studentType: "HOSTELLER" }] },
+      student: {
+        OR: [
+          { wardenId: myWardenId },
+          ...(myBlock ? [{ wardenId: null, studentType: "HOSTELLER" as const, hostelBlock: { equals: myBlock, mode: "insensitive" as const } }] : []),
+        ],
+      },
       OR: [{ status: "APPROVED" }, { wardenScannedAt: { gte: start, lt: end } }],
     },
     orderBy: { createdAt: "desc" },
