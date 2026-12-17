@@ -7,7 +7,8 @@ import { useT } from "@/components/providers/language-provider";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateTime } from "@/lib/utils";
-import { Users, Clock, CheckCircle2, ClipboardCheck, LogIn, LogOut, QrCode } from "lucide-react";
+import { Users, Clock, CheckCircle2, ChevronRight, ClipboardCheck, Hourglass, LogIn, LogOut, QrCode } from "lucide-react";
+import { facultyWindowText } from "@/lib/passes/faculty-window";
 import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
 import Link from "next/link";
 import { Modal } from "@/components/ui/primitives";
@@ -65,6 +66,7 @@ interface Props {
 }
 
 export function FacultyDashboardClient({ user }: Props) {
+  const t = useT();
   // Requests opens instantly: its list is loaded quietly while this screen shows
   useWarmMentorRequests();
   const [selectedActivity, setSelectedActivity] = useState<any | null>(null);
@@ -120,6 +122,33 @@ export function FacultyDashboardClient({ user }: Props) {
             { href: "/faculty/requests", label: "Requests", icon: ClipboardCheck, primary: true },
           ]}
         />
+
+        {/* My pass, one tap away: ready (QR), out (return QR) or waiting — straight to the pass screen */}
+        {(outPass || approvedPass || pendingPass) && (() => {
+          const p = outPass ?? approvedPass ?? pendingPass;
+          const ready = !!(outPass || approvedPass);
+          const when = [t(facultyRequestTypeLabel(p.requestType) || "Pass"), facultyWindowText(p)].filter(Boolean).join(" · ");
+          return (
+            <Link
+              href="/faculty/apply"
+              className={cn(
+                "flex min-h-[76px] items-center gap-3.5 rounded-3xl p-3.5 pr-4 text-white transition-[filter,transform] active:scale-[0.99] sm:p-4",
+                ready
+                  ? "bg-gradient-to-b from-emerald-500 to-emerald-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_14px_28px_-16px_rgba(4,120,87,0.9)] hover:brightness-105"
+                  : "bg-gradient-to-b from-amber-500 to-amber-600 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_14px_28px_-16px_rgba(180,83,9,0.9)] hover:brightness-105"
+              )}
+            >
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20">
+                {ready ? <QrCode className="h-6 w-6" aria-hidden="true" /> : <Hourglass className="h-6 w-6" aria-hidden="true" />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[17px] font-bold leading-snug">{outPass ? t("Show return QR") : approvedPass ? t("Show my QR pass") : t("Waiting for approval")}</span>
+                <span className="block truncate text-[14px] font-medium text-white/90">{when}</span>
+              </span>
+              <ChevronRight className="h-6 w-6 shrink-0" aria-hidden="true" />
+            </Link>
+          );
+        })()}
 
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 lg:gap-6">
           {/* Left: stats + students */}

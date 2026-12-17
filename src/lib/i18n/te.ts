@@ -2620,4 +2620,7 @@ export const te: Record<string, string> = {
   "You already have a {type} for this time ({when}).": "ఈ సమయానికి మీకు ఇప్పటికే {type} ఉంది ({when}).",
   "Emergency · no time limit": "అత్యవసరం · సమయ పరిమితి లేదు",
   "No time limit": "సమయ పరిమితి లేదు",
+  "Show my QR pass": "నా QR పాస్ చూపించు",
+  "Show return QR": "తిరిగి వచ్చే QR చూపించు",
+  "Waiting for approval": "ఆమోదం కోసం వేచి ఉంది",
 };
