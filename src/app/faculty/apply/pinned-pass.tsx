@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarDays, Clock, FileText, LogIn, LogOut, QrCode, ShieldCheck, UserRound, X } from "lucide-react";
+import { CalendarDays, Clock, FileText, LogIn, LogOut, QrCode, ShieldCheck, Siren, UserRound, X } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/primitives";
@@ -189,6 +189,13 @@ export function PinnedPass({
         <div className={cn("min-w-0 space-y-4", hasQr && qrOpen && "lg:col-start-1 lg:row-start-2")}>
           {/* The pass at a glance: type and date as chips, the time large */}
           <div className="rounded-2xl bg-gradient-to-br from-[#fff1ec] via-white to-white p-3.5 ring-1 ring-inset ring-orange-500/15 sm:p-4">
+            {/* Emergency: its own full-width line on top (the chips below stay on one row) */}
+            {pass.approvalMode === "EMERGENCY" && (
+              <p className="mb-2.5 flex items-center gap-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 px-3 py-2 text-[14px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
+                <Siren className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {t("Emergency pass")}
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] px-3 py-1 text-[13px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
                 <FileText className="h-3.5 w-3.5" aria-hidden="true" />
@@ -214,10 +221,12 @@ export function PinnedPass({
           <dl className="divide-y divide-zinc-800/60 rounded-2xl bg-white/80 px-3.5 ring-1 ring-inset ring-zinc-800/70 sm:px-4">
             {(
               [
-                [<UserRound key="a" />, t("Approver"), approverText(pass, options, t), ""],
+                pass.approvalMode === "EMERGENCY"
+                  ? [<Siren key="a" />, t("Emergency pass"), t("No approval needed · HOD, Dean and Principal informed"), ""]
+                  : [<UserRound key="a" />, t("Approver"), approverText(pass, options, t), ""],
                 [<FileText key="r" />, t("Reason"), pass.purpose, ""],
                 [<Clock key="q" />, t("Requested"), pass.createdAt ? formatDateTime(pass.createdAt) : "", "max-sm:hidden"],
-              ] as const
+              ] as [React.ReactNode, string, string, string][]
             )
               .filter(([, , v]) => !!v)
               .map(([icon, label, value, cls]) => (
