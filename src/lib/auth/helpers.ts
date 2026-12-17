@@ -21,8 +21,8 @@ export type AuthUser = {
 // In-memory profile cache with 20s TTL to prevent repeating DB profile queries across components & actions
 // marker: the "sign out of all devices" marker, read together with the profile and refreshed more often
 const profileCache = new Map<string, { profile: any; expiresAt: number; marker?: SignOutMarker | null; markerAt?: number }>();
-/** The sign-out marker is looked at again after this long, so another server instance cuts a signed-out login off within about 30 seconds (the profile copy itself is re-read every 20) */
-const MARKER_TTL_MS = 30_000;
+/** The sign-out marker is looked at again after this long, so another server instance cuts a signed-out login off within seconds */
+const MARKER_TTL_MS = 8_000;
 
 function tokenClaim(token: string | undefined | null, name: string): unknown {
   try {
