@@ -63,12 +63,13 @@ export function AlertDialog({
 
   // Icon tile: a glossy gradient per kind, on a soft halo; the top of the card is tinted to match
   const tileMap = {
-    info: "from-[#ff7a66] to-[#d6331f] shadow-[0_12px_24px_-12px_rgba(232,73,46,0.7)]",
-    success: "from-[#34d399] to-[#059669] shadow-[0_12px_24px_-12px_rgba(5,150,105,0.7)]",
-    warning: "from-[#fbbf24] to-[#d97706] shadow-[0_12px_24px_-12px_rgba(217,119,6,0.7)]",
-    error: "from-[#ff6b5e] to-[#d92d20] shadow-[0_12px_24px_-12px_rgba(217,45,32,0.7)]",
+    info: "from-[#ff7a66] to-[#d6331f]",
+    success: "from-[#34d399] to-[#059669]",
+    warning: "from-[#fbbf24] to-[#d97706]",
+    error: "from-[#ff6b5e] to-[#d92d20]",
   };
-  const haloMap = { info: "bg-orange-500/10", success: "bg-emerald-500/10", warning: "bg-amber-500/15", error: "bg-red-500/10" };
+  // A soft ring the same rounded-square shape as the tile (always centred; no shadow pulling it down)
+  const haloMap = { info: "ring-orange-500/12", success: "ring-emerald-500/15", warning: "ring-amber-500/20", error: "ring-red-500/12" };
   const topMap = { info: "from-[#fff1ec]", success: "from-emerald-50", warning: "from-amber-50", error: "from-red-50" };
   // Main button: the portal's coral (red to delete / cancel, green to confirm good news) — never amber
   const buttonMap = {
@@ -114,16 +115,14 @@ export function AlertDialog({
           <X className="h-4 w-4" />
         </button>
 
-        <div className="relative flex flex-col items-center px-5 pb-5 pt-8 text-center sm:px-6 sm:pb-6">
-          {/* Icon on a soft halo */}
-          <div className={`flex h-[76px] w-[76px] items-center justify-center rounded-full ${solid ? "" : haloMap[type]}`}>
-            <div className={`flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-b text-white ${tileMap[type]} ${gloss}`}>
-              {iconMap[type]}
-            </div>
+        <div className="relative flex flex-col items-center px-5 pb-5 pt-9 text-center sm:px-6 sm:pb-6">
+          {/* Icon tile with a soft ring around it */}
+          <div className={`flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-b text-white ${tileMap[type]} ${gloss} ${solid ? "" : `ring-[7px] ${haloMap[type]}`}`}>
+            {iconMap[type]}
           </div>
 
           {/* Content */}
-          <h3 className="mt-3 text-[19px] font-semibold leading-snug tracking-tight text-zinc-100">{t(title)}</h3>
+          <h3 className="mt-5 text-[19px] font-semibold leading-snug tracking-tight text-zinc-100">{t(title)}</h3>
           {description && <p className="mt-1.5 max-w-[34ch] text-[15px] font-medium leading-relaxed text-zinc-400">{t(description)}</p>}
           {children && <div className="mt-4 w-full text-left">{children}</div>}
 
