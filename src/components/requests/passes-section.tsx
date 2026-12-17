@@ -129,6 +129,12 @@ export function PassesSection({ role, today: todayAtLoad, initialView, initialDa
     setPage(1);
     setSelected(new Set());
   }
+  // A pass raised from here: the notice, and the list reloads
+  function raised(text: string) {
+    setNotice({ tone: "success", text });
+    void list.reload();
+  }
+
   function changeView(v: View) {
     setView(v);
     if (v === "DECIDE" && type === "SCAN") setType("ALL");
@@ -274,14 +280,8 @@ export function PassesSection({ role, today: todayAtLoad, initialView, initialDa
             {viewOnly ? t("{n} pending", { n: decideCount }) : t("{n} to decide", { n: decideCount })}
           </span>
         )}
-        {/* Raise a pass for a student (HOD, mentor, department faculty, warden) */}
-        <RaisePassButton
-          role={role}
-          onDone={(text) => {
-            setNotice({ tone: "success", text });
-            void list.reload();
-          }}
-        />
+        {/* Raise a pass (phones: here, beside the title — the tabs fill the width below) */}
+        <RaisePassButton role={role} onDone={raised} className="sm:hidden" />
         </div>
       </div>
 
@@ -303,16 +303,20 @@ export function PassesSection({ role, today: todayAtLoad, initialView, initialDa
         </Banner>
       )}
 
-      <SlideTabs
-        label={t("Passes")}
-        value={view}
-        onChange={changeView}
-        options={[
-          { id: "DECIDE", label: yourLabel, count: data ? decideCount : undefined },
-          { id: "HISTORY", label: t("History") },
-        ]}
-        className="w-full sm:w-[360px]"
-      />
+      {/* To decide | History, and Raise a pass on the same line, the same height (tablets and up) */}
+      <div className="flex items-center justify-between gap-3">
+        <SlideTabs
+          label={t("Passes")}
+          value={view}
+          onChange={changeView}
+          options={[
+            { id: "DECIDE", label: yourLabel, count: data ? decideCount : undefined },
+            { id: "HISTORY", label: t("History") },
+          ]}
+          className="w-full sm:w-[360px]"
+        />
+        <RaisePassButton role={role} onDone={raised} className="h-[46px] max-sm:hidden" />
+      </div>
 
       {/* Filters: one row on wide screens, stacked on phones */}
       <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">

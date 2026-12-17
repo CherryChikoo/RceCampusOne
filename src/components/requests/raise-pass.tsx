@@ -23,13 +23,13 @@ const LABEL = "mb-1.5 block text-[14px] font-semibold text-zinc-200";
 const REASONS = Object.keys(RAISE_REASONS) as RaiseReason[];
 
 /** "+ Raise a pass" on the Passes screen, and its popup: Who → the pass → done */
-export function RaisePassButton({ role, onDone }: { role: string; onDone: (text: string) => void }) {
+export function RaisePassButton({ role, onDone, className }: { role: string; onDone: (text: string) => void; className?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   if (!RAISE_ROLES.includes(role)) return null;
   return (
     <>
-      <Button type="button" onClick={() => setOpen(true)} className="h-11 px-5 text-sm font-semibold">
+      <Button type="button" onClick={() => setOpen(true)} className={cn("h-11 shrink-0 px-5 text-sm font-semibold", className)}>
         <UserPlus className="h-4 w-4" aria-hidden="true" /> {t("Raise a pass")}
       </Button>
       {open && (
@@ -50,7 +50,7 @@ function RaisePassModal({ role, onClose, onDone }: { role: string; onClose: () =
   const t = useT();
   const [student, setStudent] = useState<RaiseTarget | null>(null);
   return (
-    <Modal open onClose={onClose} title={t("Raise a pass")} frosted scrollTopKey={student?.id ?? "who"} className="sm:max-w-xl">
+    <Modal open onClose={onClose} title={t("Raise a pass")} frosted anchor="top" scrollTopKey={student?.id ?? "who"} className="sm:max-w-xl">
       {student?.kind === "FACULTY" ? (
         <FacultyPassStep person={student} onBack={() => setStudent(null)} onDone={onDone} />
       ) : student ? (
@@ -91,7 +91,8 @@ function WhoStep({ role, onPick }: { role: string; onPick: (s: RaiseTarget) => v
         : role === "FACULTY_ADMIN"
           ? t("Students and faculty of your department, and your mentees")
           : t("Your mentees and students of your department");
-  const results = dq.length >= 2 && state?.q === dq ? state.results : [];
+  // While the next search runs, the last results stay (faded): the list never empties and refills on each key
+  const results = dq.length >= 2 && state ? state.results : [];
 
   return (
     <div className="space-y-4">
@@ -121,7 +122,7 @@ function WhoStep({ role, onPick }: { role: string; onPick: (s: RaiseTarget) => v
       )}
 
       {results.length > 0 && (
-        <ul className="animate-fade-in space-y-2.5">
+        <ul className={cn("space-y-2.5 transition-opacity duration-200", loading && "opacity-60")} aria-busy={loading}>
           {results.map((s) => {
             const busy = s.active;
             return (
