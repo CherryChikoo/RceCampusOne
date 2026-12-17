@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateTime } from "@/lib/utils";
 import { Users, Clock, CheckCircle2, ChevronRight, ClipboardCheck, Hourglass, LogIn, LogOut, QrCode } from "lucide-react";
 import { facultyWindowText } from "@/lib/passes/faculty-window";
+import { prefetchLiveQr } from "@/lib/passes/live-qr-prefetch";
 import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
 import Link from "next/link";
 import { Modal } from "@/components/ui/primitives";
@@ -131,6 +132,10 @@ export function FacultyDashboardClient({ user }: Props) {
           return (
             <Link
               href="/faculty/apply"
+              // The QR is asked for the moment the finger touches the bar (ready when the pass screen opens)
+              onPointerDown={() => {
+                if (ready) prefetchLiveQr(p.id);
+              }}
               className={cn(
                 "flex min-h-[76px] items-center gap-3.5 rounded-3xl p-3.5 pr-4 text-white transition-[filter,transform] active:scale-[0.99] sm:p-4",
                 ready

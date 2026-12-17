@@ -33,6 +33,11 @@ import { istStartOfDay } from "@/lib/time/ist";
 
 type TabState = "APPLY" | "HISTORY";
 
+/** The last QR drawn (kept across tab switches and visits): shown at once while it is still fresh */
+let lastQr: { id: string; url: string; at: number } | null = null;
+/** A code is valid 60 s and refreshed every 45 s: one drawn less than 40 s ago is still good to show */
+const QR_FRESH_MS = 40_000;
+
 /**
  * Faculty's own passes (FACULTY login only: /faculty/apply): the request form and
  * the pass history, with today's active pass pinned on top (its QR when approved).
@@ -163,6 +168,12 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
     let cancelled = false;
     // The first code may already be here (asked for the moment the approval arrived)
     let first = true;
+    // Back on this pass within 40 s (another tab, Request another pass, the home screen): the same code at once
+    const cached = lastQr && lastQr.id === selectedQrPassId && Date.now() - lastQr.at < QR_FRESH_MS ? lastQr : null;
+    if (cached) {
+      setQrImage(cached.url);
+      setQrError(null);
+    }
     async function refreshToken() {
       try {
         const early = first ? await takePrefetchedLiveQr(selectedQrPassId!) : null;
@@ -181,6 +192,7 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
             color: { dark: "#000000", light: "#ffffff" },
             errorCorrectionLevel: "M",
           });
+          lastQr = { id: selectedQrPassId!, url, at: Date.now() };
           if (!cancelled) {
             setQrImage(url);
             setQrError(null);
@@ -190,18 +202,22 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
         if (!cancelled) setQrError("Could not refresh the QR code. Check your connection.");
       }
     }
-    refreshToken();
+    // A fresh cached code: the next one when it is 45 s old (no request now)
+    const firstTimer = setTimeout(() => refreshToken(), cached ? Math.max(0, cached.at + 45_000 - Date.now()) : 0);
     // Only while the QR is on screen (a locked phone / hidden tab makes no
-    // requests); coming back refreshes at once so the code shown is current.
+    // requests); coming back refreshes at once unless the code shown is still fresh.
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") refreshToken();
     }, 45_000);
     const onVisible = () => {
-      if (document.visibilityState === "visible") refreshToken();
+      if (document.visibilityState !== "visible") return;
+      if (lastQr && lastQr.id === selectedQrPassId && Date.now() - lastQr.at < QR_FRESH_MS) return;
+      refreshToken();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      clearTimeout(firstTimer);
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisible);
     };
