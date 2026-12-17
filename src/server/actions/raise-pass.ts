@@ -25,7 +25,9 @@ import { getDepartmentVariants } from "@/lib/constants";
 import { permissionRequestSchema, APPROVAL_EXPIRY_MINUTES } from "@/lib/validation/schemas";
 import { resolveStudentApprover } from "@/lib/permissions/approver";
 import { isShortNotice, mentorStepFor } from "@/lib/permissions/mentor";
-import { resolveFacultyActivePass, resolveStudentActivePass } from "@/lib/permissions/auto-expire";
+import { expireStaleFacultyPasses, resolveStudentActivePass } from "@/lib/permissions/auto-expire";
+import { assertNotCovered, joinOpenTrip } from "@/lib/passes/faculty-trips-db";
+import { getHalfDayTimings } from "@/lib/passes/half-day-config";
 import { deanCanApprove, principalCanApprove } from "@/server/approvable-scope";
 import { parseFacultyPassInput } from "@/lib/passes/faculty-pass-input";
 import { closeAllSupersededTrips } from "@/lib/passes/close-trips";
@@ -275,17 +277,14 @@ export async function raiseFacultyPass(formData: FormData) {
 
   const label = facultyRaiserLabel(approverRole);
   await ensureRaisedTable();
-  await resolveFacultyActivePass(target.id);
+  // Several passes at once are fine; passes whose QR or last day is over end first
+  await expireStaleFacultyPasses(target.id);
   const now = new Date();
   try {
     const id = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"faculty-request:" + target.id}))`;
       await closeAllSupersededTrips(tx, { facultyId: target.id });
-      const active = await tx.permission.findFirst({
-        where: { facultyId: target.id, OR: [{ status: { in: ["PENDING", "APPROVED"] } }, OPEN_TRIP_WHERE] },
-        select: { status: true },
-      });
-      if (active) throw new Error(`ACTIVE_${active.status}`);
+      await assertNotCovered(tx, target.id, fields);
       const created = await tx.permission.create({
         data: {
           facultyId: target.id,
@@ -319,6 +318,8 @@ export async function raiseFacultyPass(formData: FormData) {
       return created.id;
     });
 
+    // Approved at once: if they are already out on a pass it joins by time, it is added to that trip
+    await joinOpenTrip(id, await getHalfDayTimings());
     for (const p of ["/faculty", "/faculty/apply", "/faculty-admin/requests", "/dean/requests", "/director/requests"]) revalidatePath(p);
     notifyRaisedFor(id, `${raiser.name} (${label})`, user.profileId);
     notifyApprovers(id);
@@ -326,9 +327,7 @@ export async function raiseFacultyPass(formData: FormData) {
     return { success: true as const, permissionId: id, approved: true, sentTo: null };
   } catch (err: any) {
     const m = String(err?.message ?? "");
-    if (m === "ACTIVE_PENDING") return { error: "This faculty member already has a pass waiting for approval." };
-    if (m === "ACTIVE_APPROVED") return { error: "This faculty member already has an approved pass." };
-    if (m === "ACTIVE_EXITED") return { error: "This faculty member is out on a pass now. They come back on it — no new pass is needed." };
+    if (m.startsWith("COVERED:")) return { error: `This time is already covered by their ${m.slice(8)}. No new pass is needed.` };
     console.error("[raiseFacultyPass] failed:", m);
     return { error: "Couldn't raise the pass. Please try again." };
   }

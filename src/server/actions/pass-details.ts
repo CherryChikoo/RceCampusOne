@@ -96,8 +96,10 @@ export async function getPassFullDetails(permissionId: string) {
   // record: the approver is the one saved on the pass itself
   const approvedState = !!p.approvedAt || ["APPROVED", "EXITED", "COMPLETED"].includes(p.status);
   const needsPassApprover = !dualIds.length && !p.approval?.approved && approvedState && !!p.approverId;
-  const facultyHour = !!p.facultyId && !p.studentId && (p.requestType === "ONE_HOUR" || p.requestType === "HALF_DAY_CL");
-  const [allowedByScope, dualPeople, photoUrls, passApprover, timings, raised, overstays, monthUsage, myFaculty] = await Promise.all([
+  // Any faculty pass: over time (a converted pass may now be a Half-Day / Full-Day CL), this month's
+  // count and their other open passes — so the approver can decide knowing how many they have taken
+  const facultyHour = !!p.facultyId && !p.studentId;
+  const [allowedByScope, dualPeople, photoUrls, passApprover, timings, raised, overstays, monthUsage, otherOpen, myFaculty] = await Promise.all([
     accessCheck,
     dualIds.length ? prisma.profile.findMany({ where: { id: { in: dualIds } }, select: { id: true, name: true } }) : Promise.resolve([]),
     createSignedPhotoUrls(p.movements.map((m) => m.imagePath).filter((x): x is string => !!x)).catch(() => new Map<string, string>()),
@@ -118,6 +120,19 @@ export async function getPassFullDetails(permissionId: string) {
     // This month: 1-Hour Permissions (a second hour counts as 2) and Half-Day CLs
     facultyHour && p.facultyId ? facultyMonthUsage(p.facultyId, p.exitDate) : Promise.resolve(null),
     // Undo: the HOD of their department (or the Dean / Principal who approved it)
+    // Their other passes still open (waiting, approved, out)
+    facultyHour && p.facultyId
+      ? prisma.permission.findMany({
+          where: {
+            facultyId: p.facultyId,
+            id: { not: p.id },
+            OR: [{ status: { in: ["PENDING", "APPROVED"] } }, { status: "EXITED", movements: { none: { type: "ENTRY" } } }],
+          },
+          orderBy: { exitDate: "asc" },
+          take: 10,
+          select: { id: true, status: true, type: true, requestType: true, destination: true, exitDate: true, endDate: true, expectedExit: true, expectedReturn: true },
+        })
+      : Promise.resolve([]),
     facultyHour && ["FACULTY_ADMIN", "DEAN", "DIRECTOR"].includes(user.role)
       ? prisma.faculty.findUnique({ where: { profileId: user.profileId }, select: { id: true, department: true } })
       : Promise.resolve(null),
@@ -221,6 +236,7 @@ export async function getPassFullDetails(permissionId: string) {
       overstay,
       canUndoOverstay,
       monthUsage,
+      otherOpen: otherOpen.map((o) => ({ ...o, exitDate: iso(o.exitDate), endDate: iso(o.endDate), expectedExit: iso(o.expectedExit), expectedReturn: iso(o.expectedReturn) })),
       raisedBy: raisedBy ? { name: raisedBy.name, role: raisedBy.role, reason: RAISE_REASONS[raisedBy.reason], note: raisedBy.note, noPhone: raisedBy.noPhone, at: raisedBy.at } : null,
       // Hostel outing details
       parentInformed: p.parentInformed,

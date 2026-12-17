@@ -2598,4 +2598,10 @@ export const te: Record<string, string> = {
   "After {min} min it becomes a Full-Day CL": "{min} నిమిషాల తర్వాత పూర్తి రోజు CL అవుతుంది",
   "was a Half-Day CL": "ముందు అర్ధ రోజు CL",
   "{n} 1-hour permissions · {h} half-day CL · {f} full-day CL": "{n} 1 గంట అనుమతులు · {h} అర్ధ రోజు CL · {f} పూర్తి రోజు CL",
+  // Several passes at once
+  "One scan for {n} passes": "{n} పాస్‌లకు ఒకే స్కాన్",
+  "Your other passes": "మీ ఇతర పాస్‌లు",
+  "Same trip": "అదే ప్రయాణం",
+  "Add another pass": "మరో పాస్ జోడించండి",
+  "Their other open passes": "వారి ఇతర తెరిచిన పాస్‌లు",
 };

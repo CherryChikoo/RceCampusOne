@@ -9,7 +9,9 @@ import { OPEN_TRIP_WHERE } from "@/lib/passes/return-scan";
 import { closeAllSupersededTrips } from "@/lib/passes/close-trips";
 import { notifyApprovers, notifyEmergencyPass, notifyLive, notifyPassHolder } from "@/lib/realtime/notify";
 import { generateQrToken } from "@/lib/qr/token";
-import { resolveFacultyActivePass } from "@/lib/permissions/auto-expire";
+import { expireStaleFacultyPasses } from "@/lib/permissions/auto-expire";
+import { assertNotCovered, joinOpenTrip } from "@/lib/passes/faculty-trips-db";
+import { getHalfDayTimings } from "@/lib/passes/half-day-config";
 import { getDepartmentVariants } from "@/lib/constants";
 import { istDateToInstant, istDayRange, parseDateParam } from "@/lib/time/ist";
 import { getFacultyApproverOptions, type FacultyApproverChoice } from "@/lib/permissions/approver";
@@ -37,17 +39,8 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
     return { error: "Faculty record not found." };
   }
 
-  // Check for any truly active permission (auto-expires if QR validity or day ended)
-  const existingActive = await resolveFacultyActivePass(faculty.id);
-
-  if (existingActive) {
-    if (existingActive.status === "PENDING") {
-      return { error: `You already have a pending pass request. Please wait for approval or cancel it.` };
-    }
-    if (existingActive.status === "APPROVED") {
-      return { error: "You have an approved gate pass. Please use your QR code before requesting another." };
-    }
-  }
+  // Several passes at once are fine (scanned or not). Passes whose QR or last day is over end first.
+  await expireStaleFacultyPasses(faculty.id);
 
   // Faculty choose the approver: own-department HOD, Dean, Both (both must approve) or the Principal
   // (the one Director the Admin chose; stored as approverType DIRECTOR).
@@ -105,16 +98,9 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
     permission = await prisma.$transaction(async (tx) => {
       // Serialize double submissions for the same faculty member
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"faculty-request:" + faculty.id}))`;
-      const active = await tx.permission.findFirst({
-        where: { facultyId: faculty.id, status: { in: ["PENDING", "APPROVED"] } },
-        select: { id: true },
-      });
-      if (active) throw new Error("ACTIVE_EXISTS");
-      // Out on a pass: they come back on its QR (or Security marks them in), not a new request
       // (a trip they already came back from on another pass is closed first)
       await closeAllSupersededTrips(tx, { facultyId: faculty.id });
-      const out = await tx.permission.findFirst({ where: { facultyId: faculty.id, ...OPEN_TRIP_WHERE }, select: { id: true } });
-      if (out) throw new Error("OUT_ON_PASS");
+      await assertNotCovered(tx, faculty.id, fields);
       const created = await tx.permission.create({
         data: {
           facultyId: faculty.id,
@@ -146,11 +132,8 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
       return created;
     });
   } catch (err: any) {
-    if (err?.message === "ACTIVE_EXISTS") {
-      return { error: "You already have a pending or approved pass. Use or cancel it before requesting another." };
-    }
-    if (err?.message === "OUT_ON_PASS") {
-      return { error: "You are out on a pass. Show its QR at the gate when you come back (or ask Security to mark you in) — no new request is needed." };
+    if (String(err?.message ?? "").startsWith("COVERED:")) {
+      return { error: `This time is already covered by your ${String(err.message).slice(8)}. No new pass is needed.` };
     }
     console.error("[createFacultyPermissionRequest] failed:", err?.message);
     return { error: "Failed to submit request. Please try again." };
@@ -165,6 +148,8 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
   revalidatePath("/director/requests");
 
   if (emergency) {
+    // Approved at once: if they are already out on a pass it joins by time, it is added to that trip
+    await joinOpenTrip(permission.id, await getHalfDayTimings());
     // Their screen shows the QR; the HOD, the Dean and the Principal get the full details (Important)
     notifyPassHolder(permission.id);
     notifyEmergencyPass(permission.id, [options.hod?.id, options.dean?.id, options.principal?.id]);

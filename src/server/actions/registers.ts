@@ -63,6 +63,8 @@ import { delayMinutes, formatDelay, returnDueAt } from "@/lib/passes/return-scan
 import { closeSupersededTrips } from "@/lib/passes/close-trips";
 import { applyOverstay, ensureOverstayTable, overstaysFor } from "@/lib/passes/overstay";
 import { getHalfDayTimings } from "@/lib/passes/half-day-config";
+import { TRIP_SELECT, facultyTrip, lockFacultyTrip, passLabel } from "@/lib/passes/faculty-trips-db";
+import { lastOfTrip } from "@/lib/passes/faculty-trips";
 import { overstayTag, overstayTitle, type OverstayCalc } from "@/lib/passes/overstay-rule";
 import { yearLabel } from "@/lib/students/study";
 
@@ -762,22 +764,29 @@ export async function markFacultyReturn(permissionId: string, gateId?: string) {
   // Its table and the college timings are got before the save (never inside it)
   let overstay: OverstayCalc | null = null;
   const [overstayOk, hourTimings] = await Promise.all([ensureOverstayTable(), getHalfDayTimings()]);
+  // Passes joined with this one by time come back together (see faculty-trips.ts)
+  let tripIds: string[] = [];
+  let overstayPassId = permissionId;
 
   try {
     await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"faculty-return:" + permissionId}))`;
       const p = await tx.permission.findUnique({
         where: { id: permissionId },
-        select: {
-          id: true, facultyId: true, studentId: true, status: true, exitDate: true, endDate: true, expectedReturn: true,
-          requestType: true, type: true, expectedExit: true, destination: true,
-          qr: { select: { id: true } }, movements: { select: { type: true } },
-        },
+        select: { ...TRIP_SELECT, movements: { select: { type: true } } },
       });
       if (!p || !p.facultyId) throw new Error("Faculty pass not found");
       if (p.status !== "EXITED") throw new Error("This pass has no recorded exit to return from");
       if (p.movements.some((m) => m.type === "ENTRY")) throw new Error("Return already recorded");
-      if (overstayOk && (p.requestType === "ONE_HOUR" || p.requestType === "HALF_DAY_CL") && !p.studentId) overstay = await applyOverstay(tx, p, new Date(), hourTimings);
+      await lockFacultyTrip(tx, p.facultyId);
+      const trip = p.studentId ? [p] : await facultyTrip(tx, p, "RETURN");
+      const siblings = trip.slice(1);
+      tripIds = siblings.map((x) => x.id);
+      // The last pass of the trip carries the return time (and any over time)
+      const target = siblings.length ? lastOfTrip(trip) ?? p : p;
+      overstayPassId = target.id;
+      if (overstayOk && (target.requestType === "ONE_HOUR" || target.requestType === "HALF_DAY_CL") && !p.studentId) overstay = await applyOverstay(tx, target, new Date(), hourTimings);
+      const tripNote = siblings.length ? `One return for ${trip.length} passes: ${trip.map(passLabel).join(" + ")}` : null;
 
       await tx.movement.create({
         data: {
@@ -788,15 +797,25 @@ export async function markFacultyReturn(permissionId: string, gateId?: string) {
           type: "ENTRY",
           notes: [
             "Faculty return marked in Faculty Book",
-            delayMinutes(returnDueAt(p)) > 0 ? `Delayed return: ${formatDelay(delayMinutes(returnDueAt(p)))} late` : null,
+            tripNote,
+            delayMinutes(returnDueAt(target)) > 0 ? `Delayed return: ${formatDelay(delayMinutes(returnDueAt(target)))} late` : null,
             overstay ? overstayTitle(overstay) : null,
           ].filter(Boolean).join(" · "),
         },
       });
-      await tx.permission.update({ where: { id: p.id }, data: { status: "COMPLETED" } });
+      // Only from EXITED: a gate scan of the same trip at the same moment wins, never two returns
+      const back = await tx.permission.updateMany({ where: { id: p.id, status: "EXITED" }, data: { status: "COMPLETED" } });
+      if (back.count !== 1) throw new Error("Return already recorded");
       if (p.qr) await tx.qrCredential.update({ where: { id: p.qr.id }, data: { usedForEntry: true, active: false } });
+      for (const sib of siblings) {
+        await tx.movement.create({
+          data: { permissionId: sib.id, facultyId: sib.facultyId, gateId: gate.id, securityUserId: staff.id, type: "ENTRY", notes: ["Faculty return marked in Faculty Book", tripNote].filter(Boolean).join(" · ") },
+        });
+        await tx.permission.updateMany({ where: { id: sib.id, status: "EXITED" }, data: { status: "COMPLETED" } });
+        if (sib.qr) await tx.qrCredential.update({ where: { id: sib.qr.id }, data: { usedForEntry: true, active: false } });
+      }
       // Back on campus: any other trip they never returned on is over
-      await closeSupersededTrips(tx, { facultyId: p.facultyId }, p.id);
+      await closeSupersededTrips(tx, { facultyId: p.facultyId }, [p.id, ...tripIds]);
     });
   } catch (err: any) {
     if (err?.code === "P2002") return { error: "Return already recorded" };
@@ -807,8 +826,8 @@ export async function markFacultyReturn(permissionId: string, gateId?: string) {
   await invalidateSecurityCache();
   revalidateRegisters();
   notifyLive("gate");
-  notifyPassHolder(permissionId);
-  if (overstay) notifyOverstay(permissionId);
+  notifyPassHolder(permissionId, ...tripIds);
+  if (overstay) notifyOverstay(overstayPassId);
   revalidatePath("/security");
   revalidatePath("/security/log");
   return { success: true };

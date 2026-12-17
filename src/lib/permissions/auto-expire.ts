@@ -177,6 +177,35 @@ export async function resolveStudentActivePass(studentId: string) {
 }
 
 /** Same as resolveStudentActivePass, for faculty passes. */
+/**
+ * A faculty member may hold several passes: ends every one of theirs whose QR or last day is over
+ * (leave taken = Completed, anything else = Expired) — before a new request is checked.
+ */
+export async function expireStaleFacultyPasses(facultyId: string) {
+  const now = new Date();
+  const today = istStartOfDay(now);
+  const open = await prisma.permission.findMany({
+    where: { facultyId, status: { in: ["PENDING", "APPROVED"] } },
+    select: { id: true, status: true, requestType: true, exitDate: true, endDate: true, qr: { select: { active: true, expiresAt: true } } },
+    take: 100,
+  });
+  const done: string[] = [];
+  const expired: string[] = [];
+  for (const p of open) {
+    const qrEnded = p.status === "APPROVED" && p.qr && (!p.qr.active || p.qr.expiresAt <= now);
+    const dayEnded = (p.endDate ?? p.exitDate) < today;
+    if (!qrEnded && !dayEnded) continue;
+    const leaveTaken = p.status === "APPROVED" && LEAVE_TYPES.includes(p.requestType as (typeof LEAVE_TYPES)[number]);
+    (leaveTaken ? done : expired).push(p.id);
+  }
+  if (!done.length && !expired.length) return;
+  await prisma.$transaction([
+    prisma.permission.updateMany({ where: { id: { in: done }, status: "APPROVED" }, data: { status: "COMPLETED" } }),
+    prisma.permission.updateMany({ where: { id: { in: expired }, status: { in: ["PENDING", "APPROVED"] } }, data: { status: "EXPIRED" } }),
+    prisma.qrCredential.updateMany({ where: { permissionId: { in: [...done, ...expired] } }, data: { active: false } }),
+  ]);
+}
+
 export async function resolveFacultyActivePass(facultyId: string) {
   return resolveActivePass({ facultyId }, false) as Promise<any>;
 }

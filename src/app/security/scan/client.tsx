@@ -11,7 +11,7 @@ import { callGate } from "@/lib/gate-call";
 import { QrScanner } from "@/components/scan/qr-scanner";
 import { cn, formatDateTime, formatTime } from "@/lib/utils";
 import { PERMISSION_MINUTES, halfDayText } from "@/lib/passes/faculty-window";
-import { Timer,
+import { Layers, Timer,
   ScanLine,
   Camera,
   CheckCircle2,
@@ -522,6 +522,24 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
                 <span className="text-xl font-bold leading-tight">
                   {t(isExit ? "Exit delayed · {time}" : "Entry delayed · {time}", { time: formatDelay(verifyResult.scanDelayMinutes) })}
                 </span>
+              </div>
+            )}
+
+            {/* Faculty passes joined by time: this one scan marks all of them */}
+            {verifyResult.tripPasses && verifyResult.tripPasses.length > 1 && (
+              <div role="status" className="rounded-2xl bg-indigo-600 px-4 py-3.5 text-white">
+                <p className="flex items-center gap-2.5 text-xl font-bold leading-tight">
+                  <Layers className="h-6 w-6 shrink-0" aria-hidden="true" />
+                  {t("One scan for {n} passes", { n: String(verifyResult.tripPasses.length) })}
+                </p>
+                <ul className="mt-2 space-y-1 text-[15px] font-semibold">
+                  {verifyResult.tripPasses.map((p: { id: string; label: string; window: string | null }) => (
+                    <li key={p.id} className="break-words">
+                      {t(p.label)}
+                      {p.window ? ` · ${p.window}` : ""}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 

@@ -15,6 +15,7 @@ import { prisma } from "@/lib/db/prisma";
 import type { Prisma } from "@prisma/client";
 import { istDateString, istDateToInstant } from "@/lib/time/ist";
 import type { HalfDayTimings } from "./faculty-window";
+import { lastOfTrip, tripAround } from "./faculty-trips";
 import { hourDueAt, istTimeOn, overstayOf, overstayReason, permissionWeight, type OverstayCalc, type OverstayOutcome } from "./overstay-rule";
 
 export type OverstayInfo = {
@@ -259,10 +260,23 @@ export async function settleOpenOverstays(timings: HalfDayTimings): Promise<stri
   });
   if (!closed.length) return [];
   if (!(await ensureOverstayTable())) return [];
+  // A pass joined with a later one (one trip): only the last pass of the trip can run over
+  const facultyIds = [...new Set(closed.map((p) => p.facultyId!).filter(Boolean))];
+  const outAll = await prisma.permission.findMany({
+    where: { facultyId: { in: facultyIds }, studentId: null, status: "EXITED", type: { not: "ENTRY" }, movements: { none: { type: "ENTRY" } } },
+    select: { id: true, facultyId: true, requestType: true, type: true, exitDate: true, endDate: true, expectedExit: true, expectedReturn: true },
+    take: 1000,
+  });
+  const notLast = new Set<string>();
+  for (const p of closed) {
+    const trip = tripAround(outAll.filter((x) => x.facultyId === p.facultyId), p.id);
+    const last = lastOfTrip(trip);
+    if (last && last.id !== p.id) notLast.add(p.id);
+  }
   const done = await overstaysFor(closed.map((p) => p.id));
   const changed: string[] = [];
   for (const p of closed) {
-    if (done.has(p.id)) continue;
+    if (done.has(p.id) || notLast.has(p.id)) continue;
     try {
       const calc = await prisma.$transaction((tx) => applyOverstay(tx, p, now, timings));
       if (calc) changed.push(p.id);

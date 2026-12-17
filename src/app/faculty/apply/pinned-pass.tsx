@@ -50,6 +50,7 @@ export function PinnedPass({
   onHideQr,
   onCancel,
   onDetails,
+  joined = [],
 }: {
   pass: any;
   options: FacultyApproverOptions | undefined;
@@ -63,6 +64,8 @@ export function PinnedPass({
   onHideQr: () => void;
   onCancel: () => void;
   onDetails: () => void;
+  /** Other passes joined with this one by time (one trip: one scan for all) */
+  joined?: any[];
 }) {
   const t = useT();
   const pending = pass.status === "PENDING";
@@ -134,6 +137,18 @@ export function PinnedPass({
               {!hourOver && pass.requestType === "HALF_DAY_CL" && delayMin <= OVERSTAY_GRACE_MINUTES && (
                 <p className="mt-0.5 text-[13px] font-medium">{t("After {min} min it becomes a Full-Day CL", { min: String(OVERSTAY_GRACE_MINUTES) })}</p>
               )}
+            </div>
+          )}
+
+          {joined.length > 0 && (
+            <div className="rounded-2xl bg-indigo-500/10 px-4 py-2.5 text-[14px] font-semibold text-indigo-800">
+              <p>{t("One scan for {n} passes", { n: String(joined.length + 1) })}</p>
+              {joined.map((p: any) => (
+                <p key={p.id} className="mt-0.5 break-words text-[13px] font-medium">
+                  + {t(facultyRequestTypeLabel(p.requestType) || "Pass")}
+                  {facultyWindowText(p) ? ` · ${facultyWindowText(p)}` : ""}
+                </p>
+              ))}
             </div>
           )}
 

@@ -13,8 +13,10 @@ import { fillMovementPeople } from "@/lib/people";
 import { canScanReturn, delayMinutes, formatDelay, OPEN_TRIP_WHERE, returnDueAt } from "@/lib/passes/return-scan";
 import { closeSupersededTrips } from "@/lib/passes/close-trips";
 import { applyOverstay, ensureOverstayTable } from "@/lib/passes/overstay";
+import { facultyTrip, lockFacultyTrip, passLabel, type TripPass } from "@/lib/passes/faculty-trips-db";
+import { lastOfTrip } from "@/lib/passes/faculty-trips";
 import { halfDayEarlyExitOf, halfDayShift, overstayOf, overstayTitle, type OverstayCalc } from "@/lib/passes/overstay-rule";
-import { PERMISSION_MINUTES, addMinutes, collegeHoursOf, earliestScanAt, facultyNeedsReturn, plannedScanAt, scanDelayMinutes } from "@/lib/passes/faculty-window";
+import { PERMISSION_MINUTES, addMinutes, collegeHoursOf, earliestScanAt, facultyNeedsReturn, facultyWindowText, plannedScanAt, scanDelayMinutes } from "@/lib/passes/faculty-window";
 import { getHalfDayTimings } from "@/lib/passes/half-day-config";
 import { everyWord, phoneWords } from "@/lib/search/words";
 
@@ -272,25 +274,33 @@ export async function verifyQrScan(token: string) {
 
   // Who approved it, and who raised it (a pass made for the student by staff) — at the same time
   // A faculty 1-Hour Permission coming back / arriving late: what it becomes if marked now
-  const hourPass =
-    !!permission.facultyId && !permission.studentId &&
-    ((permission.requestType === "ONE_HOUR" && allowedAction === "ENTRY") || permission.requestType === "HALF_DAY_CL");
-  const [approvedBy, raised, hourTimings] = await Promise.all([
+  // Faculty: the passes going through together on this scan (joined by time), and what the last one
+  // becomes if marked now (over time)
+  const facultyScan = !!permission.facultyId && !permission.studentId;
+  const tripMode = allowedAction === "EXIT" ? "EXIT" : permission.type === "ENTRY" ? "ARRIVE" : "RETURN";
+  const [approvedBy, raised, hourTimings, trip] = await Promise.all([
     approversOf(permission),
     raisedFor([permission.id]),
-    hourPass ? getHalfDayTimings() : Promise.resolve(null),
+    facultyScan ? getHalfDayTimings() : Promise.resolve(null),
+    facultyScan ? facultyTrip(prisma, permission as unknown as TripPass, tripMode).catch(() => [permission as unknown as TripPass]) : Promise.resolve([] as TripPass[]),
   ]);
-  // Entry / return: late past the time allowed. Half-Day exit with no return: left before its start.
+  const inTrip = trip.length > 1;
+  const lastPass = inTrip ? lastOfTrip(trip) ?? permission : permission;
+  // Entry / return: late past the time allowed (last pass). Half-Day exit with no return: left before its start.
   const overstayNow = !hourTimings
     ? null
     : allowedAction === "ENTRY"
-    ? overstayOf(permission, new Date(), hourTimings)
+    ? lastPass.requestType === "ONE_HOUR" || lastPass.requestType === "HALF_DAY_CL"
+      ? overstayOf(lastPass as unknown as TripPass, new Date(), hourTimings)
+      : null
+    : inTrip
+    ? null
     : halfDayEarlyExitOf(permission, new Date(), hourTimings);
   const raisedInfo = raised.get(permission.id);
   const holder = permission.student?.profile ?? permission.faculty?.profile ?? null;
   // Coming back on the same pass after the planned return: still allowed — shown as a delayed return
   const isReturn = allowedAction === "ENTRY" && permission.type !== "ENTRY";
-  const dueAt = isReturn ? returnDueAt(permission) : null;
+  const dueAt = isReturn ? returnDueAt(lastPass) : null;
   const delayedMinutes = delayMinutes(dueAt);
   const photoUrl = holder?.avatarUpdatedAt ? `/avatar/${holder.id}?v=${new Date(holder.avatarUpdatedAt).getTime()}` : null;
 
@@ -304,6 +314,12 @@ export async function verifyQrScan(token: string) {
     /** Faculty exit / entry after the planned time: minutes late (0 = on time) and the planned time */
     scanDelayMinutes: scanDelay,
     plannedAt: scanDelay > 0 && plannedAt ? plannedAt.toISOString() : null,
+    /** Faculty passes going through together on this one scan (2 or more), in time order */
+    tripPasses: inTrip
+      ? [...trip]
+          .sort((a, b) => new Date(a.expectedExit ?? a.exitDate).getTime() - new Date(b.expectedExit ?? b.exitDate).getTime())
+          .map((p) => ({ id: p.id, label: passLabel(p), window: facultyWindowText(p) }))
+      : null,
     /** Faculty 1-Hour Permission that ran over: counts as 2 hours, or becomes a Half-Day CL, when marked now */
     overstay: overstayNow ? { outcome: overstayNow.outcome, session: overstayNow.session, minutesOut: overstayNow.minutesOut } : null,
     /** Raised by staff for the student: who, and whether the student has no phone (found by roll number) */
@@ -513,6 +529,8 @@ export async function registerExit(
     ? await Promise.all([exitKind?.requestType === "HALF_DAY_CL" ? ensureOverstayTable() : Promise.resolve(false), getHalfDayTimings()])
     : [false, null];
   let exitOverstay: OverstayCalc | null = null;
+  // Faculty passes joined by time go out together on this one scan (see faculty-trips.ts)
+  let exitTripIds: string[] = [];
   if ("error" in photoResult) return { error: photoResult.error };
   const storedImage = photoResult.path;
 
@@ -560,13 +578,23 @@ export async function registerExit(
       // come back while college is open (Admin's timings); otherwise this scan closes it (one scan).
       // Full-Day / Multiple-Day CL: leave, scanned only when they leave from college, never a return.
       const hourEnd = addMinutes(scanNow, PERMISSION_MINUTES);
+      // Other approved passes of theirs joined to this one by time: one scan for all of them.
+      // Then the times stay as planned (no moving to the scan), and the last pass decides the return.
+      if (facultyTimed) await lockFacultyTrip(tx, permission.facultyId!);
+      const trip = facultyTimed ? await facultyTrip(tx, permission as unknown as TripPass, "EXIT") : [];
+      const siblings = trip.slice(1);
+      const inTrip = siblings.length > 0;
+      exitTripIds = siblings.map((p) => p.id);
       // Half-Day CL "Custom" leave + back: the window starts at this scan too (same length)
-      const halfShift = facultyTimed ? halfDayShift(permission, scanNow) : null;
+      const halfShift = facultyTimed && !inTrip ? halfDayShift(permission, scanNow) : null;
       // (faculty only; got before the save — students never wait for it)
       const timingsNow = facultyTimed ? exitTimings ?? (await getHalfDayTimings()) : null;
-      const oneScan = !!timingsNow && !facultyNeedsReturn(permission, collegeHoursOf(timingsNow), oneHour ? hourEnd : halfShift?.back ?? null);
+      const lastPass = inTrip ? lastOfTrip(trip) ?? permission : permission;
+      const oneScan =
+        !!timingsNow && !facultyNeedsReturn(lastPass, collegeHoursOf(timingsNow), inTrip ? null : oneHour ? hourEnd : halfShift?.back ?? null);
+      const tripNote = inTrip ? `One scan for ${trip.length} passes: ${trip.map(passLabel).join(" + ")}` : null;
       // Half-Day CL with no return scan, left before its start time (past the grace): a Full-Day CL
-      if (exitOverstayOk && timingsNow && oneScan && permission.requestType === "HALF_DAY_CL") {
+      if (!inTrip && exitOverstayOk && timingsNow && oneScan && permission.requestType === "HALF_DAY_CL") {
         const early = halfDayEarlyExitOf(permission, scanNow, timingsNow);
         if (early) exitOverstay = await applyOverstay(tx, permission, scanNow, timingsNow, early);
       }
@@ -580,7 +608,7 @@ export async function registerExit(
       }
 
       // All checks passed — perform writes
-      await tx.movement.create({
+      const exitMove = await tx.movement.create({
         data: {
           permissionId,
           studentId: permission.studentId || null,
@@ -589,15 +617,32 @@ export async function registerExit(
           securityUserId: securityStaff.id,
           type: "EXIT",
           imagePath: storedImage,
-          notes: [exitDelayNote, afterHoursNote, exitOverstay ? overstayTitle(exitOverstay) : null, notes].filter(Boolean).join(" · ") || null,
+          notes: [exitDelayNote, tripNote, afterHoursNote, exitOverstay ? overstayTitle(exitOverstay) : null, notes].filter(Boolean).join(" · ") || null,
         },
       });
+      // The joined passes: same exit (same moment, so the clean-up never takes it for a later scan)
+      for (const sib of siblings) {
+        await tx.movement.create({
+          data: {
+            permissionId: sib.id,
+            facultyId: sib.facultyId,
+            gateId,
+            securityUserId: securityStaff.id,
+            type: "EXIT",
+            createdAt: exitMove.createdAt,
+            notes: [tripNote, afterHoursNote].filter(Boolean).join(" · ") || null,
+          },
+        });
+        const sibMoved = await tx.permission.updateMany({ where: { id: sib.id, status: "APPROVED" }, data: { status: oneScan ? "COMPLETED" : "EXITED" } });
+        if (sibMoved.count !== 1) throw new Error("A joined pass changed at the same moment. Scan again.");
+        if (sib.qr) await tx.qrCredential.update({ where: { id: sib.qr.id }, data: { usedForExit: true, ...(oneScan ? { usedForEntry: true } : {}), active: false } });
+      }
       // Mark permission as EXITED (they are currently outside) — only from APPROVED
       const moved = await tx.permission.updateMany({
         where: { id: permissionId, status: "APPROVED" },
         data: {
           status: oneScan ? "COMPLETED" : "EXITED",
-          ...(oneHour ? { expectedExit: scanNow, expectedReturn: hourEnd } : {}),
+          ...(oneHour && !inTrip ? { expectedExit: scanNow, expectedReturn: hourEnd } : {}),
           ...(halfShift && !exitOverstay ? { expectedExit: halfShift.exit, expectedReturn: halfShift.back } : {}),
         },
       });
@@ -620,7 +665,7 @@ export async function registerExit(
       }
       // Going out now means they were back on campus: older trips they never
       // returned on (e.g. came back on another pass) are over
-      await closeSupersededTrips(tx, permission, permissionId);
+      await closeSupersededTrips(tx, permission, [permissionId, ...exitTripIds]);
 
     });
   } catch (err: any) {
@@ -632,7 +677,7 @@ export async function registerExit(
   try {
     clearSecurityCaches();
     notifyLive("gate");
-    notifyPassHolder(permissionId);
+    notifyPassHolder(permissionId, ...exitTripIds);
     revalidatePath("/security");
     revalidatePath("/security/log");
     revalidatePath("/student");
@@ -687,8 +732,12 @@ export async function registerEntry(
   // Its table and the college timings are got BEFORE the save (never inside it: no second connection
   // or table setup while the save holds its locks). Student passes skip this.
   let overstay: OverstayCalc | null = null;
-  const hourPass = !!kindOf?.facultyId && !kindOf.studentId && (kindOf.requestType === "ONE_HOUR" || kindOf.requestType === "HALF_DAY_CL");
+  // (any faculty pass: passes joined with it may end in a 1-Hour Permission or a Half-Day CL)
+  const hourPass = !!kindOf?.facultyId && !kindOf.studentId;
   const [overstayOk, hourTimings] = hourPass ? await Promise.all([ensureOverstayTable(), getHalfDayTimings()]) : [false, null];
+  // Faculty passes joined by time come back (or arrive) together on this one scan
+  let entryTripIds: string[] = [];
+  let overstayPassId = permissionId;
   try {
     // Interactive transaction: reads + checks + writes are all atomic
     await prisma.$transaction(async (tx) => {
@@ -730,9 +779,25 @@ export async function registerEntry(
         if (entryLate > 0) lateNote = `Entry delayed: ${formatDelay(entryLate)}${plannedScanAt(permission) ? ` (planned ${istClock(plannedScanAt(permission)!)})` : ""}`;
       }
 
-      // Ran over the hour: settled now, with the reason (before any other write of this save)
-      if (overstayOk && hourTimings && permission.facultyId && !permission.studentId && (permission.requestType === "ONE_HOUR" || permission.requestType === "HALF_DAY_CL")) {
-        overstay = await applyOverstay(tx, permission, new Date(), hourTimings);
+      // Passes joined with this one by time: all close on this scan; the LAST one carries the
+      // planned return / arrival (and any over time)
+      const facultyPass = !!permission.facultyId && !permission.studentId;
+      if (facultyPass) await lockFacultyTrip(tx, permission.facultyId!);
+      const trip = facultyPass ? await facultyTrip(tx, permission as unknown as TripPass, permission.type !== "ENTRY" ? "RETURN" : "ARRIVE") : [];
+      const siblings = trip.slice(1);
+      entryTripIds = siblings.map((p) => p.id);
+      const target = siblings.length ? lastOfTrip(trip) ?? permission : permission;
+      const tripNote = siblings.length ? `One scan for ${trip.length} passes: ${trip.map(passLabel).join(" + ")}` : null;
+      if (target.id !== permission.id) {
+        const late = permission.type !== "ENTRY" ? delayMinutes(returnDueAt(target)) : scanDelayMinutes(target);
+        lateNote = late > 0 ? `${permission.type !== "ENTRY" ? "Delayed return" : "Entry delayed"}: ${formatDelay(late)} late (${passLabel(target)})` : null;
+      }
+      lateNote = [tripNote, lateNote].filter(Boolean).join(" · ") || null;
+
+      // Ran over its time: settled now, with the reason (before any other write of this save)
+      if (overstayOk && hourTimings && facultyPass && (target.requestType === "ONE_HOUR" || target.requestType === "HALF_DAY_CL")) {
+        overstay = await applyOverstay(tx, target as unknown as TripPass, new Date(), hourTimings);
+        overstayPassId = target.id;
         if (overstay) lateNote = [lateNote, overstayTitle(overstay)].filter(Boolean).join(" · ");
       }
 
@@ -742,7 +807,7 @@ export async function registerEntry(
       }
 
       // All checks passed — perform writes
-      await tx.movement.create({
+      const entryMove = await tx.movement.create({
         data: {
           permissionId,
           studentId: permission.studentId || null,
@@ -754,6 +819,25 @@ export async function registerEntry(
           notes: [lateNote, notes].filter(Boolean).join(" · ") || null,
         },
       });
+      for (const sib of siblings) {
+        await tx.movement.create({
+          data: {
+            permissionId: sib.id,
+            facultyId: sib.facultyId,
+            gateId,
+            securityUserId: securityStaff.id,
+            type: "ENTRY",
+            createdAt: entryMove.createdAt,
+            notes: tripNote,
+          },
+        });
+        const sibDone = await tx.permission.updateMany({
+          where: { id: sib.id, status: permission.type === "ENTRY" ? "APPROVED" : "EXITED" },
+          data: { status: "COMPLETED" },
+        });
+        if (sibDone.count !== 1) throw new Error("A joined pass changed at the same moment. Scan again.");
+        if (sib.qr) await tx.qrCredential.update({ where: { id: sib.qr.id }, data: { usedForEntry: true, ...(permission.type === "ENTRY" ? { usedForExit: true } : {}), active: false } });
+      }
       // Complete the pass only from the state that was checked above
       const done = await tx.permission.updateMany({
         where: { id: permissionId, status: permission.type === "ENTRY" ? "APPROVED" : "EXITED" },
@@ -771,7 +855,7 @@ export async function registerEntry(
         });
       }
       // Back on campus: any other trip they never returned on is over
-      await closeSupersededTrips(tx, permission, permissionId);
+      await closeSupersededTrips(tx, permission, [permissionId, ...entryTripIds]);
 
     });
   } catch (err: any) {
@@ -783,7 +867,7 @@ export async function registerEntry(
   try {
     clearSecurityCaches();
     notifyLive("gate");
-    notifyPassHolder(permissionId);
+    notifyPassHolder(permissionId, ...entryTripIds);
     revalidatePath("/security");
     revalidatePath("/security/log");
     revalidatePath("/student");
@@ -795,7 +879,7 @@ export async function registerEntry(
   }
   // (set inside the save above)
   const settled = overstay as OverstayCalc | null;
-  if (settled) notifyOverstay(permissionId);
+  if (settled) notifyOverstay(overstayPassId);
   return { success: true, overstay: settled ? { outcome: settled.outcome, session: settled.session, lateMinutes: settled.lateMinutes } : null };
 }
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, ChevronRight, Layers, LogIn, LogOut } from "lucide-react";
 import { scrollPageToTop } from "@/lib/ui/scroll-top";
 import { usePassWatch, QR_LIVE_CHECK_MS } from "@/hooks/use-pass-watch";
 import { holdPassScreen } from "@/lib/signed-out";
@@ -23,7 +23,12 @@ import { ApplyForm } from "./apply-form";
 import type { HalfDayTimings } from "@/lib/passes/faculty-window";
 import { PassHistory } from "./pass-history";
 import { PinnedPass } from "./pinned-pass";
-import { isOutOnPass, type FacultyApproverOptions } from "./parts";
+import { isOutOnPass, passDates, type FacultyApproverOptions } from "./parts";
+import { lastOfTrip, tripAround } from "@/lib/passes/faculty-trips";
+import { facultyWindowText } from "@/lib/passes/faculty-window";
+import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
+import { StatusBadge } from "@/components/ui/primitives";
+import { istStartOfDay } from "@/lib/time/ist";
 
 type TabState = "APPLY" | "HISTORY";
 
@@ -61,17 +66,27 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
     setConfirmCancelId(null);
   }
 
-  // The pass pinned on top: out on an exit pass (the same QR is shown again for the
-  // return scan), waiting for approval, or approved with a live QR. One request at a time.
+  // The pass pinned on top: out on an exit pass (the same QR is shown again for the return scan),
+  // approved for today with a live QR, or waiting for approval. Several passes at once are fine:
+  // the others are listed under it, and the form stays open to add another.
   const passes: any[] = myPasses || [];
   const outOnPass = passes.find((p: any) => isOutOnPass(p)) ?? null;
   const pendingPass = passes.find((p: any) => p.status === "PENDING") ?? null;
-  const activeApprovedPass = isReady
-    ? passes.find((p: any) => p.status === "APPROVED" && p.qr?.active && (!p.qr?.expiresAt || new Date(p.qr.expiresAt) > new Date())) ?? null
-    : null;
-  const pinned: any = outOnPass ?? pendingPass ?? activeApprovedPass;
-  // Past the planned return (end of the last day of the pass): the QR still works, shown as delayed
-  const outDelay = outOnPass ? delayMinutes(returnDueAt(outOnPass)) : 0;
+  const liveQr = (p: any) => p.status === "APPROVED" && p.qr?.active && (!p.qr?.expiresAt || new Date(p.qr.expiresAt) > new Date());
+  // Today's (or an earlier day's still running): a pass for a later day is "upcoming", not pinned
+  const startedDay = (p: any) => !!p.exitDate && istStartOfDay(new Date(p.exitDate)).getTime() <= Date.now();
+  const activeApprovedPass = isReady ? passes.find((p: any) => liveQr(p) && startedDay(p)) ?? null : null;
+  const pinned: any = outOnPass ?? activeApprovedPass ?? pendingPass;
+  // Passes joined with the pinned one by time (one trip: one scan for all)
+  const tripPool = passes.filter((p: any) => isOutOnPass(p) || liveQr(p));
+  const pinnedTrip: any[] = pinned && pinned.status !== "PENDING" ? tripAround(tripPool, pinned.id) : pinned ? [pinned] : [];
+  const joined = pinnedTrip.filter((p: any) => p.id !== pinned?.id);
+  // Past the planned return of the trip's LAST pass: the QR still works, shown as delayed
+  const outDelay = outOnPass ? delayMinutes(returnDueAt(lastOfTrip(tripAround(passes.filter(isOutOnPass), outOnPass.id)) ?? outOnPass)) : 0;
+  // Every other open pass (waiting, approved, out), soonest first
+  const otherPasses = passes
+    .filter((p: any) => p.id !== pinned?.id && (p.status === "PENDING" || liveQr(p) || isOutOnPass(p)))
+    .sort((a: any, b: any) => new Date(a.expectedExit ?? a.exitDate).getTime() - new Date(b.expectedExit ?? b.exitDate).getTime());
   // While out: the delay (and what a 1-Hour Permission becomes) moves on every 30 s — on this phone only, no network
   const isOut = !!outOnPass;
   const [, setTick] = useState(0);
@@ -230,7 +245,50 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
       }}
       onCancel={() => setConfirmCancelId(pinned.id)}
       onDetails={() => setDetailsPass(pinned)}
+      joined={joined}
     />
+  ) : null;
+
+  // The other open passes: tap for details (each has its own QR on its day)
+  const otherList = otherPasses.length ? (
+    <section className="space-y-2.5">
+      <h2 className="text-[15px] font-semibold text-zinc-300">{t("Your other passes")}</h2>
+      <ul className="space-y-2.5">
+        {otherPasses.map((p: any) => {
+          const inTrip = joined.some((j: any) => j.id === p.id);
+          const when = [passDates(p), facultyWindowText(p)].filter(Boolean).join(" · ");
+          return (
+            <li key={p.id}>
+              <button
+                type="button"
+                onClick={() => setDetailsPass(p)}
+                className="glass-card group flex w-full items-center gap-3 rounded-3xl px-3.5 py-3 text-left transition-transform duration-200 active:scale-[0.99] sm:px-4"
+              >
+                <span className="icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+                  {p.type === "ENTRY" ? <LogIn className="h-[18px] w-[18px]" aria-hidden="true" /> : <LogOut className="h-[18px] w-[18px]" aria-hidden="true" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-[15px] font-semibold text-zinc-100">{t(facultyRequestTypeLabel(p.requestType) || (p.type === "ENTRY" ? "Coming in" : "Going out"))}</span>
+                    {inTrip && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-indigo-500/15 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                        <Layers className="h-3 w-3" aria-hidden="true" />
+                        {t("Same trip")}
+                      </span>
+                    )}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[13px] font-medium text-zinc-400">{when}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1">
+                  <StatusBadge status={p.status} by="faculty" />
+                  <ChevronRight className="h-5 w-5 text-orange-500 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   ) : null;
 
   return (
@@ -300,8 +358,13 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
           </div>
         </div>
       ) : activeTab === "APPLY" ? (
-        // One request at a time: while a pass is pending, approved or out, no new form
-        pinnedCard ?? <ApplyForm onSubmitted={submitted} halfDay={halfDay} />
+        // Several passes at once: the current pass, the others, and the form to add another
+        <div className="space-y-5 sm:space-y-6">
+          {pinnedCard}
+          {otherList}
+          {pinnedCard && <h2 className="pt-1 text-lg font-semibold text-zinc-100">{t("Add another pass")}</h2>}
+          <ApplyForm onSubmitted={submitted} halfDay={halfDay} />
+        </div>
       ) : (
         <PassHistory pinnedId={null} onOpen={setDetailsPass} />
       )}

@@ -263,6 +263,18 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
             ],
           ]}
         />
+        {(p.otherOpen?.length ?? 0) > 0 && (
+          <div className="mt-3 space-y-1.5 border-t border-zinc-800/60 pt-3">
+            <p className="text-[13px] text-zinc-500">{t("Their other open passes")}</p>
+            {p.otherOpen!.map((o: any) => (
+              <p key={o.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-zinc-200">
+                <span className="font-semibold">{t(facultyRequestTypeLabel(o.requestType) || "Pass")}</span>
+                <span className="text-zinc-400">{facultyWindowText(o) ?? (o.exitDate ? formatDateTime(o.exitDate).split(",")[0] : "")}</span>
+                <StatusBadge status={o.status} by="faculty" />
+              </p>
+            ))}
+          </div>
+        )}
         {p.overstay && <OverstayBlock id={p.id} o={p.overstay} canUndo={!!p.canUndoOverstay} onDone={reload} />}
         {/* Phone numbers: the student's emergency contact and the parents' (from the student's record) */}
         {(p.contactNumber || (p.parents?.length ?? 0) > 0) && (

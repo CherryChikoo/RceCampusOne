@@ -21,13 +21,24 @@ async function completeTrips(db: Db, ids: string[]): Promise<number> {
 
 /**
  * At a gate scan (exit or entry): the person's other open trips are over.
- * `exceptPermissionId` = the pass being scanned now (it may itself become a trip).
+ * `exceptPermissionId` = the pass being scanned now (it may itself become a trip) — or all the
+ * passes of a faculty trip scanned together (they go out as one).
  */
-export async function closeSupersededTrips(db: Db, owner: Owner, exceptPermissionId?: string): Promise<number> {
+export async function closeSupersededTrips(db: Db, owner: Owner, exceptPermissionId?: string | string[]): Promise<number> {
   const ownerWhere = owner.studentId ? { studentId: owner.studentId } : owner.facultyId ? { facultyId: owner.facultyId } : null;
   if (!ownerWhere) return 0;
   const open = await db.permission.findMany({
-    where: { ...ownerWhere, ...OPEN_TRIP_WHERE, ...(exceptPermissionId ? { id: { not: exceptPermissionId } } : {}) },
+    where: {
+      ...ownerWhere,
+      ...OPEN_TRIP_WHERE,
+      ...(Array.isArray(exceptPermissionId)
+        ? exceptPermissionId.length
+          ? { id: { notIn: exceptPermissionId } }
+          : {}
+        : exceptPermissionId
+        ? { id: { not: exceptPermissionId } }
+        : {}),
+    },
     select: { id: true },
   });
   return completeTrips(db, open.map((p) => p.id));
