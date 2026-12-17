@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Check, ClipboardCheck, XCircle, Shapes, ListFilter, SearchX, ScanLine, History, Hourglass } from "lucide-react";
+import { CheckCircle2, Check, ClipboardCheck, XCircle, Shapes, ListFilter, SearchX, ScanLine, History, Hourglass, Info } from "lucide-react";
 import { IconBadge } from "@/components/ui/icon-badge";
 import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/banner";
@@ -15,7 +15,7 @@ import { TopLoadingBar } from "@/components/ui/top-loading-bar";
 import { ViewingDay } from "@/components/ui/viewing-day";
 import { canDecide, RequestList, RequestPopup, RequestRow, RequestRowsPlaceholder, ScanPopup, ScanRow } from "@/components/requests/request-row";
 import { useT } from "@/components/providers/language-provider";
-import { RaisePassButton } from "@/components/requests/raise-pass";
+import { RAISE_ROLES, RaisePassButton } from "@/components/requests/raise-pass";
 import { callList } from "@/lib/gate-call";
 import { useDebounced, usePagedList } from "@/hooks/use-paged-list";
 import { batchApproval, handleApproval, handleMentorDecision } from "@/server/actions/approvals";
@@ -317,7 +317,18 @@ export function PassesSection({ role, today: todayAtLoad, initialView, initialDa
           ]}
           className="w-full sm:w-[360px]"
         />
-        <RaisePassButton role={role} onDone={raised} className="h-[46px] max-sm:hidden" />
+        <div className="flex min-w-0 items-center gap-3 max-sm:hidden">
+          {/* What the button is for (wide screens, where the row has room) */}
+          {RAISE_ROLES.includes(role) && (
+            <span className="hidden min-w-0 items-center gap-2 rounded-full border border-[#34446e]/15 bg-[#34446e]/[0.06] py-1.5 pl-1.5 pr-3.5 text-[13px] font-semibold text-[#2b3a5e] lg:inline-flex">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#34446e] text-white" aria-hidden="true">
+                <Info className="h-3.5 w-3.5" />
+              </span>
+              <span className="truncate">{t("No phone or can't apply? Raise the pass for them")}</span>
+            </span>
+          )}
+          <RaisePassButton role={role} onDone={raised} className="h-[46px]" />
+        </div>
       </div>
 
       {/* Filters: one row on wide screens, stacked on phones */}
