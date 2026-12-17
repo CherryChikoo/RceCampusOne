@@ -194,9 +194,9 @@ export function PassHistory({ pinnedId, onOpen }: { pinnedId: string | null; onO
 
       <div ref={listRef} className="relative" data-list-top="">
         {loading ? (
-          <ul className="space-y-2.5" aria-hidden="true">
+          <ul className="animate-pulse space-y-2.5" aria-hidden="true">
             {[0, 1, 2, 3].map((i) => (
-              <li key={i} className="glass-card flex h-[76px] items-center gap-3 rounded-3xl px-4">
+              <li key={i} className="flex h-[76px] items-center gap-3 rounded-3xl bg-white/90 px-4 ring-1 ring-inset ring-zinc-800/60">
                 <span className="h-10 w-10 shrink-0 rounded-xl bg-zinc-950" />
                 <span className="flex-1 space-y-2">
                   <span className="block h-3.5 w-1/3 rounded-full bg-zinc-950" />

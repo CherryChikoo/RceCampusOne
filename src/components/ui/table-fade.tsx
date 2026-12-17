@@ -41,7 +41,8 @@ export function LoadingVeil({ show, label = "Loading…" }: { show: boolean; lab
     <div
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute inset-0 z-10 rounded-[inherit] bg-white/60 transition-opacity duration-200 ease-out motion-reduce:transition-none",
+        // Its own GPU layer: the fade never repaints the (frosted) rows under it
+        "pointer-events-none absolute inset-0 z-10 transform-gpu rounded-[inherit] bg-white/60 transition-opacity duration-200 ease-out will-change-[opacity] motion-reduce:transition-none",
         show ? "pointer-events-auto opacity-100" : "opacity-0"
       )}
     >
