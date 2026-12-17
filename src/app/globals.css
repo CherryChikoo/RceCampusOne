@@ -214,6 +214,20 @@ html.security-text .glass:not(.loading-pill) {
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 10px 30px -18px rgba(16, 24, 40, 0.18);
 }
 
+/* Phones: the same soft lift with a much smaller blur radius — wide blurred shadows on every card are
+   redrawn while scrolling and make long pages (My Passes, forms) stutter on phones */
+@media (max-width: 639px) {
+  .shadow-card {
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 14px -10px rgba(16, 24, 40, 0.18);
+  }
+  .glass-card {
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 1px 2px rgba(16, 24, 40, 0.05),
+      0 6px 14px -10px rgba(16, 24, 40, 0.16);
+  }
+}
+
 /* Security (tablets at the gate): small, sharp shadows instead of the wide soft ones —
    a wide blurred shadow on every card is redrawn while scrolling and slows tablets down */
 .security-text .shadow-card {
