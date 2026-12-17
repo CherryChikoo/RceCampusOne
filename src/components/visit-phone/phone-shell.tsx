@@ -28,7 +28,7 @@ function VisitorLanguageSwitch() {
               lang={l.code}
               onClick={() => !on && setLang(l.code)}
               className={cn(
-                "h-11 rounded-full px-4 text-base font-semibold transition-[background-color,color,box-shadow] duration-200",
+                "h-11 rounded-full px-4 text-base font-semibold transition-[background-color,color] duration-200",
                 on
                   ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_16px_-10px_rgba(210,52,32,0.75)]"
                   : "text-zinc-300 hover:bg-white hover:text-zinc-100"

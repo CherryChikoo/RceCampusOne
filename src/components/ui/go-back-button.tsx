@@ -24,7 +24,7 @@ export function GoBackButton({ href, className }: { href?: string; className?: s
       <Link
         href={to}
         className={cn(
-          "group inline-flex h-11 items-center gap-2.5 rounded-full border border-orange-500/15 bg-white pl-1.5 pr-5 text-sm font-semibold text-zinc-100 shadow-[0_8px_20px_-16px_rgba(207,62,37,0.55)] transition-[border-color,box-shadow,transform] hover:border-orange-500/35 hover:shadow-[0_10px_24px_-14px_rgba(207,62,37,0.55)] active:scale-[0.98]",
+          "group inline-flex h-11 items-center gap-2.5 rounded-full border border-orange-500/15 bg-white pl-1.5 pr-5 text-sm font-semibold text-zinc-100 shadow-[0_8px_20px_-16px_rgba(207,62,37,0.55)] transition-[border-color,transform] hover:border-orange-500/35 hover:shadow-[0_10px_24px_-14px_rgba(207,62,37,0.55)] active:scale-[0.98]",
           className
         )}
       >

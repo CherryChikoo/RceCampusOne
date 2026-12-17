@@ -159,7 +159,7 @@ export function PickMenu({
           }
         }}
         className={cn(
-          "field-box flex h-11 min-w-0 flex-1 items-center justify-between gap-1 rounded-xl border px-3 text-sm font-semibold tabular-nums text-zinc-100 outline-none transition-[border-color,box-shadow] focus-visible:ring-2 focus-visible:ring-orange-500/40",
+          "field-box flex h-11 min-w-0 flex-1 items-center justify-between gap-1 rounded-xl border px-3 text-sm font-semibold tabular-nums text-zinc-100 outline-none transition-[border-color] focus-visible:ring-2 focus-visible:ring-orange-500/40",
           open && "border-orange-500/60! bg-white! ring-2 ring-orange-500/25",
           className
         )}

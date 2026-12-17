@@ -546,7 +546,7 @@ export function PromotionClient() {
                       setTicked(new Set());
                     }}
                     className={cn(
-                      "h-10 rounded-full px-5 text-sm font-semibold transition-[background-color,color,box-shadow]",
+                      "h-10 rounded-full px-5 text-sm font-semibold transition-[background-color,color]",
                       mode === m ? "bg-zinc-900 text-orange-500 shadow-card" : "text-zinc-400 hover:text-zinc-200"
                     )}
                   >

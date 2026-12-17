@@ -36,7 +36,7 @@ type Done = { error: string; field?: string } | { success: true; guest?: VipGues
 const LABEL = "field-label mb-1.5 flex items-center gap-2 text-[13px] font-semibold text-zinc-300";
 /** Premium field: soft inset well, white with a coral ring when typing (room on the left for its icon) */
 const FIELD =
-  "h-12 w-full rounded-xl border border-zinc-800 bg-[#faf8f6] pl-11 pr-3.5 text-[15px] text-zinc-100 shadow-[inset_0_1px_2px_rgba(16,24,40,0.05)] outline-none transition-[background-color,border-color,box-shadow] focus:border-orange-500/50 focus:bg-white focus:ring-4 focus:ring-orange-500/10";
+  "h-12 w-full rounded-xl border border-zinc-800 bg-[#faf8f6] pl-11 pr-3.5 text-[15px] text-zinc-100 shadow-[inset_0_1px_2px_rgba(16,24,40,0.05)] outline-none transition-[background-color,border-color] focus:border-orange-500/50 focus:bg-white focus:ring-4 focus:ring-orange-500/10";
 
 function OptionalTag() {
   const t = useT();
@@ -556,7 +556,7 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
                     aria-pressed={on}
                     onClick={() => pickStage(o.id)}
                     className={cn(
-                      "flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-center transition-[background-color,color,box-shadow]",
+                      "flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-center transition-[background-color,color]",
                       on
                         ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_16px_-10px_rgba(210,52,32,0.8)]"
                         : "bg-[#faf8f6] text-zinc-300 ring-1 ring-inset ring-zinc-800 hover:text-orange-600 hover:ring-orange-500/40"
@@ -593,7 +593,7 @@ function GuestForm({ editing, open, onClose, onSaved }: { editing: VipGuest | nu
                   aria-pressed={o.on}
                   onClick={o.pick}
                   className={cn(
-                    "h-11 min-w-[5.5rem] flex-1 rounded-xl px-3 text-sm font-semibold whitespace-nowrap transition-[background-color,color,box-shadow] sm:flex-none",
+                    "h-11 min-w-[5.5rem] flex-1 rounded-xl px-3 text-sm font-semibold whitespace-nowrap transition-[background-color,color] sm:flex-none",
                     o.on
                       ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_16px_-10px_rgba(210,52,32,0.8)]"
                       : "bg-white text-zinc-300 ring-1 ring-inset ring-[#dcc590] hover:text-orange-600"

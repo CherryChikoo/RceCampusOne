@@ -33,7 +33,7 @@ const TICK_OFF = "bg-white ring-[1.5px] ring-inset ring-zinc-700";
 
 function Tick({ on }: { on: boolean }) {
   return (
-    <span className={cn("flex h-5 w-5 items-center justify-center rounded-[7px] transition-[background-color,box-shadow]", on ? TICK_ON : TICK_OFF)}>
+    <span className={cn("flex h-5 w-5 items-center justify-center rounded-[7px] transition-[background-color]", on ? TICK_ON : TICK_OFF)}>
       {on && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />}
     </span>
   );

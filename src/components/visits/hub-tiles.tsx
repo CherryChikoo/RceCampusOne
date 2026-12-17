@@ -74,7 +74,7 @@ function PremiumHubTiles({ tiles }: { tiles: HubTile[] }) {
             type="button"
             onClick={tile.onClick}
             className={cn(
-              "group flex w-full min-w-0 items-center gap-4 rounded-3xl border bg-white p-4 text-left shadow-card transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-orange-500/30 hover:shadow-[0_18px_34px_-24px_rgba(207,62,37,0.55)] active:translate-y-0 active:scale-[0.99] sm:p-5",
+              "group flex w-full min-w-0 items-center gap-4 rounded-3xl border bg-white p-4 text-left shadow-card transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-orange-500/30 hover:shadow-[0_18px_34px_-24px_rgba(207,62,37,0.55)] active:translate-y-0 active:scale-[0.99] sm:p-5",
               lit ? "border-orange-500/40" : "border-zinc-800/80"
             )}
           >
@@ -190,7 +190,7 @@ export function HubBackButton({ onClick, className }: { onClick: () => void; cla
         type="button"
         onClick={onClick}
         className={cn(
-          "group inline-flex h-11 w-fit shrink-0 items-center gap-2.5 rounded-full border border-orange-500/15 bg-white py-1 pl-1 pr-5 text-sm font-semibold text-zinc-100 shadow-[0_10px_24px_-18px_rgba(207,62,37,0.55),0_1px_2px_rgba(16,24,40,0.05)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:border-orange-500/35 active:translate-y-0 active:scale-[0.98]",
+          "group inline-flex h-11 w-fit shrink-0 items-center gap-2.5 rounded-full border border-orange-500/15 bg-white py-1 pl-1 pr-5 text-sm font-semibold text-zinc-100 shadow-[0_10px_24px_-18px_rgba(207,62,37,0.55),0_1px_2px_rgba(16,24,40,0.05)] transition-[border-color,transform] duration-200 hover:-translate-y-px hover:border-orange-500/35 active:translate-y-0 active:scale-[0.98]",
           className
         )}
       >

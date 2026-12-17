@@ -16,7 +16,7 @@ export function BackButton({ href, label = "Back to Dashboard", className }: Bac
     <Link
       href={href}
       className={cn(
-        "group mb-3 inline-flex h-11 max-w-full items-center gap-2.5 rounded-full border border-orange-500/15 bg-white py-1 pl-1 pr-5 text-sm font-semibold text-zinc-100 shadow-[0_10px_24px_-18px_rgba(207,62,37,0.55),0_1px_2px_rgba(16,24,40,0.05)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:border-orange-500/35 hover:shadow-[0_14px_28px_-18px_rgba(207,62,37,0.65),0_1px_2px_rgba(16,24,40,0.05)] active:translate-y-0 active:scale-[0.98]",
+        "group mb-3 inline-flex h-11 max-w-full items-center gap-2.5 rounded-full border border-orange-500/15 bg-white py-1 pl-1 pr-5 text-sm font-semibold text-zinc-100 shadow-[0_10px_24px_-18px_rgba(207,62,37,0.55),0_1px_2px_rgba(16,24,40,0.05)] transition-[border-color,transform] duration-200 hover:-translate-y-px hover:border-orange-500/35 hover:shadow-[0_14px_28px_-18px_rgba(207,62,37,0.65),0_1px_2px_rgba(16,24,40,0.05)] active:translate-y-0 active:scale-[0.98]",
         className
       )}
     >

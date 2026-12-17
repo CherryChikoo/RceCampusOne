@@ -287,7 +287,7 @@ export function StatCard({
       className={cn(
         "glass-card relative min-w-0 overflow-hidden rounded-3xl p-4 sm:p-5 flex flex-col gap-4 sm:gap-5",
         attention && "glass-card-hot",
-        href && "h-full transition-[transform,box-shadow] duration-200 group-hover:-translate-y-0.5 group-active:scale-[0.99]",
+        href && "h-full transition-[transform] duration-200 group-hover:-translate-y-0.5 group-active:scale-[0.99]",
         className
       )}
     >

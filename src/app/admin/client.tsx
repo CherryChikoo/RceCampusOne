@@ -175,7 +175,7 @@ export function AdminDashboardClient({ user }: Props) {
                         <button
                           type="button"
                           onClick={() => setSelectedRecord(mov)}
-                          className="group flex w-full items-center gap-3 rounded-2xl border border-zinc-800/80 bg-white px-3 py-3 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-[border-color,box-shadow,transform] duration-200 hover:border-orange-500/30 hover:shadow-[0_12px_26px_-18px_rgba(207,62,37,0.45)] active:scale-[0.995] sm:gap-4 sm:px-4"
+                          className="group flex w-full items-center gap-3 rounded-2xl border border-zinc-800/80 bg-white px-3 py-3 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-[border-color,transform] duration-200 hover:border-orange-500/30 hover:shadow-[0_12px_26px_-18px_rgba(207,62,37,0.45)] active:scale-[0.995] sm:gap-4 sm:px-4"
                         >
                           <span
                             className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white ${

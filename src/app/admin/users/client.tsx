@@ -772,7 +772,7 @@ export function UserManagementClient({
                   onPointerDown={warm}
                   onFocus={warm}
                   onClick={() => handleRoleFilter(tabRole)}
-                  className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap capitalize transition-[background-color,border-color,color,box-shadow] duration-150 ${
+                  className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap capitalize transition-[background-color,border-color,color] duration-150 ${
                     role === tabRole
                       ? "border border-transparent bg-gradient-to-b bg-origin-border from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_10px_20px_-12px_rgba(207,62,37,0.7)]"
                       : "border border-zinc-800 bg-white text-zinc-300 hover:border-orange-500/40 hover:text-orange-600"

@@ -13,7 +13,7 @@ const Card = React.forwardRef<
     ref={ref}
     className={cn(
       // Solid white (no blur on cards: keeps long lists fast)
-      "min-w-0 rounded-3xl border border-zinc-800/80 bg-zinc-900 shadow-card transition-[border-color,box-shadow] duration-200",
+      "min-w-0 rounded-3xl border border-zinc-800/80 bg-zinc-900 shadow-card transition-[border-color] duration-200",
       glow && "hover:border-orange-500/40",
       className
     )}

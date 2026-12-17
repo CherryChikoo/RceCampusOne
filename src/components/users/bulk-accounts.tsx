@@ -69,7 +69,7 @@ export function SelectBox({ checked, partial = false, onChange, label }: { check
     >
       <span
         className={cn(
-          "flex h-[22px] w-[22px] items-center justify-center rounded-[7px] border transition-[background-color,border-color,box-shadow] duration-150",
+          "flex h-[22px] w-[22px] items-center justify-center rounded-[7px] border transition-[background-color,border-color] duration-150",
           checked || partial
             ? "border-transparent bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[0_4px_10px_-4px_rgba(210,52,32,0.7)]"
             : "border-zinc-700 bg-white hover:border-orange-500/60"
@@ -294,7 +294,7 @@ export function BulkAccountsDialog({
               maxLength={MAX_REMARK}
               value={remark}
               onChange={(e) => setRemark(e.target.value)}
-              className="min-h-[5.5rem] w-full resize-none rounded-xl border border-zinc-800 bg-[#faf8f6] px-3.5 py-3 text-[15px] leading-relaxed text-zinc-100 shadow-[inset_0_1px_2px_rgba(16,24,40,0.05)] outline-none transition-[background-color,border-color,box-shadow] focus:border-orange-500/50 focus:bg-white focus:ring-4 focus:ring-orange-500/10"
+              className="min-h-[5.5rem] w-full resize-none rounded-xl border border-zinc-800 bg-[#faf8f6] px-3.5 py-3 text-[15px] leading-relaxed text-zinc-100 shadow-[inset_0_1px_2px_rgba(16,24,40,0.05)] outline-none transition-[background-color,border-color] focus:border-orange-500/50 focus:bg-white focus:ring-4 focus:ring-orange-500/10"
             />
             <p className="mt-1 text-right text-xs tabular-nums text-zinc-500">
               {remark.length}/{MAX_REMARK}

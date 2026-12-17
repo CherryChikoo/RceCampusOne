@@ -90,7 +90,7 @@ function ApproverChoice({ options }: { options: FacultyApproverOptions | undefin
           <label
             key={c.value}
             className={cn(
-              "flex min-h-16 min-w-0 flex-col justify-center gap-0.5 rounded-2xl border bg-white px-4 py-3 transition-[border-color,box-shadow]",
+              "flex min-h-16 min-w-0 flex-col justify-center gap-0.5 rounded-2xl border bg-white px-4 py-3 transition-[border-color]",
               !c.available
                 ? "cursor-not-allowed border-zinc-800 opacity-50"
                 : choice === c.value
@@ -692,7 +692,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: (r: { permiss
                   <label
                     key={o.value}
                     className={cn(
-                      "relative flex min-h-[68px] cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3 transition-[border-color,background-color,box-shadow]",
+                      "relative flex min-h-[68px] cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3 transition-[border-color,background-color]",
                       on ? "border-[#f2492f] bg-orange-500/[0.09] shadow-[0_10px_22px_-16px_rgba(207,62,37,0.6)]" : "border-zinc-800 bg-white hover:border-orange-500/40"
                     )}
                   >
@@ -830,7 +830,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: (r: { permiss
           aria-checked={emergency}
           onClick={() => setEmergency((v) => !v)}
           className={cn(
-            "flex w-full items-center gap-3 rounded-2xl border-[1.5px] p-3.5 text-left transition-[background-color,border-color,box-shadow] sm:p-4",
+            "flex w-full items-center gap-3 rounded-2xl border-[1.5px] p-3.5 text-left transition-[background-color,border-color] sm:p-4",
             emergency
               ? "border-red-500/60 bg-gradient-to-b from-red-50 to-[#fff1ef] shadow-[0_10px_24px_-16px_rgba(220,38,38,0.6)]"
               : "border-zinc-700/70 bg-white hover:border-red-500/40"
@@ -992,12 +992,17 @@ function ChoiceCard({ on, onClick, icon, title, sub }: { on: boolean; onClick: (
       aria-checked={on}
       onClick={onClick}
       className={cn(
-        "relative flex min-h-[4.5rem] flex-col sm:min-h-[5.25rem] items-start justify-center gap-1.5 rounded-2xl border-[1.5px] p-3.5 pr-10 text-left transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.99] sm:p-4 sm:pr-11",
+        "relative isolate flex min-h-[4.5rem] flex-col sm:min-h-[5.25rem] items-start justify-center gap-1.5 overflow-hidden rounded-2xl border-[1.5px] bg-gradient-to-b from-white to-[#fcfaf8] p-3.5 pr-10 text-left transition-[border-color,color,transform] duration-150 active:scale-[0.99] sm:p-4 sm:pr-11",
         on
-          ? "border-[#d23420] bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_12px_24px_-14px_rgba(210,52,32,0.85)]"
-          : "border-[#cdc2b8] bg-gradient-to-b from-white to-[#fcfaf8] text-zinc-100 shadow-card hover:border-[#ffb4a6]"
+          ? "border-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_10px_20px_-14px_rgba(210,52,32,0.85)]"
+          : "border-[#cdc2b8] text-zinc-100 shadow-card hover:border-[#ffb4a6]"
       )}
     >
+      {/* The coral fill fades in and out (opacity only: the phone's graphics chip does it, no redraw) */}
+      <span
+        aria-hidden="true"
+        className={cn("absolute inset-0 -z-10 bg-gradient-to-b from-[#ff6a55] to-[#d23420] transition-opacity duration-150", on ? "opacity-100" : "opacity-0")}
+      />
       {/* Round marker: ticked when chosen, an empty circle otherwise */}
       <span
         aria-hidden="true"

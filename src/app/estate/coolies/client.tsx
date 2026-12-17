@@ -235,7 +235,7 @@ export function CooliePaymentsView({ canPay, role, startUnverified }: { canPay: 
                 setPage(1);
               }}
               className={cn(
-                "h-11 shrink-0 whitespace-nowrap rounded-full px-4 text-[15px] font-semibold transition-[background-color,color,box-shadow]",
+                "h-11 shrink-0 whitespace-nowrap rounded-full px-4 text-[15px] font-semibold transition-[background-color,color]",
                 on
                   ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_18px_-10px_rgba(210,52,32,0.7)]"
                   : "text-zinc-400 hover:bg-orange-500/5 hover:text-zinc-100"

@@ -44,7 +44,7 @@ export function FilterSelect({
         onChange={(e) => onChange(e.target.value)}
         aria-label={label}
         className={cn(
-          "h-12 w-full rounded-full! pl-12! text-[15px]! font-semibold transition-[border-color,background-color,box-shadow] sm:h-12",
+          "h-12 w-full rounded-full! pl-12! text-[15px]! font-semibold transition-[border-color,background-color] sm:h-12",
           active
             ? "border-orange-500/60! bg-orange-50! text-[#b4412c]! shadow-[0_0_0_3px_rgba(255,99,74,0.12)]!"
             : "border-orange-500/25! bg-white! shadow-[0_1px_2px_rgba(16,24,40,0.05)]!"

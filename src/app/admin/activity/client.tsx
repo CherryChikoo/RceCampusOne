@@ -288,7 +288,7 @@ export function ActivityClient({ user }: Props) {
   const searchInputClass =
     "h-10 rounded-full pl-10 pr-4 text-sm focus:ring-4 focus:ring-orange-500/10 focus:border-orange-500/50";
   const tabClass = (active: boolean) =>
-    `inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 sm:px-5 text-sm font-semibold whitespace-nowrap transition-[background-color,box-shadow,color] cursor-pointer active:scale-[0.98] ${
+    `inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 sm:px-5 text-sm font-semibold whitespace-nowrap transition-[background-color,color] cursor-pointer active:scale-[0.98] ${
       active
         ? "bg-gradient-to-b from-[#ff6a55] to-[#e2432b] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_10px_22px_-14px_rgba(210,52,32,0.85)]"
         : "bg-white text-zinc-200 ring-1 ring-inset ring-zinc-700 hover:bg-orange-50 hover:text-zinc-100 hover:ring-orange-300"

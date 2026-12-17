@@ -148,7 +148,7 @@ export function RequestRow({
           onClick={select.toggle}
           className="flex h-14 w-10 shrink-0 items-center justify-center pl-2 sm:w-11 sm:pl-3"
         >
-          <span className={cn("flex h-5 w-5 items-center justify-center rounded-[7px] transition-[background-color,box-shadow]", select.checked ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[0_4px_10px_-4px_rgba(210,52,32,0.7)]" : "bg-white ring-[1.5px] ring-inset ring-zinc-700")}>
+          <span className={cn("flex h-5 w-5 items-center justify-center rounded-[7px] transition-[background-color]", select.checked ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[0_4px_10px_-4px_rgba(210,52,32,0.7)]" : "bg-white ring-[1.5px] ring-inset ring-zinc-700")}>
             {select.checked && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />}
           </span>
         </button>

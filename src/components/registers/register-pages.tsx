@@ -662,7 +662,7 @@ export function RegistersHub({
                 onPointerDown={prefetch}
                 onFocus={prefetch}
                 onClick={(e) => openRegister(e, r.key, href, t(r.title))}
-                className="group flex h-full flex-col gap-2.5 rounded-3xl border border-zinc-800/80 bg-white p-4 shadow-card transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-orange-500/30 hover:shadow-[0_18px_34px_-24px_rgba(207,62,37,0.55)] active:translate-y-0 active:scale-[0.99] sm:p-5"
+                className="group flex h-full flex-col gap-2.5 rounded-3xl border border-zinc-800/80 bg-white p-4 shadow-card transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-orange-500/30 hover:shadow-[0_18px_34px_-24px_rgba(207,62,37,0.55)] active:translate-y-0 active:scale-[0.99] sm:p-5"
               >
                 {/* Top line: icon, name, and the arrow (or room for the QR / + button) */}
                 <span className="flex items-center gap-3">
