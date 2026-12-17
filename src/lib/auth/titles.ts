@@ -17,7 +17,7 @@ export const getLeadershipTitle = cache(async (profileId: string, role: "DEAN" |
   const faculty = await prisma.faculty.findUnique({ where: { profileId }, select: { designation: true } });
   const title = faculty?.designation?.trim() || (role === "DEAN" ? "Dean" : "Director");
   if (leadershipTitleCache.size > 500) leadershipTitleCache.clear();
-  leadershipTitleCache.set(profileId, { title, expiresAt: Date.now() + 60_000 });
+  leadershipTitleCache.set(profileId, { title, expiresAt: Date.now() + 8_000 });
   return title;
 });
 
@@ -77,7 +77,7 @@ export const getRoleLine = cache(async (profileId: string, role: string): Promis
   }
 
   if (roleLineCache.size > 2000) roleLineCache.clear();
-  roleLineCache.set(profileId, { line, expiresAt: Date.now() + 60_000 });
+  roleLineCache.set(profileId, { line, expiresAt: Date.now() + 8_000 });
   return line;
 });
 
@@ -126,7 +126,7 @@ export const getMyRoleLine = cache(async (): Promise<string> => {
       else if (role === "SECURITY" && p.securityStaff?.isHead) line = "Head Security";
     }
     if (myLineCache.size > 2000) myLineCache.clear();
-    myLineCache.set(userId, { line, expiresAt: Date.now() + 60_000 });
+    myLineCache.set(userId, { line, expiresAt: Date.now() + 8_000 });
     return line;
   } catch {
     return "";

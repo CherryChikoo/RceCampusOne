@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth/helpers";
 import { getUserFullHistory } from "@/server/actions/admin";
 import { UserDetailClient } from "@/app/admin/users/[id]/client";
+import { FreshOnReturn, renderedAt } from "@/components/providers/fresh-on-return";
 
 export default async function WardenStudentDetailPage({
   params,
@@ -18,9 +19,12 @@ export default async function WardenStudentDetailPage({
   }
 
   return (
+    <>
+    <FreshOnReturn at={renderedAt()} />
     <UserDetailClient
       currentUser={currentUser}
       targetUser={targetUser}
     />
+    </>
   );
 }

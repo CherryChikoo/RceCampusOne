@@ -108,20 +108,26 @@ const TOKEN_RE = /^[A-Za-z0-9-]{8,100}$/;
 // ──────────────────────────────────────────────────────────────
 
 
-// A guard's employee ID and gate rarely change: remembered for 5 minutes (one query less per save)
+// A guard's employee ID and gate: the kept copy is used at once (a save never waits) and re-read in the
+// background when over 8 s old, so a gate change by the admin shows on the next save
 const staffSnapshotCache = new Map<string, { at: number; staff: { employeeId: string | null; gate: { name: string } | null } | null }>();
 
 /** Who is recording, taken from the signed-in session — never from the form. */
 async function recorderSnapshot(user: AuthUser) {
   const hit = staffSnapshotCache.get(user.profileId);
-  let staff = hit && Date.now() - hit.at < 5 * 60_000 ? hit.staff : undefined;
-  if (staff === undefined) {
-    staff = await prisma.securityStaff.findUnique({
-      where: { profileId: user.profileId },
-      select: { employeeId: true, gate: { select: { name: true } } },
-    });
-    if (staffSnapshotCache.size > 500) staffSnapshotCache.clear();
-    staffSnapshotCache.set(user.profileId, { at: Date.now(), staff });
+  const read = () =>
+    prisma.securityStaff
+      .findUnique({ where: { profileId: user.profileId }, select: { employeeId: true, gate: { select: { name: true } } } })
+      .then((staff) => {
+        if (staffSnapshotCache.size > 500) staffSnapshotCache.clear();
+        staffSnapshotCache.set(user.profileId, { at: Date.now(), staff });
+        return staff;
+      });
+  let staff = hit?.staff;
+  if (!hit) staff = await read();
+  else if (Date.now() - hit.at > 8_000) {
+    hit.at = Date.now(); // one background re-read at a time
+    read().catch(() => {});
   }
   return {
     recordedById: user.profileId,

@@ -4,6 +4,7 @@ import { getUserFullHistory } from "@/server/actions/admin";
 import { readSignedOutInfo } from "@/lib/auth/sign-out-all";
 import { prisma } from "@/lib/db/prisma";
 import { UserDetailClient } from "./client";
+import { FreshOnReturn, renderedAt } from "@/components/providers/fresh-on-return";
 
 export default async function UserDetailsPage({
   params,
@@ -30,10 +31,13 @@ export default async function UserDetailsPage({
   }
 
   return (
+    <>
+    <FreshOnReturn at={renderedAt()} />
     <UserDetailClient
       currentUser={currentUser}
       targetUser={targetUser}
       signedOut={signedOut}
     />
+    </>
   );
 }

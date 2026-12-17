@@ -34,7 +34,7 @@ export type RegisterAccess = {
 
 // Head Security is set in the database, not from the portal, so it changes
 // rarely: remembering it for a minute saves one query on every register request.
-const HEAD_TTL_MS = 60_000;
+const HEAD_TTL_MS = 8_000;
 const headCache = new Map<string, { isHead: boolean; expiresAt: number }>();
 
 async function isHeadSecurityStaff(profileId: string): Promise<boolean> {

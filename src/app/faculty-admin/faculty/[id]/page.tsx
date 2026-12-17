@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth/helpers";
 import { getFacultyPassHistory } from "@/server/actions/faculty-permissions";
 import { FacultyPassHistoryClient } from "./client";
+import { FreshOnReturn, renderedAt } from "@/components/providers/fresh-on-return";
 
 export default async function FacultyDetailPage({
   params,
@@ -18,10 +19,13 @@ export default async function FacultyDetailPage({
   }
 
   return (
+    <>
+    <FreshOnReturn at={renderedAt()} />
     <FacultyPassHistoryClient
       faculty={res.faculty}
       permissions={res.permissions || []}
       stats={res.stats || { total: 0, approved: 0, rejected: 0, pending: 0 }}
     />
+    </>
   );
 }

@@ -1,6 +1,7 @@
 import { avatarUrlFor, requireAuth } from "@/lib/auth/helpers";
 import { prisma } from "@/lib/db/prisma";
 import { SettingsClient } from "./client";
+import { FreshOnReturn, renderedAt } from "@/components/providers/fresh-on-return";
 
 export default async function SettingsPage() {
   const user = await requireAuth();
@@ -44,5 +45,10 @@ export default async function SettingsPage() {
     extraData.designation = profile.designation;
   }
 
-  return <SettingsClient user={{ ...user, ...extraData }} avatarUrl={avatarUrlFor(user)} />;
+  return (
+    <>
+      <FreshOnReturn at={renderedAt()} />
+      <SettingsClient user={{ ...user, ...extraData }} avatarUrl={avatarUrlFor(user)} />
+    </>
+  );
 }

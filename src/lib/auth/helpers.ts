@@ -57,7 +57,7 @@ export const AUTH_PROFILE_SELECT = {
 
 /** Just signed in: the profile read there is reused, so the first page skips that lookup */
 export function rememberProfile(profile: { userId: string }) {
-  profileCache.set(profile.userId, { profile, expiresAt: Date.now() + 20_000 });
+  profileCache.set(profile.userId, { profile, expiresAt: Date.now() + 8_000 });
 }
 
 export function invalidateProfileCache(userId?: string) {
@@ -150,7 +150,7 @@ export const getAuthUser = cache(async (): Promise<AuthUser | null> => {
 
   profileCache.set(userId, {
     profile,
-    expiresAt: Date.now() + 20_000,
+    expiresAt: Date.now() + 8_000,
     marker,
     markerAt: Date.now(),
   });
