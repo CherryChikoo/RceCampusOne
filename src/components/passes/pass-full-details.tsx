@@ -283,7 +283,7 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
             <div className="flex flex-wrap gap-2">
               {p.contactNumber && <CallChip label={t("Emergency contact")} phone={p.contactNumber} tone="red" />}
               {(p.parents ?? []).map((x: { label: string; name: string | null; phone: string }, i: number) => (
-                <CallChip key={`${x.phone}-${i}`} label={t(x.label)} name={x.name} phone={x.phone} />
+                <CallChip key={`${x.phone}-${i}`} label={t(x.label)} name={x.name} phone={x.phone} tone={x.label === "Father" ? "blue" : x.label === "Mother" ? "pink" : "teal"} />
               ))}
             </div>
           </div>
@@ -537,19 +537,28 @@ function Section({ title, icon, children }: { title: string; icon: React.ReactNo
 }
 
 /** Label / value pairs; empty values are left out. */
+/** Each kind of number in its own colour: emergency red, father blue, mother pink, guardian teal */
+const CALL_TONES = {
+  red: { chip: "border-red-500/45 bg-red-50 hover:bg-red-100/70", dot: "from-red-500 to-red-600", num: "text-red-700" },
+  blue: { chip: "border-sky-500/45 bg-sky-50 hover:bg-sky-100/70", dot: "from-sky-500 to-blue-600", num: "text-blue-700" },
+  pink: { chip: "border-pink-500/40 bg-pink-50 hover:bg-pink-100/70", dot: "from-pink-500 to-rose-600", num: "text-rose-700" },
+  teal: { chip: "border-teal-500/45 bg-teal-50 hover:bg-teal-100/70", dot: "from-teal-500 to-emerald-600", num: "text-teal-700" },
+} as const;
+
 /** A phone number to tap and call: who it is, then the number */
-function CallChip({ label, name, phone, tone = "coral" }: { label: string; name?: string | null; phone: string; tone?: "coral" | "red" }) {
+function CallChip({ label, name, phone, tone }: { label: string; name?: string | null; phone: string; tone: keyof typeof CALL_TONES }) {
+  const c = CALL_TONES[tone];
   return (
     <a
       href={`tel:${phone}`}
       title={name ? `${label} · ${name}` : label}
-      className={`inline-flex min-h-10 max-w-full items-center gap-2 rounded-full border bg-white py-1 pl-1 pr-3.5 text-sm font-semibold text-zinc-100 shadow-[0_6px_14px_-12px_rgba(16,24,40,0.5)] transition-colors ${tone === "red" ? "border-red-500/40 hover:bg-red-50" : "border-orange-500/30 hover:bg-orange-500/[0.06]"}`}
+      className={`inline-flex min-h-10 max-w-full items-center gap-2 rounded-full border-[1.5px] py-1 pl-1 pr-3.5 text-sm font-semibold text-zinc-100 shadow-[0_6px_14px_-12px_rgba(16,24,40,0.5)] transition-colors ${c.chip}`}
     >
-      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] ${tone === "red" ? "bg-gradient-to-b from-red-500 to-red-600" : "bg-gradient-to-b from-[#ff6a55] to-[#d23420]"}`}>
+      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] ${c.dot}`}>
         <Phone className="h-4 w-4" aria-hidden="true" />
       </span>
       <span className="min-w-0 break-words">{label}</span>
-      <span className="tabular-nums text-zinc-400">{phone}</span>
+      <span className={`tabular-nums ${c.num}`}>{phone}</span>
     </a>
   );
 }
