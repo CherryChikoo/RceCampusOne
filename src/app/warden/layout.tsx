@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { getMyRoleLine } from "@/lib/auth/titles";
-import { DashboardLayout, wardenNavItems } from "@/components/dashboard/layout";
+import { DashboardLayout } from "@/components/dashboard/layout";
 import { requireRole, avatarUrlFor } from "@/lib/auth/helpers";
 import { logoutAction } from "@/server/actions/auth";
 import { StoreHydrator } from "@/components/providers/store-hydrator";
