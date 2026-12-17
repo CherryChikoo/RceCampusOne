@@ -306,7 +306,11 @@ export async function adminUpdateVisitor(id: string, input: Record<string, unkno
   const exitTime = exit ? istDateTime(exit) : null;
   if (exitTime && exitTime < entryTime) return { error: "Exit time can't be before the entry time" };
 
-  const updated = await prisma.outsider.updateMany({
+  // Visitor records are permanent; a Main Admin correction is the one allowed change, marked
+  // with its reason so the database keeps the old values (visitor_changes)
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT set_config('gp.visitor_change', 'Main Admin correction', true)`;
+    return tx.outsider.updateMany({
     where: { id },
     data: {
       name,
@@ -324,7 +328,12 @@ export async function adminUpdateVisitor(id: string, input: Record<string, unkno
       // Exit time decides whether they are still inside
       status: exitTime ? "EXITED" : "INSIDE",
     },
+    });
+  }).catch((err) => {
+    console.error("[adminUpdateVisitor] failed:", err?.message);
+    return null;
   });
+  if (!updated) return { error: "Could not save. Please try again." };
   if (updated.count !== 1) return { error: "Visitor not found" };
   await afterOutsiderChange();
   return { success: true };
@@ -333,7 +342,15 @@ export async function adminUpdateVisitor(id: string, input: Record<string, unkno
 export async function adminDeleteVisitor(id: string) {
   await requireRole("ADMIN");
   if (typeof id !== "string" || !id) return { error: "Visitor not found" };
-  const deleted = await prisma.outsider.deleteMany({ where: { id } });
+  // The database copies the record into visitor_changes before removing it (recoverable)
+  const deleted = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT set_config('gp.visitor_change', 'Main Admin deleted', true)`;
+    return tx.outsider.deleteMany({ where: { id } });
+  }).catch((err) => {
+    console.error("[adminDeleteVisitor] failed:", err?.message);
+    return null;
+  });
+  if (!deleted) return { error: "Could not delete. Please try again." };
   if (deleted.count !== 1) return { error: "Visitor not found" };
   await afterOutsiderChange();
   return { success: true };
