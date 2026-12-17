@@ -44,7 +44,7 @@ export async function verifyHostelPass(input: string) {
 
   let permissionId: string | null = null;
   let scannedTokenId: string | null = null;
-  if (value.startsWith("GP1.") || value.split(".").length === 3) {
+  if (value.startsWith("GP1.") || value.startsWith("GP2.") || value.split(".").length === 3) {
     const result = await verifyScannedQr(value);
     if (!result.valid || !result.payload) return { valid: false, error: result.error || "Invalid QR code" };
     if (!result.payload.live) return { valid: false, error: "Outdated QR code. Ask the student to open their live pass screen." };
