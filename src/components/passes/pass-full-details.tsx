@@ -259,7 +259,7 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
             [
               t("This month"),
               p.monthUsage
-                ? `${t("1-Hour")}: ${p.monthUsage.permissions} · ${t("Half-Day CL")}: ${p.monthUsage.halfDays} · ${t("Full-Day CL")}: ${p.monthUsage.fullDays ?? 0}`
+                ? `${t("1-Hour")}: ${p.monthUsage.permissions} · ${t("Half-Day CL")}: ${p.monthUsage.halfDays} · ${t("Full-Day CL")}: ${p.monthUsage.fullDays ?? 0} · ${t("Multi-Day CL")}: ${p.monthUsage.multiDays ?? 0} · ${t("OD")}: ${p.monthUsage.ods ?? 0}`
                 : null,
             ],
           ]}

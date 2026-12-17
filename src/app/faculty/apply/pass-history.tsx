@@ -26,7 +26,7 @@ type Tab = "ALL" | "APPROVED" | "PENDING" | "REJECTED" | "EXPIRED" | "CANCELLED"
 type Kind = "" | "EXIT" | "ENTRY";
 const PAGE_SIZE = 10;
 const NO_ROWS: any[] = [];
-type PassesPage = { rows?: any[]; total?: number; page?: number; counts?: Record<Tab, number>; monthUsage?: { permissions: number; halfDays: number; fullDays?: number } | null; error?: string };
+type PassesPage = { rows?: any[]; total?: number; page?: number; counts?: Record<Tab, number>; monthUsage?: { permissions: number; halfDays: number; fullDays?: number; multiDays?: number; ods?: number } | null; error?: string };
 const NO_COUNTS: Record<Tab, number> = { ALL: 0, APPROVED: 0, PENDING: 0, REJECTED: 0, EXPIRED: 0, CANCELLED: 0 };
 
 /**
@@ -162,11 +162,13 @@ export function PassHistory({ pinnedId, onOpen }: { pinnedId: string | null; onO
             <CalendarDays className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
             {t("This month")}
           </h3>
-          <dl className="grid grid-cols-3 gap-2">
+          <dl className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {[
               { label: t("1-Hour"), n: list.data.monthUsage.permissions, tone: "bg-orange-500/[0.08] text-[#b4412c]" },
               { label: t("Half-Day CL"), n: list.data.monthUsage.halfDays, tone: "bg-amber-500/10 text-amber-800" },
               { label: t("Full-Day CL"), n: list.data.monthUsage.fullDays ?? 0, tone: "bg-sky-500/10 text-sky-800" },
+              { label: t("Multi-Day CL"), n: list.data.monthUsage.multiDays ?? 0, tone: "bg-violet-500/10 text-violet-800" },
+              { label: t("OD"), n: list.data.monthUsage.ods ?? 0, tone: "bg-emerald-500/10 text-emerald-800" },
             ].map((x) => (
               <div key={x.label} className={`min-w-0 rounded-xl px-2 py-2 text-center ${x.tone}`}>
                 <dd className="stat-number text-2xl font-normal leading-none tabular-nums">{x.n}</dd>

@@ -214,7 +214,7 @@ export async function facultyMonthUsage(facultyId: string, now: Date = new Date(
       studentId: null,
       exitDate: { gte: start, lt: next },
       status: { in: ["APPROVED", "EXITED", "COMPLETED"] },
-      requestType: { in: ["ONE_HOUR", "HALF_DAY_CL", "FULL_DAY_CL"] },
+      requestType: { in: ["ONE_HOUR", "HALF_DAY_CL", "FULL_DAY_CL", "MULTI_DAY_CL", "OD"] },
     },
     select: { id: true, requestType: true },
   });
@@ -223,14 +223,24 @@ export async function facultyMonthUsage(facultyId: string, now: Date = new Date(
   let halfDays = 0;
   let fullDays = 0;
   let converted = 0;
+  let multiDays = 0;
+  let ods = 0;
   for (const r of rows) {
+    if (r.requestType === "MULTI_DAY_CL") {
+      multiDays += 1;
+      continue;
+    }
+    if (r.requestType === "OD") {
+      ods += 1;
+      continue;
+    }
     const o = ov.get(r.id);
     if (o && !o.undone && o.outcome !== "TWO_HOURS") converted += 1;
     if (r.requestType === "ONE_HOUR") permissions += permissionWeight(o ? { outcome: o.outcome, undone: !!o.undone } : null);
     else if (r.requestType === "HALF_DAY_CL") halfDays += 1;
     else fullDays += 1;
   }
-  return { permissions, halfDays, fullDays, converted };
+  return { permissions, halfDays, fullDays, multiDays, ods, converted };
 }
 
 /**

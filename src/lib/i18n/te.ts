@@ -2629,4 +2629,5 @@ export const te: Record<string, string> = {
   "My QR": "నా QR",
   "Your {type} ({when}) already covers part of this time. Start at or after it ends.": "మీ {type} ({when}) ఈ సమయంలో కొంత భాగాన్ని ఇప్పటికే కలిగి ఉంది. అది ముగిసిన తర్వాత మొదలుపెట్టండి.",
   "Request another pass": "మరో పాస్ అభ్యర్థించండి",
+  "Multi-Day CL": "అనేక రోజుల CL",
 };
