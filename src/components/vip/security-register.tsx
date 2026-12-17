@@ -221,8 +221,20 @@ function hostTone(title: string) {
 }
 
 /** Whom the guest meets: the name in the designation's colour, the designation as a matching pill */
-function HostTag({ host, size = "base" }: { host: VipGuest["host"]; size?: "base" | "lg" }) {
+function HostTag({ host, size = "base", stack = false }: { host: VipGuest["host"]; size?: "base" | "lg"; stack?: boolean }) {
   const tone = hostTone(host.title || "");
+  if (stack) {
+    // Table cell: the name on one line, the designation pill under it (never broken into pieces)
+    return (
+      <span className="flex min-w-0 flex-col items-start gap-1">
+        <span className={cn("inline-flex max-w-full items-center gap-1.5 whitespace-nowrap text-base font-bold", tone.name)}>
+          <UserRound className={cn("h-4 w-4 shrink-0", tone.icon)} aria-hidden="true" />
+          <span className="truncate">{host.name}</span>
+        </span>
+        {host.title && <span className={cn("inline-flex max-w-full truncate whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset", tone.pill)}>{host.title}</span>}
+      </span>
+    );
+  }
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
       <span className={cn("inline-flex min-w-0 items-center gap-1.5 font-bold", size === "lg" ? "text-lg" : "text-base", tone.name)}>
@@ -246,7 +258,6 @@ function GuestRows({ guests, now, onOpen }: { guests: VipGuest[]; now: number; o
               <th className={dt.th}>{t("Guest")}</th>
               <th className={dt.th}>{t("Meeting")}</th>
               <th className={dt.th}>{t("Time")}</th>
-              <th className={dt.th}>{t("People")}</th>
               <th className={dt.th}>{t("Status")}</th>
               <th className={dt.thRight}>
                 <span className="sr-only">{t("Open")}</span>
@@ -256,21 +267,26 @@ function GuestRows({ guests, now, onOpen }: { guests: VipGuest[]; now: number; o
           <tbody>
             {guests.map((g) => (
               <tr key={g.id} className={dt.trClickable} onClick={() => onOpen(g)}>
-                <td className={dt.td}>
+                <td className={cn(dt.td, "max-w-[220px]")}>
                   <p className="truncate text-base font-semibold text-zinc-100">{g.guestName}</p>
                   <p className="truncate text-sm text-zinc-500">
                     <span className={cn("font-semibold", GOLD_INK)}>{vipRef(g.ref)}</span>
                     {g.designation ? <> · {g.designation}</> : null}
                   </p>
                 </td>
-                <td className={dt.td}>
-                  <HostTag host={g.host} />
+                <td className={cn(dt.td, "max-w-[200px]")}>
+                  <HostTag host={g.host} stack />
                 </td>
                 <td className={dt.td}>
                   <p className="whitespace-nowrap text-base text-zinc-100">{vipRange(g.visitAt, vipEndsAt(g), t)}</p>
-                  <p className="text-sm text-zinc-500">{durationText(g.durationMin, t)}</p>
+                  <p className="flex items-center gap-1.5 whitespace-nowrap text-sm text-zinc-500">
+                    {durationText(g.durationMin, t)}
+                    <span aria-hidden="true">·</span>
+                    <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="tabular-nums">{g.people}</span>
+                    <span className="sr-only">{t("People")}</span>
+                  </p>
                 </td>
-                <td className={cn(dt.td, "text-base tabular-nums")}>{g.people}</td>
                 <td className={dt.td}>
                   <Chip g={g} now={now} />
                 </td>
