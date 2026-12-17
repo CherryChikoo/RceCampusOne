@@ -73,8 +73,12 @@ export function PassHistory({ pinnedId, onOpen }: { pinnedId: string | null; onO
   }, [sig]);
 
   const counts = list.data?.counts ?? NO_COUNTS;
+  // This month's numbers: kept from the last answer while a new one loads
+  const month = list.data?.monthUsage ?? null;
   const rows = list.data?.rows ?? NO_ROWS;
-  const loading = (!list.data && !list.error) || (list.switching && rows.length === 0);
+  // Skeleton only before the first answer. Changing a filter keeps what is on screen (rows or "No passes")
+  // under the Loading veil — swapping a short message for tall skeleton rows made the page jump up and down
+  const loading = !list.data && !list.error;
   const filtered = !!(date || q || kind || tab !== "ALL");
   // The rows fade in when they are the answer to a new day / filter (not on a live refresh of the same list)
   const viewKey = `${date}|${tab}|${kind}|${q}|${page}`;
@@ -156,28 +160,27 @@ export function PassHistory({ pinnedId, onOpen }: { pinnedId: string | null; onO
       </div>
 
       {/* This month: 1-Hour Permissions (one that ran into a second hour counts as 2) and Half-Day CLs */}
-      {list.data?.monthUsage && (
-        <section className="glass-card rounded-2xl px-3.5 py-3 sm:px-4" aria-label={t("This month")}>
-          <h3 className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-zinc-300">
-            <CalendarDays className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
-            {t("This month")}
-          </h3>
-          <dl className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-            {[
-              { label: t("1-Hour"), n: list.data.monthUsage.permissions, tone: "bg-orange-500/[0.08] text-[#b4412c]" },
-              { label: t("Half-Day CL"), n: list.data.monthUsage.halfDays, tone: "bg-amber-500/10 text-amber-800" },
-              { label: t("Full-Day CL"), n: list.data.monthUsage.fullDays ?? 0, tone: "bg-sky-500/10 text-sky-800" },
-              { label: t("Multi-Day CL"), n: list.data.monthUsage.multiDays ?? 0, tone: "bg-violet-500/10 text-violet-800" },
-              { label: t("OD"), n: list.data.monthUsage.ods ?? 0, tone: "bg-emerald-500/10 text-emerald-800" },
-            ].map((x) => (
-              <div key={x.label} className={`min-w-0 rounded-xl px-2 py-2 text-center ${x.tone}`}>
-                <dd className="stat-number text-2xl font-normal leading-none tabular-nums">{x.n}</dd>
-                <dt className="mt-1 truncate text-[12px] font-semibold">{x.label}</dt>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
+      {/* Always in place (dashes until the numbers come), so nothing below it moves when they arrive */}
+      <section className="glass-card rounded-2xl px-3.5 py-3 sm:px-4" aria-label={t("This month")}>
+        <h3 className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-zinc-300">
+          <CalendarDays className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
+          {t("This month")}
+        </h3>
+        <dl className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+          {[
+            { label: t("1-Hour"), n: month ? month.permissions : "–", tone: "bg-orange-500/[0.08] text-[#b4412c]" },
+            { label: t("Half-Day CL"), n: month ? month.halfDays : "–", tone: "bg-amber-500/10 text-amber-800" },
+            { label: t("Full-Day CL"), n: month ? (month.fullDays ?? 0) : "–", tone: "bg-sky-500/10 text-sky-800" },
+            { label: t("Multi-Day CL"), n: month ? (month.multiDays ?? 0) : "–", tone: "bg-violet-500/10 text-violet-800" },
+            { label: t("OD"), n: month ? (month.ods ?? 0) : "–", tone: "bg-emerald-500/10 text-emerald-800" },
+          ].map((x) => (
+            <div key={x.label} className={`min-w-0 rounded-xl px-2 py-2 text-center ${x.tone}`}>
+              <dd className="stat-number text-2xl font-normal leading-none tabular-nums">{x.n}</dd>
+              <dt className="mt-1 truncate text-[12px] font-semibold">{x.label}</dt>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       {list.error && (
         <Banner

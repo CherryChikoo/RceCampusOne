@@ -448,9 +448,9 @@ export function PassesSection({ role, today: todayAtLoad, initialView, initialDa
       )}
 
       <div className="relative" aria-busy={list.busy} data-list-top="">
-        {/* A filter / page not loaded before: skeleton rows (never "No passes" while it loads), or the
-            coral Loading veil over the rows already on screen */}
-        {(!data && !list.error) || (list.switching && rows.length === 0) ? (
+        {/* First load: skeleton rows. A filter / page not loaded before: what is on screen stays (rows or
+            "No passes") under the coral Loading veil — no skeleton swap, so the page never jumps */}
+        {!data && !list.error ? (
           <RequestRowsPlaceholder />
         ) : data && rows.length === 0 ? (
           // Fills the rest of the screen (content centred), so no blank band is left under a short page
@@ -508,7 +508,7 @@ export function PassesSection({ role, today: todayAtLoad, initialView, initialDa
             )}
           </RequestList>
         ) : null}
-        <LoadingVeil show={list.switching && rows.length > 0} label={t("Loading…")} />
+        <LoadingVeil show={list.switching && !!data} label={t("Loading…")} />
       </div>
 
       <PagerBar page={data?.page ?? page} pageSize={data?.pageSize ?? 20} total={total} onPageChange={(p) => { setPage(p); setSelected(new Set()); }} itemLabel={isScan ? t("scans") : t("passes")} />
