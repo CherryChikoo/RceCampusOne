@@ -134,7 +134,7 @@ export async function createFacultyPermissionRequest(formData: FormData, type: "
     });
   } catch (err: any) {
     if (String(err?.message ?? "").startsWith("COVERED:")) {
-      return { error: `This time is already covered by your ${String(err.message).slice(8)}. No new pass is needed.` };
+      return { error: `Your ${String(err.message).slice(8)} already covers part of this time. Start the new pass at or after it ends.` };
     }
     console.error("[createFacultyPermissionRequest] failed:", err?.message);
     return { error: "Failed to submit request. Please try again." };

@@ -114,3 +114,16 @@ export function coveringPass<T extends WindowPass>(passes: T[], win: { start: Da
   }
   return null;
 }
+
+/**
+ * A pass they already hold whose time overlaps the new one (any direction; leave covers whole days).
+ * Not allowed: a new pass starts at or after the end of the one before (touching is fine, and then
+ * both share one gate scan) or ends at or before the start of the next.
+ */
+export function overlappingPass<T extends WindowPass>(passes: T[], win: { start: Date; end: Date }): T | null {
+  for (const p of passes) {
+    const w = passWindow(p);
+    if (w && w.start.getTime() < win.end.getTime() && win.start.getTime() < w.end.getTime()) return p;
+  }
+  return null;
+}

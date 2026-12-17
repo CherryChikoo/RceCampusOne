@@ -5,7 +5,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
 import { collegeHoursOf, facultyNeedsReturn, facultyWindowText, type HalfDayTimings } from "./faculty-window";
-import { coveringPass, lastOfTrip, passWindow, tripAround } from "./faculty-trips";
+import { lastOfTrip, overlappingPass, passWindow, tripAround } from "./faculty-trips";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -65,8 +65,8 @@ export async function facultyTrip(db: Db, anchor: TripPass, mode: "EXIT" | "RETU
 }
 
 /**
- * A new pass for a faculty member: refused only when one of their open passes (waiting, approved
- * or out) already covers ALL of its time. Throws "COVERED:<label> (<time>)". Inside the request's save.
+ * A new pass for a faculty member: refused when one of their open passes (waiting, approved or out)
+ * overlaps any of its time (starting exactly when one ends is fine). Throws "COVERED:<label> (<time>)". Inside the request's save.
  */
 export async function assertNotCovered(
   tx: Prisma.TransactionClient,
@@ -85,7 +85,7 @@ export async function assertNotCovered(
     select: { id: true, requestType: true, type: true, status: true, destination: true, exitDate: true, endDate: true, expectedExit: true, expectedReturn: true },
     take: 50,
   });
-  const cover = coveringPass(open, win, f.passType === "ENTRY" ? "ENTRY" : "EXIT");
+  const cover = overlappingPass(open, win);
   if (cover) {
     const when = facultyWindowText(cover) ?? new Date(cover.exitDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
     throw new Error(`COVERED:${passLabel(cover)} (${when})`);

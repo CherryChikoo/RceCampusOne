@@ -12,7 +12,7 @@ import { ThemedSelect } from "@/components/ui/themed-select";
 import { createFacultyPermissionRequest } from "@/server/actions/faculty-permissions";
 import { FACULTY_REQUEST_TYPES, facultyRequestDays } from "@/lib/registers/definitions";
 import { istDateString, istDateTime, istDateToInstant } from "@/lib/time/ist";
-import { coveringPass, passWindow } from "@/lib/passes/faculty-trips";
+import { overlappingPass, passWindow } from "@/lib/passes/faculty-trips";
 import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
 import { facultyWindowText } from "@/lib/passes/faculty-window";
 import { nextIstTime } from "@/lib/time/parse-time";
@@ -348,7 +348,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: (r: { permiss
               ? t("The hour must end within the day. Choose 11:00 PM or earlier.")
               : "";
   // Step 1 filled: only then can they go to step 2 (Back is always open)
-  // The same time again: a pass they already have (waiting, approved or out on) covers this one — not allowed
+  // Inside the time of a pass they already have (waiting, approved or out on) — not allowed; starting when it ends is fine
   const myPasses = useAppStore((s) => s.data.myPasses) as any[] | undefined;
   const coveredBy = (() => {
     if (!startDate || !myPasses?.length) return null;
@@ -374,10 +374,10 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: (r: { permiss
     const open = myPasses.filter(
       (p) => p.facultyId !== null && (p.status === "PENDING" || p.status === "APPROVED" || (p.status === "EXITED" && !(p.movements ?? []).some((m: any) => m.type === "ENTRY")))
     );
-    return coveringPass(open, win, direction);
+    return overlappingPass(open, win);
   })();
   const coveredText = coveredBy
-    ? t("You already have a {type} for this time ({when}).", { type: t(facultyRequestTypeLabel(coveredBy.requestType) || "Pass"), when: facultyWindowText(coveredBy) || "" })
+    ? t("Your {type} ({when}) already covers part of this time. Start at or after it ends.", { type: t(facultyRequestTypeLabel(coveredBy.requestType) || "Pass"), when: facultyWindowText(coveredBy) || "" })
     : null;
 
   const step1Ready =

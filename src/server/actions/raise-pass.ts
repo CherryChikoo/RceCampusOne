@@ -327,7 +327,7 @@ export async function raiseFacultyPass(formData: FormData) {
     return { success: true as const, permissionId: id, approved: true, sentTo: null };
   } catch (err: any) {
     const m = String(err?.message ?? "");
-    if (m.startsWith("COVERED:")) return { error: `This time is already covered by their ${m.slice(8)}. No new pass is needed.` };
+    if (m.startsWith("COVERED:")) return { error: `Their ${m.slice(8)} already covers part of this time. Start the new pass at or after it ends.` };
     console.error("[raiseFacultyPass] failed:", m);
     return { error: "Couldn't raise the pass. Please try again." };
   }

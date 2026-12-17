@@ -2627,4 +2627,5 @@ export const te: Record<string, string> = {
   "Your current pass stays as it is": "మీ ప్రస్తుత పాస్ అలాగే ఉంటుంది",
   "1-Hour": "1 గంట",
   "My QR": "నా QR",
+  "Your {type} ({when}) already covers part of this time. Start at or after it ends.": "మీ {type} ({when}) ఈ సమయంలో కొంత భాగాన్ని ఇప్పటికే కలిగి ఉంది. అది ముగిసిన తర్వాత మొదలుపెట్టండి.",
 };
