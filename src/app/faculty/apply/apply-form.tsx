@@ -638,17 +638,17 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: (r: { permiss
                 />
                 <input type="hidden" name="startTime" value={startTime} />
               </div>
-              {/* Back by: folds open / shut when switching Going out / Coming in late (no jump) */}
-              <div
-                aria-hidden={type !== "EXIT"}
-                className={cn(
-                  "grid min-w-0 transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-                  type === "EXIT" ? "grid-rows-[1fr] opacity-100" : "-mt-4 grid-rows-[0fr] opacity-0 sm:mt-0"
-                )}
-              >
-                <div className="min-h-0 overflow-hidden">
-                  <p className={LABEL}>{t("Back by")}</p>
-                  {noReturn ? (
+              {/* Same box for both: Going out = back by, Coming in late = when college opens. Its height never
+                  changes, so switching only fades the words (no fold: a height animation re-lays out the whole form
+                  every frame and lagged on phones) */}
+              <div className="min-w-0">
+                  <p key={type} className={cn(LABEL, "soft-swap")}>{type === "EXIT" ? t("Back by") : t("College opens")}</p>
+                  {type !== "EXIT" ? (
+                    <div key="open" className="soft-swap flex h-12 items-center gap-2 rounded-2xl bg-zinc-950 px-4 text-[15px] font-semibold text-zinc-100">
+                      <Clock className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
+                      {clock12(collegeOpen)}
+                    </div>
+                  ) : noReturn ? (
                     // After college hours: no return (the scan card below explains)
                     <div key="none" className="soft-swap flex h-12 items-center gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-50 px-4 text-[15px] font-semibold text-emerald-800">
                       <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
@@ -660,7 +660,6 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: (r: { permiss
                       {backBy || "—"}
                     </div>
                   )}
-                </div>
               </div>
             </>
           )}
@@ -1041,7 +1040,7 @@ function AutoHeight({ children }: { children: ReactNode }) {
     return () => ro.disconnect();
   }, []);
   return (
-    <div className="overflow-hidden transition-[height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" style={{ height: h ?? undefined }}>
+    <div className="overflow-hidden transition-[height] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" style={{ height: h ?? undefined }}>
       <div ref={inner}>{children}</div>
     </div>
   );
@@ -1073,7 +1072,7 @@ function ScanPlanCard({ plan }: { plan: ScanPlan | null }) {
       <div className="flex items-start gap-3.5">
         <span
           className={cn(
-            "relative isolate flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-white transition-shadow duration-300",
+            "relative isolate flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-white",
             calm ? "shadow-[0_10px_20px_-12px_rgba(5,150,105,0.8)]" : "shadow-[0_10px_20px_-12px_rgba(210,52,32,0.8)]"
           )}
           aria-hidden="true"

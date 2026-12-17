@@ -2660,4 +2660,5 @@ export const te: Record<string, string> = {
   "Yes, came to work": "అవును, పనికి వచ్చాను",
   "Choose an arrival time within college hours ({open} – {close}).": "కాలేజీ సమయంలో ({open} – {close}) వచ్చే సమయం ఎంచుకోండి.",
   "Not used · not counted": "వాడలేదు · లెక్కలో లేదు",
+  "College opens": "కాలేజీ ప్రారంభం",
 };
