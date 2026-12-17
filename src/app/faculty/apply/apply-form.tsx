@@ -118,7 +118,7 @@ function ApproverChoice({ options }: { options: FacultyApproverOptions | undefin
 }
 
 /** The request form: Exit / Entry switch, request type, dates, approver, reason, note. Calls onSubmitted after the server accepts it. */
-export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; halfDay: HalfDayTimings }) {
+export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: (r: { permissionId?: string; emergency?: boolean }) => void; halfDay: HalfDayTimings }) {
   const t = useT();
   const approverOptions = useAppStore((s) => s.data.approverOptions) as FacultyApproverOptions | undefined;
   const userName = useAppStore((s) => s.user?.name) ?? "";
@@ -395,7 +395,7 @@ export function ApplyForm({ onSubmitted, halfDay }: { onSubmitted: () => void; h
       } else if (result?.success) {
         // Refresh the store so the new pass is loaded into myPasses
         useAppStore.getState().refresh(true);
-        onSubmitted();
+        onSubmitted({ permissionId: "permissionId" in result ? (result.permissionId as string) : undefined, emergency: "emergency" in result && !!result.emergency });
       }
     } catch {
       setError("Something went wrong. Please try again.");

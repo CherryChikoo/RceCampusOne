@@ -212,7 +212,15 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
 
   // Set when the reader picks a tab themselves during the success screen
   const switchedRef = useRef(false);
-  function submitted() {
+  function submitted(r: { permissionId?: string; emergency?: boolean }) {
+    // Emergency: approved at once — straight to the pass and its QR (no "Request submitted" screen)
+    if (r.emergency && r.permissionId) {
+      prefetchLiveQr(r.permissionId);
+      setHiddenKey(null);
+      setActiveTab("APPLY");
+      scrollPageToTop();
+      return;
+    }
     switchedRef.current = false;
     setSuccess(true);
     // Shown for a moment, then the Apply tab with the new request (and its QR once approved)
