@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
-import { ArrowLeft, CheckCircle2, ChevronRight, Layers, LogIn, LogOut, Plus } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronRight, Layers, LogIn, LogOut, Plus, QrCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { scrollPageToTop } from "@/lib/ui/scroll-top";
 import { usePassWatch, QR_LIVE_CHECK_MS } from "@/hooks/use-pass-watch";
@@ -419,10 +419,19 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
               >
                 <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               </button>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <h2 className="text-lg font-semibold leading-snug text-zinc-100 sm:text-xl">{t("Add another pass")}</h2>
                 <p className="truncate text-[13px] font-medium text-zinc-500">{t("Your current pass stays as it is")}</p>
               </div>
+              {/* Back to the pass with its QR, one tap */}
+              <button
+                type="button"
+                onClick={closeForm}
+                className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-b from-emerald-500 to-emerald-700 px-3.5 text-[14px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_10px_20px_-12px_rgba(4,120,87,0.9)] transition-[filter] hover:brightness-105"
+              >
+                <QrCode className="h-4 w-4" aria-hidden="true" />
+                <span className="whitespace-nowrap">{t("My QR")}</span>
+              </button>
             </div>
             <ApplyForm onSubmitted={submitted} halfDay={halfDay} />
           </div>
