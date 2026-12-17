@@ -76,6 +76,10 @@ export function PassHistory({ pinnedId, onOpen }: { pinnedId: string | null; onO
   const rows = list.data?.rows ?? NO_ROWS;
   const loading = (!list.data && !list.error) || (list.switching && rows.length === 0);
   const filtered = !!(date || q || kind || tab !== "ALL");
+  // The rows fade in when they are the answer to a new day / filter (not on a live refresh of the same list)
+  const viewKey = `${date}|${tab}|${kind}|${q}|${page}`;
+  const [shownFor, setShownFor] = useState({ data: list.data, key: viewKey, n: 0 });
+  if (list.data !== shownFor.data) setShownFor({ data: list.data, key: viewKey, n: shownFor.key === viewKey ? shownFor.n : shownFor.n + 1 });
 
   const FILTERS: { id: Tab; label: string }[] = [
     { id: "ALL", label: t("All") },
@@ -200,12 +204,13 @@ export function PassHistory({ pinnedId, onOpen }: { pinnedId: string | null; onO
             ))}
           </ul>
         ) : rows.length === 0 && !list.error ? (
-          <p className="glass-card flex items-center justify-center gap-2.5 rounded-3xl px-5 py-10 text-center text-base font-medium text-zinc-400">
+          <p key={`empty-${shownFor.n}`} className="glass-card animate-fade-in flex items-center justify-center gap-2.5 rounded-3xl px-5 py-10 text-center text-base font-medium text-zinc-400">
             <History className="h-5 w-5 text-orange-500" aria-hidden="true" />
             {filtered ? t("No passes match these filters.") : t("You have not requested any passes yet.")}
           </p>
         ) : (
-          <ul className="space-y-2.5">
+          // A new day / filter: the new rows fade in (never a hard swap)
+          <ul key={`rows-${shownFor.n}`} className="animate-fade-in space-y-2.5">
             {rows.map((p: any) => {
               const reqType = facultyRequestTypeLabel(p.requestType);
               const when = [passDates(p), facultyWindowText(p) ?? (p.expectedExit ? formatTime(p.expectedExit) : null)].filter(Boolean).join(" · ");

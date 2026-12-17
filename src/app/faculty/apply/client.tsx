@@ -44,6 +44,8 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
   const approverOptions = useAppStore((s) => s.data.approverOptions) as FacultyApproverOptions | undefined;
 
   const [activeTab, setActiveTab] = useState<TabState>(initialTab);
+  // Apply ↔ Pass history slide like steps (history comes from the right, Apply from the left); none on first load
+  const [tabMoved, setTabMoved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   useEffect(() => {
@@ -365,6 +367,7 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
               aria-selected={activeTab === key}
               onClick={() => {
                 switchedRef.current = true;
+                if (key !== activeTab) setTabMoved(true);
                 setActiveTab(key);
               }}
               className={cn("h-11 rounded-full text-[15px] font-semibold transition-colors", activeTab === key ? "text-white" : "text-zinc-400 hover:text-zinc-100")}
@@ -437,7 +440,7 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
           </div>
         ) : (
           // Step 1: the current pass (QR first), the other passes, and Add another pass on top
-          <div className={cn("space-y-5 sm:space-y-6", cameBack && "step-enter-back")}>
+          <div className={cn("space-y-5 sm:space-y-6", (cameBack || tabMoved) && "step-enter-back")}>
             {pinnedCard && (
               <div className="flex sm:justify-end">
                 <Button
@@ -456,7 +459,9 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
           </div>
         )
       ) : (
-        <PassHistory pinnedId={null} onOpen={setDetailsPass} />
+        <div className={cn(tabMoved && "step-enter-next")}>
+          <PassHistory pinnedId={null} onOpen={setDetailsPass} />
+        </div>
       )}
 
       <Modal open={!!detailsPass} onClose={() => setDetailsPass(null)} className="max-w-2xl" anchor="top" title={t("Permission Details")}>
