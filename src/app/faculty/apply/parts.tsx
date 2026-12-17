@@ -13,6 +13,23 @@ export function isOutOnPass(p: any): boolean {
   return p?.status === "EXITED" && p?.type !== "ENTRY" && !(p?.movements ?? []).some((m: any) => m.type === "ENTRY");
 }
 
+/**
+ * On leave and not in college: an approved Full / Multiple-Day CL not used at the gate, and they have
+ * not said they came in (Came to college → "VISIT", or were in college when it began → "IN_COLLEGE").
+ * No QR is shown for it: it opens only after "I came to college", for the exit scan.
+ */
+export function isAwayOnLeave(p: any): boolean {
+  return (
+    p?.status === "APPROVED" &&
+    p?.type !== "ENTRY" &&
+    (p?.requestType === "FULL_DAY_CL" || p?.requestType === "MULTI_DAY_CL") &&
+    !(p?.movements ?? []).length &&
+    !p?.qr?.usedForExit &&
+    p?.passKind !== "VISIT" &&
+    p?.passKind !== "IN_COLLEGE"
+  );
+}
+
 /** "12 Oct 2026" or "12 Oct 2026 – 14 Oct 2026" */
 export function passDates(p: { exitDate?: string | Date | null; endDate?: string | Date | null }): string {
   if (!p.exitDate) return "—";

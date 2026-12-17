@@ -2661,4 +2661,8 @@ export const te: Record<string, string> = {
   "Choose an arrival time within college hours ({open} – {close}).": "కాలేజీ సమయంలో ({open} – {close}) వచ్చే సమయం ఎంచుకోండి.",
   "Not used · not counted": "వాడలేదు · లెక్కలో లేదు",
   "College opens": "కాలేజీ ప్రారంభం",
+  "You're on leave today": "మీరు ఈరోజు సెలవులో ఉన్నారు",
+  "Not in college · no scan needed": "కాలేజీలో లేరు · స్కాన్ అవసరం లేదు",
+  "Came to college anyway? Tap below. The QR opens for the gate.": "అయినా కాలేజీకి వచ్చారా? కింద నొక్కండి. గేట్ కోసం QR తెరుచుకుంటుంది.",
+  "On leave": "సెలవులో",
 };

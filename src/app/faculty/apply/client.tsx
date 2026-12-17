@@ -26,7 +26,7 @@ import { ApplyForm } from "./apply-form";
 import type { HalfDayTimings } from "@/lib/passes/faculty-window";
 import { PassHistory } from "./pass-history";
 import { PinnedPass } from "./pinned-pass";
-import { isOutOnPass, passDates, type FacultyApproverOptions } from "./parts";
+import { isAwayOnLeave, isOutOnPass, passDates, type FacultyApproverOptions } from "./parts";
 import { lastOfTrip, tripAround } from "@/lib/passes/faculty-trips";
 import { facultyWindowText } from "@/lib/passes/faculty-window";
 import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
@@ -158,7 +158,8 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
   // while out), until hidden with "Hide QR"
   const [qrPassId, setQrPassId] = useState<string | null>(null);
   const [hiddenKey, setHiddenKey] = useState<string | null>(null);
-  const pinnedKey = pinned && pinned.status !== "PENDING" ? `${pinned.id}:${pinned.status}` : null;
+  // On leave at home: no QR until they say they came to college (then it opens by itself)
+  const pinnedKey = pinned && pinned.status !== "PENDING" && !isAwayOnLeave(pinned) ? `${pinned.id}:${pinned.status}:${pinned.passKind ?? ""}` : null;
   useEffect(() => {
     if (pinnedKey && pinnedKey !== hiddenKey && qrPassId !== pinned.id) setQrPassId(pinned.id);
     if (!pinnedKey && qrPassId) setQrPassId(null);

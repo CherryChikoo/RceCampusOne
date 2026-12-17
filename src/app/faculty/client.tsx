@@ -7,7 +7,8 @@ import { useT } from "@/components/providers/language-provider";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateTime } from "@/lib/utils";
-import { Users, Clock, CheckCircle2, ChevronRight, ClipboardCheck, Hourglass, LogIn, LogOut, QrCode } from "lucide-react";
+import { Users, Clock, CalendarDays, CheckCircle2, ChevronRight, ClipboardCheck, Hourglass, LogIn, LogOut, QrCode } from "lucide-react";
+import { isAwayOnLeave } from "@/app/faculty/apply/parts";
 import { facultyWindowText } from "@/lib/passes/faculty-window";
 import { prefetchLiveQr } from "@/lib/passes/live-qr-prefetch";
 import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
@@ -127,7 +128,9 @@ export function FacultyDashboardClient({ user }: Props) {
         {/* My pass, one tap away: ready (QR), out (return QR) or waiting — straight to the pass screen */}
         {(outPass || approvedPass || pendingPass) && (() => {
           const p = outPass ?? approvedPass ?? pendingPass;
-          const ready = !!(outPass || approvedPass);
+          // On leave at home: no QR to show (it opens on the pass screen after "I came to college")
+          const away = !outPass && !!approvedPass && isAwayOnLeave(approvedPass);
+          const ready = !away && !!(outPass || approvedPass);
           const when = [t(facultyRequestTypeLabel(p.requestType) || "Pass"), facultyWindowText(p)].filter(Boolean).join(" · ");
           return (
             <Link
@@ -138,16 +141,18 @@ export function FacultyDashboardClient({ user }: Props) {
               }}
               className={cn(
                 "flex min-h-[76px] items-center gap-3.5 rounded-3xl p-3.5 pr-4 text-white transition-[filter,transform] active:scale-[0.99] sm:p-4",
-                ready
+                away
+                  ? "bg-gradient-to-b from-[#34446e] to-[#1d2747] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_14px_28px_-16px_rgba(29,39,71,0.9)] hover:brightness-110"
+                  : ready
                   ? "bg-gradient-to-b from-emerald-500 to-emerald-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_14px_28px_-16px_rgba(4,120,87,0.9)] hover:brightness-105"
                   : "bg-gradient-to-b from-amber-500 to-amber-600 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_14px_28px_-16px_rgba(180,83,9,0.9)] hover:brightness-105"
               )}
             >
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20">
-                {ready ? <QrCode className="h-6 w-6" aria-hidden="true" /> : <Hourglass className="h-6 w-6" aria-hidden="true" />}
+                {away ? <CalendarDays className="h-6 w-6" aria-hidden="true" /> : ready ? <QrCode className="h-6 w-6" aria-hidden="true" /> : <Hourglass className="h-6 w-6" aria-hidden="true" />}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[17px] font-bold leading-snug">{outPass ? t("Show return QR") : approvedPass ? t("Show my QR pass") : t("Waiting for approval")}</span>
+                <span className="block text-[17px] font-bold leading-snug">{outPass ? t("Show return QR") : away ? t("On leave") : approvedPass ? t("Show my QR pass") : t("Waiting for approval")}</span>
                 <span className="block truncate text-[14px] font-medium text-white/90">{when}</span>
               </span>
               <ChevronRight className="h-6 w-6 shrink-0" aria-hidden="true" />

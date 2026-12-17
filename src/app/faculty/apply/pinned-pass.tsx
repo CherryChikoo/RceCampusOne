@@ -12,7 +12,7 @@ import { formatDelay } from "@/lib/passes/return-scan";
 import { OVERSTAY_GRACE_MINUTES, durationText, overstayOutcome } from "@/lib/passes/overstay-rule";
 import { PERMISSION_MINUTES } from "@/lib/passes/faculty-window";
 import { cn, formatDateTime } from "@/lib/utils";
-import { Cell, approverText, isOutOnPass, passDates, type FacultyApproverOptions } from "./parts";
+import { Cell, approverText, isAwayOnLeave, isOutOnPass, passDates, type FacultyApproverOptions } from "./parts";
 import { isNoExpiry } from "@/lib/passes/no-expiry";
 
 /** Milliseconds now, ticking every second while `on` (0 until the page has loaded: nothing differs from the server) */
@@ -80,7 +80,9 @@ export function PinnedPass({
   const t = useT();
   const pending = pass.status === "PENDING";
   const out = isOutOnPass(pass);
-  const hasQr = !pending;
+  // On leave, not in college: no QR (it opens after "I came to college", for the exit scan)
+  const away = isAwayOnLeave(pass);
+  const hasQr = !pending && !away;
   const noLimit = isNoExpiry(pass.qr?.expiresAt);
   const expiresAt: string | null = !pending && !out && !noLimit ? pass.qr?.expiresAt ?? null : null;
   const now = useNow(!!expiresAt && qrOpen);
@@ -94,7 +96,7 @@ export function PinnedPass({
       : pass.approverType === "DEAN"
       ? t("Dean")
       : t("HOD");
-  const title = pending ? t("Waiting for approval") : out ? t("You're out on a pass") : t("Show this at the gate");
+  const title = pending ? t("Waiting for approval") : out ? t("You're out on a pass") : away ? t("You're on leave today") : t("Show this at the gate");
   const reqType = facultyRequestTypeLabel(pass.requestType);
   const windowText = facultyWindowText(pass);
   const session = halfDaySession(pass);
@@ -154,13 +156,13 @@ export function PinnedPass({
         <div className={cn("min-w-0 space-y-4", hasQr && qrOpen && "lg:col-start-1 lg:row-start-1")}>
           <div className="flex items-start gap-3 sm:gap-4">
             <span className="icon-tile flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
-              {pending ? <Clock className="h-6 w-6" aria-hidden="true" /> : <ShieldCheck className="h-6 w-6" aria-hidden="true" />}
+              {pending ? <Clock className="h-6 w-6" aria-hidden="true" /> : away ? <CalendarDays className="h-6 w-6" aria-hidden="true" /> : <ShieldCheck className="h-6 w-6" aria-hidden="true" />}
             </span>
             <div className="min-w-0 flex-1">
               <h2 className="text-xl font-semibold leading-snug text-zinc-100 sm:text-2xl">{title}</h2>
               <p className="mt-0.5 flex items-center gap-1.5 text-[14px] font-medium text-zinc-500">
-                {pass.type === "ENTRY" ? <LogIn className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" /> : <LogOut className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" />}
-                {pending ? `${t("Waiting for")} ${waitingFor}` : pass.type === "ENTRY" ? t("Coming in") : t("Going out")}
+                {away ? <MapPin className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" /> : pass.type === "ENTRY" ? <LogIn className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" /> : <LogOut className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" />}
+                {pending ? `${t("Waiting for")} ${waitingFor}` : away ? t("Not in college · no scan needed") : pass.type === "ENTRY" ? t("Coming in") : t("Going out")}
               </p>
             </div>
             <StatusBadge status={pass.status} by="faculty" />
@@ -289,6 +291,7 @@ export function PinnedPass({
           )}
           {leaveToday && !visiting && (onLeaveVisit || onCameToWork) && (
             <div className="grid gap-2 sm:grid-cols-2">
+              <p className="text-[13px] font-medium leading-snug text-zinc-500 sm:col-span-2">{t("Came to college anyway? Tap below. The QR opens for the gate.")}</p>
               {onLeaveVisit && (
                 <Button onClick={onLeaveVisit} disabled={leaveBusy} variant="outline" className="h-12 w-full justify-start gap-2.5 border-sky-200 bg-sky-50/70 text-[14px] font-semibold text-sky-800 hover:bg-sky-100">
                   <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" /> {t("I came to college (still on leave)")}
@@ -313,7 +316,7 @@ export function PinnedPass({
                 <X className="h-4 w-4" aria-hidden="true" /> {t("Hide QR")}
               </Button>
             )}
-            <Button onClick={onDetails} variant="outline" className={cn("h-11 w-full font-semibold sm:h-12 sm:w-auto", !canCancel && qrOpen === false && hasQr && "col-span-2")}>
+            <Button onClick={onDetails} variant="outline" className={cn("h-11 w-full font-semibold sm:h-12 sm:w-auto", !canCancel && (!hasQr || !qrOpen) && "col-span-2")}>
               {t("Details")}
             </Button>
             {canCancel && (
