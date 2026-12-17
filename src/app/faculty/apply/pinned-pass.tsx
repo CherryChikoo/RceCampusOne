@@ -187,13 +187,50 @@ export function PinnedPass({
         )}
 
         <div className={cn("min-w-0 space-y-4", hasQr && qrOpen && "lg:col-start-1 lg:row-start-2")}>
-          <dl className="grid grid-cols-2 gap-2 sm:gap-3">
-            <Cell icon={<FileText />} label={t("Request type")} value={reqType || pass.purpose} />
-            <Cell icon={<CalendarDays />} label={t("Date")} value={passDates(pass)} />
-            {windowText && <Cell icon={<Clock />} label={session ? t(session === "MORNING" ? "Morning" : session === "AFTERNOON" ? "Afternoon" : "Custom") : t("Time")} value={windowText} />}
-            <Cell icon={<UserRound />} label={t("Approver")} value={approverText(pass, options, t)} className="max-sm:col-span-2" />
-            <Cell icon={<Clock />} label={t("Requested")} value={pass.createdAt ? formatDateTime(pass.createdAt) : "—"} className="max-sm:hidden" />
-            <Cell icon={<FileText />} label={t("Reason")} value={pass.purpose} className="col-span-2" />
+          {/* The pass at a glance: type and date as chips, the time large */}
+          <div className="rounded-2xl bg-gradient-to-br from-[#fff1ec] via-white to-white p-3.5 ring-1 ring-inset ring-orange-500/15 sm:p-4">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] px-3 py-1 text-[13px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                {t(reqType || "Pass")}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[13px] font-semibold text-zinc-200 ring-1 ring-inset ring-zinc-800">
+                <CalendarDays className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" />
+                {passDates(pass)}
+              </span>
+              {session && (
+                <span className="inline-flex items-center rounded-full bg-amber-500/10 px-3 py-1 text-[13px] font-semibold text-amber-800">{t(session === "MORNING" ? "Morning" : session === "AFTERNOON" ? "Afternoon" : "Custom")}</span>
+              )}
+            </div>
+            {windowText && (
+              <p className="mt-2.5 flex items-center gap-2 text-[22px] font-semibold leading-tight tracking-tight text-zinc-100 tabular-nums sm:text-2xl">
+                <Clock className="h-5 w-5 shrink-0 text-orange-500" aria-hidden="true" />
+                {windowText}
+              </p>
+            )}
+          </div>
+
+          {/* Who approved, why, when asked: one neat row each */}
+          <dl className="divide-y divide-zinc-800/60 rounded-2xl bg-white/80 px-3.5 ring-1 ring-inset ring-zinc-800/70 sm:px-4">
+            {(
+              [
+                [<UserRound key="a" />, t("Approver"), approverText(pass, options, t), ""],
+                [<FileText key="r" />, t("Reason"), pass.purpose, ""],
+                [<Clock key="q" />, t("Requested"), pass.createdAt ? formatDateTime(pass.createdAt) : "", "max-sm:hidden"],
+              ] as const
+            )
+              .filter(([, , v]) => !!v)
+              .map(([icon, label, value, cls]) => (
+                <div key={label} className={cn("flex min-w-0 items-start gap-3 py-2.5", cls)}>
+                  <span className="icon-tile mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg [&>svg]:h-4 [&>svg]:w-4" aria-hidden="true">
+                    {icon}
+                  </span>
+                  <div className="min-w-0">
+                    <dt className="text-[12px] font-medium text-zinc-500">{label}</dt>
+                    <dd className="break-words text-[15px] font-semibold leading-snug text-zinc-100">{value}</dd>
+                  </div>
+                </div>
+              ))}
           </dl>
 
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:gap-2.5">
