@@ -466,6 +466,36 @@ export async function markLeaveVisit(permissionId: string) {
 }
 
 /**
+ * "I came to college" tapped by mistake: back to an ordinary leave day (no QR), as long as the
+ * gate has not scanned it. Kept in the pass's change history; the HOD / Dean see it was undone.
+ */
+export async function undoLeaveVisit(permissionId: string) {
+  const r = await runningLeave(permissionId);
+  if ("error" in r) return { error: r.error };
+  if (r.p.passKind !== "VISIT") return { success: true };
+  const now = new Date();
+  try {
+    await prisma.$transaction(async (tx) => {
+      await allowPassChange(tx, `Not in college: visit undone at ${clockIst(now)}`);
+      // Only while still unscanned (a scan at the same moment wins)
+      const done = await tx.permission.updateMany({
+        where: { id: r.p.id, passKind: "VISIT", status: "APPROVED", qr: { usedForExit: false } },
+        data: { passKind: null },
+      });
+      if (done.count !== 1) throw new Error("SCANNED");
+    });
+  } catch (err: any) {
+    if (err?.message === "SCANNED") return { error: "The gate already scanned this pass." };
+    console.error("[undoLeaveVisit] failed:", err?.message);
+    return { error: "Could not change the leave. Please try again." };
+  }
+  notifyPassHolder(r.p.id);
+  notifyLeaveDay(r.p.id, "Not in college after all", `At ${clockIst(now)} · the college visit was undone, the leave stays`);
+  revalidatePath("/faculty");
+  return { success: true };
+}
+
+/**
  * On leave, but came to work: the leave ends from today. Today becomes an arrival pass — the gate's
  * entry scan decides what the time until then counts as (none / 1-Hour Permission / Half-Day CL /
  * the Full-Day CL stays; see came-to-work.ts). A several-day leave keeps the days before today.

@@ -8,7 +8,7 @@ import { scrollPageToTop } from "@/lib/ui/scroll-top";
 import { usePassWatch, QR_LIVE_CHECK_MS } from "@/hooks/use-pass-watch";
 import { holdPassScreen } from "@/lib/signed-out";
 import { passSig } from "@/lib/passes/pass-sig";
-import { cameToWork, cancelFacultyPermissionRequest, markLeaveVisit } from "@/server/actions/faculty-permissions";
+import { cameToWork, cancelFacultyPermissionRequest, markLeaveVisit, undoLeaveVisit } from "@/server/actions/faculty-permissions";
 import { callGate } from "@/lib/gate-call";
 import { prefetchLiveQr, takePrefetchedLiveQr } from "@/lib/passes/live-qr-prefetch";
 import { canMakeOfflineQr, nextQrToken, qrRotateMs } from "@/lib/qr/offline-qr";
@@ -75,12 +75,13 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
   // (the leave ends; the entry scan decides what the time until then counts as)
   const [leaveBusy, setLeaveBusy] = useState(false);
   const [confirmWorkId, setConfirmWorkId] = useState<string | null>(null);
-  async function leaveDay(kind: "visit" | "work", id: string) {
+  async function leaveDay(kind: "visit" | "work" | "undo", id: string) {
     setLeaveBusy(true);
     setError(null);
     try {
-      const res: any = kind === "visit" ? await markLeaveVisit(id) : await cameToWork(id);
+      const res: any = kind === "visit" ? await markLeaveVisit(id) : kind === "undo" ? await undoLeaveVisit(id) : await cameToWork(id);
       if (res?.error) setError(res.error);
+      else if (kind === "undo") setQrPassId(null);
       else {
         setHiddenKey(null);
         setQrPassId(res?.permissionId ?? id);
@@ -346,6 +347,7 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
       canCancel={pinned.status === "PENDING" || (pinned.status === "APPROVED" && !pinned.movements?.length && !pinned.qr?.usedForExit && (pinned.passKind === "IN_COLLEGE" || (pinned.requestType !== "FULL_DAY_CL" && pinned.requestType !== "MULTI_DAY_CL")))}
       leaveBusy={leaveBusy}
       onLeaveVisit={() => leaveDay("visit", pinned.id)}
+      onNotInCollege={() => leaveDay("undo", pinned.id)}
       onCameToWork={() => setConfirmWorkId(pinned.id)}
       cancelling={cancelling}
       onShowQr={() => {

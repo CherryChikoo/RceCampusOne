@@ -3090,4 +3090,6 @@ export const te: Record<string, string> = {
   "On leave today. No scan is needed to come in. To leave, they tap \"I came to college\" on their phone and show the QR.": "ఈరోజు సెలవులో ఉన్నారు. లోపలికి రావడానికి స్కాన్ అవసరం లేదు. వెళ్లేటప్పుడు ఫోన్‌లో \"నేను కాలేజీకి వచ్చాను\" నొక్కి QR చూపించాలి.",
   "You are on leave. Tap \"I came to college\" first to show the QR.": "మీరు సెలవులో ఉన్నారు. QR కోసం ముందు \"నేను కాలేజీకి వచ్చాను\" నొక్కండి.",
   "Could not delete. Please try again.": "తొలగించలేకపోయాం. మళ్లీ ప్రయత్నించండి.",
+  "The gate already scanned this pass.": "గేట్ వద్ద ఈ పాస్ ఇప్పటికే స్కాన్ అయింది.",
+  "Not in college after all": "కాలేజీలో లేరు",
 };

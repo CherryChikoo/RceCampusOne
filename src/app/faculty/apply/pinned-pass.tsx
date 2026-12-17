@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Briefcase, CalendarDays, ChevronRight, Clock, FileText, LogIn, LogOut, MapPin, QrCode, ShieldCheck, Siren, UserRound, X } from "lucide-react";
+import { Briefcase, CalendarDays, ChevronRight, Clock, FileText, Loader2, LogIn, LogOut, MapPin, QrCode, ShieldCheck, Siren, Undo2, UserRound, X } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { Button } from "@/components/ui/button";
 import { Collapse } from "@/components/ui/collapse";
@@ -55,6 +55,7 @@ export function PinnedPass({
   joined = [],
   leaveBusy = false,
   onLeaveVisit,
+  onNotInCollege,
   onCameToWork,
 }: {
   pass: any;
@@ -74,6 +75,8 @@ export function PinnedPass({
   leaveBusy?: boolean;
   /** Leave day: came to college anyway (still on leave) */
   onLeaveVisit?: () => void;
+  /** Leave day: "I came to college" was a mistake — back to the leave at home */
+  onNotInCollege?: () => void;
   /** Leave day: came to work (the leave ends at the entry scan) */
   onCameToWork?: () => void;
 }) {
@@ -283,15 +286,26 @@ export function PinnedPass({
 
           {/* Leave day: the guard lets them in; the app says what the gate scan means */}
           {((visiting && pass.passKind === "VISIT") || cameIn) && (
-            <p className={cn("flex items-start gap-2.5 rounded-2xl px-3.5 py-3 text-[14px] font-semibold leading-snug ring-1 ring-inset", cameIn ? "bg-emerald-50 text-emerald-800 ring-emerald-200" : "bg-sky-50 text-sky-800 ring-sky-200")}>
+            <div className={cn("flex items-start gap-2.5 rounded-2xl px-3.5 py-3 text-[14px] font-semibold leading-snug ring-1 ring-inset", cameIn ? "bg-emerald-50 text-emerald-800 ring-emerald-200" : "bg-sky-50 text-sky-800 ring-sky-200")}>
               {cameIn ? <Briefcase className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}
               <span>
                 {cameIn ? t("Came to work: scan this QR as you come in") : t("Came to college during leave")}
                 <span className="mt-0.5 block text-[13px] font-medium opacity-90">
                   {cameIn ? t("Show this QR at the gate as you come in. The time until the scan counts.") : t("Show this QR at the gate when you leave. The leave stays.")}
                 </span>
+                {!cameIn && onNotInCollege && (
+                  <button
+                    type="button"
+                    onClick={onNotInCollege}
+                    disabled={leaveBusy}
+                    className="mt-2.5 inline-flex h-10 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-semibold text-sky-800 ring-1 ring-inset ring-sky-300 transition-colors hover:bg-sky-100 active:bg-sky-100 disabled:opacity-60"
+                  >
+                    {leaveBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Undo2 className="h-4 w-4" aria-hidden="true" />}
+                    {t("Not in college")}
+                  </button>
+                )}
               </span>
-            </p>
+            </div>
           )}
           {/* Leave day: its own panel — a heading, then one tap row per choice (icon, what it does, ›) */}
           {leaveToday && !visiting && (onLeaveVisit || onCameToWork) && (
