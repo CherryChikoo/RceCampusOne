@@ -442,6 +442,17 @@ export async function generateLiveQrToken(permissionId: string) {
   }
 
   if (permission.status !== "APPROVED") return { error: "Permission is not approved" };
+  // Faculty leave at home: no QR until they say they came to college (the gate does not scan it either)
+  if (
+    permission.facultyId &&
+    permission.type !== "ENTRY" &&
+    (permission.requestType === "FULL_DAY_CL" || permission.requestType === "MULTI_DAY_CL") &&
+    permission.passKind !== "VISIT" &&
+    permission.passKind !== "IN_COLLEGE" &&
+    !permission.qr?.usedForExit
+  ) {
+    return { error: "You're on leave. Tap \"I came to college\" first to show the QR." };
+  }
   if (!permission.qr || !permission.qr.active) return { error: "QR credential is not active" };
   if (permission.qr.expiresAt < new Date()) return { error: "This gate pass has expired." };
   if (permission.type === "EXIT" && permission.qr.usedForExit) return { error: "Pass already used for exit" };

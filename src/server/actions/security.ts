@@ -7,6 +7,7 @@ import { notifyLeaveDay, notifyLive, notifyOverstay, notifyPassHolder } from "@/
 import { requireRole, getAuthUser, type AuthUser } from "@/lib/auth/helpers";
 import { verifyScannedQr } from "@/lib/qr/token";
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 import { gatePhotoFolder, isSafeStoragePath, uploadExitPhotoAdmin } from "@/lib/storage/storage-admin";
 import { istDateString, istDayRangeFromParam, istStartOfDay } from "@/lib/time/ist";
 import { fillMovementPeople } from "@/lib/people";
@@ -116,7 +117,24 @@ export async function getNoPhonePasses(): Promise<{ passes: GatePick[] }> {
  * and return the pass details for the guard.
  */
 export async function verifyQrScan(token: string) {
-  return verifyScan(token);
+  try {
+    return await verifyScan(token);
+  } catch (err) {
+    // Sign-in / role redirects pass through; anything else is a clear answer, never a crash at the gate
+    unstable_rethrow(err);
+    console.error("[verifyQrScan] failed:", (err as Error)?.message);
+    return { valid: false, error: "Could not check this pass. Scan again." };
+  }
+}
+
+/** A database / unexpected error never reaches the guard as raw text: our own checks (plain Error) do */
+function gateErrorText(err: any, fallback: string): string {
+  const internal = typeof err?.name === "string" && err.name.startsWith("PrismaClient");
+  if (internal || !err?.message) {
+    console.error("[gate] save failed:", err?.message);
+    return fallback;
+  }
+  return err.message;
 }
 
 /** (inner: `_switched` = the label of a pass whose time was over, when the scan moved to their running pass) */
@@ -188,15 +206,23 @@ async function verifyScan(token: string, _switched?: string): Promise<any> {
       }
     }
     if (!permissionId) {
-      // A faculty member without their phone: found by employee ID (an approved pass, or out on one)
-      const facultyPerm = await prisma.permission.findFirst({
-        where: {
-          faculty: { employeeId: { equals: input, mode: "insensitive" } },
-          OR: [{ status: "APPROVED", qr: { active: true } }, OPEN_TRIP_WHERE],
-        },
-        orderBy: { createdAt: "desc" },
-        select: { id: true },
+      // A faculty member without their phone: found by employee ID — the pass the gate can act on now:
+      // out on one first, then the one whose time covers now, then the soonest today (never a later day's)
+      const open = await prisma.permission.findMany({
+        where: { AND: [{ faculty: { employeeId: { equals: input, mode: "insensitive" } } }, gateOpenWhere()] },
+        select: TRIP_SELECT,
+        take: 20,
       });
+      const nowMs = Date.now();
+      const startOf = (p: (typeof open)[number]) => passWindow(p)?.start.getTime() ?? new Date(p.exitDate).getTime();
+      const facultyPerm =
+        open.find((p) => p.status === "EXITED") ??
+        open.find((p) => {
+          const w = passWindow(p);
+          return !!w && w.start.getTime() <= nowMs && w.end.getTime() > nowMs;
+        }) ??
+        [...open].sort((a, b) => Math.abs(startOf(a) - nowMs) - Math.abs(startOf(b) - nowMs))[0] ??
+        null;
       if (facultyPerm) {
         permissionId = facultyPerm.id;
         manualOverride = true;
@@ -332,6 +358,21 @@ async function verifyScan(token: string, _switched?: string): Promise<any> {
     return { valid: false, error: "This pass has no QR credential (not approved)" };
   }
 
+  // Faculty on leave who have not said they came in: nothing to scan (they come in freely; to leave
+  // again they tap "I came to college" on their phone, which opens the leave QR for the exit)
+  if (
+    permission.facultyId &&
+    !permission.studentId &&
+    permission.status === "APPROVED" &&
+    permission.type !== "ENTRY" &&
+    (permission.requestType === "FULL_DAY_CL" || permission.requestType === "MULTI_DAY_CL") &&
+    !permission.qr.usedForExit &&
+    permission.passKind !== "VISIT" &&
+    permission.passKind !== "IN_COLLEGE"
+  ) {
+    return { valid: false, error: "On leave today. No scan is needed to come in. To leave, they tap \"I came to college\" on their phone and show the QR." };
+  }
+
   if (permission.status === "APPROVED" && permission.qr.active && new Date(permission.qr.expiresAt) < new Date()) {
     await prisma.$transaction([
       prisma.permission.updateMany({
@@ -369,9 +410,13 @@ async function verifyScan(token: string, _switched?: string): Promise<any> {
 
   if (!allowedAction) {
     if (permission.type !== "ENTRY" && (permission.status === "EXITED" || permission.qr.usedForExit)) {
+      // Faculty / hostellers come back on the same pass: if it is not allowed now, it was already used both ways
+      const comesBack = !!permission.facultyId || permission.approverType === "WARDEN";
       return {
         valid: false,
-        error: "This Exit Pass has already been used to leave campus. The student must raise a separate Entry Request to enter campus.",
+        error: comesBack
+          ? "This pass was already used (exit and return recorded)."
+          : "This Exit Pass has already been used to leave campus. The student must raise a separate Entry Request to enter campus.",
       };
     }
     if (permission.type === "ENTRY" && permission.qr.usedForEntry) {
@@ -817,7 +862,7 @@ export async function registerExit(
     });
   } catch (err: any) {
     if (err?.code === "P2002") return { error: "Exit already registered for this permission" };
-    return { error: err.message || "Failed to register exit" };
+    return { error: gateErrorText(err, "Could not save the exit. Scan again.") };
   }
 
   // Saved: a problem refreshing pages or notifying must not tell the guard it failed
@@ -1027,7 +1072,7 @@ export async function registerEntry(
     });
   } catch (err: any) {
     if (err?.code === "P2002") return { error: "Entry already registered for this permission" };
-    return { error: err.message || "Failed to register entry" };
+    return { error: gateErrorText(err, "Could not save the entry. Scan again.") };
   }
 
   // Saved: a problem refreshing pages or notifying must not tell the guard it failed
