@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/db/prisma";
-import { raisedFor } from "@/lib/passes/raised-by";
+import { noPhonePassIds, raisedFor } from "@/lib/passes/raised-by";
 import type { Prisma } from "@prisma/client";
 import { notifyLive, notifyOverstay, notifyPassHolder } from "@/lib/realtime/notify";
 import { requireRole, getAuthUser, type AuthUser } from "@/lib/auth/helpers";
@@ -41,6 +41,74 @@ async function getSecurityStaffId(user: AuthUser): Promise<string | null> {
 const ROLL_RE = /^[A-Za-z0-9/_-]{2,30}$/;
 
 /**
+ * A pass the gate can act on now: approved with a live QR (not a hostel pass), or out on a
+ * trip that comes back on the same pass (faculty, a hosteller's outing) — and not a future day's.
+ */
+function gateOpenWhere(): Prisma.PermissionWhereInput {
+  const tomorrow = new Date(istStartOfDay().getTime() + 24 * 60 * 60 * 1000);
+  return {
+    AND: [
+      { OR: [{ AND: [{ status: "APPROVED", qr: { active: true } }, { OR: [{ passKind: null }, { passKind: { not: "HOSTEL" } }] }] }, OPEN_TRIP_WHERE] },
+      { exitDate: { lt: tomorrow } },
+    ],
+  };
+}
+
+const PICK_SELECT = {
+  id: true, status: true, type: true, expectedExit: true, expectedReturn: true, exitDate: true,
+  student: { select: { studentRoll: true, department: true, profile: { select: { id: true, name: true, avatarUpdatedAt: true } } } },
+  faculty: { select: { employeeId: true, department: true, profile: { select: { id: true, name: true, avatarUpdatedAt: true } } } },
+} satisfies Prisma.PermissionSelect;
+
+/** One person to pick at the gate (No phone list, or several matches for a short code) */
+export type GatePick = {
+  id: string;
+  name: string;
+  code: string;
+  dept: string | null;
+  photoUrl: string | null;
+  isFaculty: boolean;
+  /** OUT: going out now · IN: coming in (an entry pass, or back from a trip) */
+  move: "OUT" | "IN";
+  /** Planned time of that move (ISO) */
+  at: string | null;
+};
+
+function toPick(p: Prisma.PermissionGetPayload<{ select: typeof PICK_SELECT }>): GatePick {
+  const who = p.student ?? p.faculty;
+  const prof = who?.profile;
+  const move: "OUT" | "IN" = p.status === "EXITED" || p.type === "ENTRY" ? "IN" : "OUT";
+  const at = move === "OUT" ? p.expectedExit : p.status === "EXITED" ? p.expectedReturn : p.expectedExit;
+  return {
+    id: p.id,
+    name: prof?.name ?? "—",
+    code: p.student?.studentRoll ?? p.faculty?.employeeId ?? "",
+    dept: who?.department ?? null,
+    photoUrl: prof?.avatarUpdatedAt ? `/avatar/${prof.id}?v=${new Date(prof.avatarUpdatedAt).getTime()}` : null,
+    isFaculty: !!p.faculty,
+    move,
+    at: at ? at.toISOString() : null,
+  };
+}
+
+/**
+ * The gate's "No phone" list: passes raised for someone without a phone that can be used now
+ * (soonest first). Tap one to open it — no typing. Small: a handful a day, one indexed query.
+ */
+export async function getNoPhonePasses(): Promise<{ passes: GatePick[] }> {
+  await requireRole("SECURITY", "ADMIN");
+  const ids = await noPhonePassIds();
+  if (ids.length === 0) return { passes: [] };
+  const rows = await prisma.permission.findMany({
+    where: { AND: [{ id: { in: ids } }, gateOpenWhere()] },
+    orderBy: [{ exitDate: "asc" }, { expectedExit: { sort: "asc", nulls: "last" } }],
+    take: 40,
+    select: PICK_SELECT,
+  });
+  return { passes: rows.map(toPick) };
+}
+
+/**
  * Verify a scanned QR (rotating signed token) or a manually typed roll number
  * and return the pass details for the guard.
  */
@@ -56,7 +124,13 @@ export async function verifyQrScan(token: string) {
   let manualOverride = false;
   let tokenError: string | undefined;
 
-  if (input.startsWith("GP1.") || input.split(".").length === 3) {
+  if (/^ID:[A-Za-z0-9_-]{6,40}$/.test(input)) {
+    // Picked from the No phone list (or from several matches): that pass, if the gate can act on it now
+    const picked = await prisma.permission.findFirst({ where: { AND: [{ id: input.slice(3) }, gateOpenWhere()] }, select: { id: true } });
+    if (!picked) return { valid: false, error: "This pass cannot be used now" };
+    permissionId = picked.id;
+    manualOverride = true;
+  } else if (input.startsWith("GP1.") || input.split(".").length === 3) {
     // Signed rotating code (compact, or a legacy JWT). Only live codes are
     // accepted, so screenshots of an old QR stop working within a minute.
     const result = await verifyScannedQr(input);
@@ -118,6 +192,30 @@ export async function verifyQrScan(token: string) {
       if (facultyPerm) {
         permissionId = facultyPerm.id;
         manualOverride = true;
+      }
+    }
+    if (!permissionId && input.length >= 3 && input.length <= 6) {
+      // Only the last few letters typed ("05G7"): the open passes whose roll number / employee ID ends with them
+      const end = input.toUpperCase();
+      const matches = await prisma.permission.findMany({
+        where: {
+          AND: [
+            gateOpenWhere(),
+            { OR: [{ student: { studentRoll: { endsWith: end } } }, { faculty: { employeeId: { endsWith: input, mode: "insensitive" } } }] },
+          ],
+        },
+        orderBy: { createdAt: "desc" },
+        take: 12,
+        select: PICK_SELECT,
+      });
+      // One per person (their newest pass)
+      const seen = new Set<string>();
+      const picks = matches.map(toPick).filter((m) => (seen.has(m.code) ? false : (seen.add(m.code), true))).slice(0, 6);
+      if (picks.length === 1) {
+        permissionId = picks[0].id;
+        manualOverride = true;
+      } else if (picks.length > 1) {
+        return { valid: false, error: "Several people match. Tap the right one.", choices: picks };
       }
     }
   }

@@ -2610,4 +2610,11 @@ export const te: Record<string, string> = {
   "Pass and time": "పాస్, సమయం",
   "Waiting for the approver. You can only see it.": "ఆమోదించేవారి నిర్ణయం కోసం వేచి ఉంది. మీరు చూడగలరు మాత్రమే.",
   "No phone or can't apply? Raise the pass for them": "ఫోన్ లేదా? దరఖాస్తు చేయలేరా? వారి కోసం పాస్ ఇవ్వండి",
+  "No phone": "ఫోన్ లేదు",
+  "Going out": "బయటకు వెళ్తున్నారు",
+  "Coming in": "లోపలికి వస్తున్నారు",
+  "The last 4 letters are enough (like 05G7).": "చివరి 4 అక్షరాలు చాలు (ఉదా. 05G7).",
+  "Several people match. Tap the right one.": "చాలా మంది సరిపోతున్నారు. సరైన వారిని తాకండి.",
+  "No pass is waiting for someone without a phone.": "ఫోన్ లేని వారి కోసం ఏ పాస్ వేచి లేదు.",
+  "This pass cannot be used now": "ఈ పాస్ ఇప్పుడు ఉపయోగించలేరు",
 };

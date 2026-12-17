@@ -39,6 +39,8 @@ import { PassExtraDetails } from "@/components/passes/pass-extra";
 import { facultyRequestTypeLabel } from "@/lib/registers/definitions";
 import { formatDelay } from "@/lib/passes/return-scan";
 import { IconBadge } from "@/components/ui/icon-badge";
+import { useGateData } from "@/lib/gate-cache";
+import type { GatePick } from "@/server/actions/security";
 
 interface Props {
   user: { name: string; email: string; role: string };
@@ -58,6 +60,8 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
   const [selectedGate] = useState(gates[0]?.id || "");
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [manualToken, setManualToken] = useState("");
+  // Several people match a short code ("05G7"): tap the right one
+  const [choices, setChoices] = useState<GatePick[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -126,6 +130,12 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
     try {
       const result: any = await callGate("verifyQrScan", [token.trim()], 15_000);
       if (id !== scanIdRef.current) return; // cancelled or a newer scan started
+      if (!result?.valid && Array.isArray(result?.choices) && result.choices.length > 1) {
+        setChoices(result.choices);
+        setState("idle");
+        return;
+      }
+      setChoices(null);
       if (!result?.valid) {
         setError(result?.error || "Invalid QR code");
         setState("error");
@@ -265,6 +275,7 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
     setCapturedImage(null);
     photoUploadRef.current = null;
     setManualToken("");
+    setChoices(null);
     setError(null);
     setSuccess(null);
   }
@@ -399,6 +410,9 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
                 {t("Open Camera Scanner")}
               </Button>
 
+              {/* No phone: passes raised for people without a phone — tap the person, no typing */}
+              <NoPhonePanel onPick={(id) => handleVerify(`ID:${id}`)} />
+
               <div className="flex items-center gap-3" aria-hidden="true">
                 <span className="h-px flex-1 bg-zinc-800" />
                 <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">{t("Or Verify Manually")}</span>
@@ -434,6 +448,14 @@ export function ScanClient({ user, gates, autoStart = false }: Props) {
                   {t("Verify Pass")}
                 </Button>
               </div>
+              <p className="-mt-2 px-2 text-sm font-medium text-zinc-500">{t("The last 4 letters are enough (like 05G7).")}</p>
+
+              {choices && (
+                <div className="animate-fade-in space-y-2">
+                  <p className="text-base font-bold text-zinc-100">{t("Several people match. Tap the right one.")}</p>
+                  <PickList picks={choices} onPick={(id) => handleVerify(`ID:${id}`)} />
+                </div>
+              )}
             </CardContent>
           </Card>
         )}
@@ -853,6 +875,85 @@ function FactRow({ label, value, stacked = false }: { label: string; value: Reac
       <dd className={cn("min-w-0 break-words leading-snug", stacked ? "" : "text-right", empty ? "text-base text-zinc-500" : "text-lg font-bold text-zinc-100")}>
         {empty ? t("Not filled") : value}
       </dd>
+    </div>
+  );
+}
+
+/** One person per row: big photo, name, roll number / employee ID, and the move (out / in) with its time */
+function PickList({ picks, onPick }: { picks: GatePick[]; onPick: (id: string) => void }) {
+  const t = useT();
+  return (
+    <ul className="space-y-2">
+      {picks.map((p) => (
+        <li key={p.id}>
+          <button
+            type="button"
+            onClick={() => onPick(p.id)}
+            className="flex min-h-[72px] w-full items-center gap-3 rounded-2xl border-[1.5px] border-zinc-800 bg-white p-2.5 text-left transition-colors hover:border-violet-500/50 active:bg-violet-50"
+          >
+            {p.photoUrl ? (
+              <img src={p.photoUrl} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+            ) : (
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-xl font-bold text-violet-700" aria-hidden="true">
+                {p.name.charAt(0)}
+              </span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-lg font-bold leading-snug text-zinc-100">{p.name}</span>
+              <span className="block truncate text-base font-semibold tabular-nums text-zinc-400">
+                {p.code}
+                {p.dept ? ` · ${p.dept}` : ""}
+                {p.isFaculty ? ` · ${t("Faculty")}` : ""}
+              </span>
+            </span>
+            <span
+              className={cn(
+                "flex shrink-0 flex-col items-center justify-center rounded-xl px-2.5 py-1.5 text-center text-white",
+                p.move === "OUT" ? "bg-[#d23420]" : "bg-emerald-600"
+              )}
+            >
+              {p.move === "OUT" ? <LogOut className="h-4 w-4" aria-hidden="true" /> : <LogIn className="h-4 w-4" aria-hidden="true" />}
+              <span className="text-[13px] font-bold leading-tight">{p.move === "OUT" ? t("Out") : t("In")}</span>
+              {p.at && <span className="text-[12px] font-semibold tabular-nums leading-tight">{formatTime(p.at)}</span>}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The "No phone" button with its count; opens the list of passes raised for people without a phone (live) */
+function NoPhonePanel({ onPick }: { onPick: (id: string) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const q = useGateData<{ passes: GatePick[] }>("no-phone-passes", () => callGate("getNoPhonePasses", [], 12_000) as Promise<{ passes: GatePick[] }>, ["gate"]);
+  const passes = q.data?.passes ?? [];
+  return (
+    <div className="space-y-2.5">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex h-14 w-full items-center gap-3 rounded-2xl bg-violet-600 px-4 text-left text-white transition-colors hover:bg-violet-700"
+      >
+        <PhoneOff className="h-5 w-5 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate text-lg font-bold">{t("No phone")}</span>
+        {q.loading && !q.data ? (
+          <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+        ) : (
+          <span className="flex h-8 min-w-8 items-center justify-center rounded-full bg-white px-2.5 text-base font-bold tabular-nums text-violet-700">{passes.length}</span>
+        )}
+        <ChevronDown className={cn("h-5 w-5 shrink-0 transition-transform", open && "rotate-180")} aria-hidden="true" />
+      </button>
+      {open &&
+        (passes.length ? (
+          <div className="animate-fade-in">
+            <PickList picks={passes} onPick={onPick} />
+          </div>
+        ) : (
+          <p className="animate-fade-in rounded-2xl bg-zinc-950 px-4 py-3 text-base font-semibold text-zinc-400">{t("No pass is waiting for someone without a phone.")}</p>
+        ))}
     </div>
   );
 }

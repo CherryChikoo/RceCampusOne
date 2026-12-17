@@ -3,7 +3,7 @@ import { decodeGateArgs } from "@/lib/gate-wire";
 import { getAuthUser } from "@/lib/auth/helpers";
 import { reviveIfNeeded } from "@/lib/auth/revive";
 import { prisma } from "@/lib/db/prisma";
-import { verifyQrScan, registerExit, registerEntry, prepareGatePhoto, getSecurityLogData } from "@/server/actions/security";
+import { getNoPhonePasses, verifyQrScan, registerExit, registerEntry, prepareGatePhoto, getSecurityLogData } from "@/server/actions/security";
 import {
   createRegisterEntry,
   completeRegisterEntry,
@@ -115,6 +115,7 @@ async function warmUp() {
 const GATE_FUNCTIONS = {
   warmUp,
   verifyQrScan,
+  getNoPhonePasses,
   registerExit,
   registerEntry,
   prepareGatePhoto,

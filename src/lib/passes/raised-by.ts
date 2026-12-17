@@ -131,6 +131,19 @@ export async function raisedByMe(profileId: string): Promise<string[]> {
   }
 }
 
+/** Passes raised as "No phone" in the last 14 days (the gate's No phone list narrows them to the open ones) */
+export async function noPhonePassIds(): Promise<string[]> {
+  try {
+    const rows = await prisma.$queryRaw<{ permission_id: string }[]>`SELECT "permission_id" FROM "pass_raised_by"
+      WHERE "no_phone" = true AND "created_at" > now() - interval '14 days'
+      ORDER BY "created_at" DESC LIMIT 300`;
+    return rows.map((r) => r.permission_id);
+  } catch (err) {
+    if (!isMissingTable(err)) console.warn("[raise] no-phone lookup failed:", (err as Error)?.message);
+    return [];
+  }
+}
+
 /** Adds `raisedBy` (or null) to each row that has an id */
 export async function withRaised<T extends { id: string }>(rows: T[]): Promise<(T & { raisedBy: RaisedInfo | null })[]> {
   const map = await raisedFor(rows.map((r) => r.id));
