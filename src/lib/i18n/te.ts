@@ -2632,4 +2632,8 @@ export const te: Record<string, string> = {
   "Multi-Day CL": "అనేక రోజుల CL",
   "Emergency pass": "అత్యవసర పాస్",
   "No approval needed · HOD, Dean and Principal informed": "ఆమోదం అవసరం లేదు · HOD, డీన్, ప్రిన్సిపాల్‌కు తెలియజేశాం",
+  "Used for exit and entry": "బయటకు, లోపలికి ఉపయోగించారు",
+  "Used for exit": "బయటకు ఉపయోగించారు",
+  "Used for entry": "లోపలికి ఉపయోగించారు",
+  "Not used yet": "ఇంకా ఉపయోగించలేదు",
 };

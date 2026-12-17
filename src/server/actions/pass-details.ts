@@ -236,6 +236,8 @@ export async function getPassFullDetails(permissionId: string) {
       overstay,
       canUndoOverstay,
       monthUsage,
+      // The pass holder looking at their own pass (a shorter view: no month counts for themselves)
+      viewerIsHolder: p.student?.profileId === user.profileId || p.faculty?.profileId === user.profileId,
       otherOpen: otherOpen.map((o) => ({ ...o, exitDate: iso(o.exitDate), endDate: iso(o.endDate), expectedExit: iso(o.expectedExit), expectedReturn: iso(o.expectedReturn) })),
       raisedBy: raisedBy ? { name: raisedBy.name, role: raisedBy.role, reason: RAISE_REASONS[raisedBy.reason], note: raisedBy.note, noPhone: raisedBy.noPhone, at: raisedBy.at } : null,
       // Hostel outing details

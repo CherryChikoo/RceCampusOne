@@ -250,15 +250,16 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
             [t("Purpose"), p.purpose],
             [t("Destination"), p.destination],
             [t("Pass dates"), dates],
-            [t("Number of days"), p.numberOfDays != null ? String(p.numberOfDays) : null],
+            // Only what adds something: days when there are some; exit / return times when no time window says it already
+            [t("Number of days"), p.numberOfDays ? String(p.numberOfDays) : null],
             [t("Time window"), facultyWindowText(p)],
-            [t("Expected exit"), dt(p.expectedExit)],
-            [t("Expected return"), dt(p.expectedReturn)],
+            [t("Expected exit"), facultyWindowText(p) ? null : dt(p.expectedExit)],
+            [t("Expected return"), facultyWindowText(p) ? null : dt(p.expectedReturn)],
             [t("Remarks"), p.remarks],
             [t("Requested on"), dt(p.requestedAt)],
             [
               t("This month"),
-              p.monthUsage
+              p.monthUsage && !p.viewerIsHolder
                 ? `${t("1-Hour")}: ${p.monthUsage.permissions} · ${t("Half-Day CL")}: ${p.monthUsage.halfDays} · ${t("Full-Day CL")}: ${p.monthUsage.fullDays ?? 0} · ${t("Multi-Day CL")}: ${p.monthUsage.multiDays ?? 0} · ${t("OD")}: ${p.monthUsage.ods ?? 0}`
                 : null,
             ],
@@ -363,6 +364,9 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
             : t("Not approved yet")}</p>
         )}
         {p.approvalMode === "BOTH" && <p className="mt-2 text-xs text-zinc-500">{t("Needs both HOD and Dean approval")}</p>}
+        {p.approvalMode === "EMERGENCY" && (
+          <p className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-[13px] font-semibold text-red-700 ring-1 ring-inset ring-red-200">{t("Emergency pass")} · {t("No approval needed · HOD, Dean and Principal informed")}</p>
+        )}
         {p.approvalNote && !(p.raisedBy && p.approvalNote.startsWith("Raised by")) && <p className="mt-2 text-sm text-zinc-300">{t("Note")}: {p.approvalNote}</p>}
       </Section>
 
@@ -418,10 +422,12 @@ export function PassFullDetails({ permissionId, preview }: { permissionId: strin
         <Section title={t("QR pass")} icon={<QrCode />}>
           <Grid
             items={[
-              [t("Status"), p.qr.active ? t("Active") : t("Inactive")],
-              [t("Used for exit"), yes(p.qr.usedForExit)],
-              [t("Used for entry"), yes(p.qr.usedForEntry)],
-              [t("Valid until"), isNoExpiry(p.qr.expiresAt) ? t("No time limit") : dt(p.qr.expiresAt)],
+              // One line for the QR's state, one for how long it is good
+              [
+                t("Status"),
+                `${p.qr.active ? t("Active") : t("Inactive")} · ${p.qr.usedForEntry && p.qr.usedForExit ? t("Used for exit and entry") : p.qr.usedForExit ? t("Used for exit") : p.qr.usedForEntry ? t("Used for entry") : t("Not used yet")}`,
+              ],
+              [t("Valid until"), p.approvalMode === "EMERGENCY" || isNoExpiry(p.qr.expiresAt) ? t("No time limit") : p.qr.active ? dt(p.qr.expiresAt) : null],
             ]}
           />
         </Section>
