@@ -29,7 +29,7 @@ export function RaisePassButton({ role, onDone, className }: { role: string; onD
   if (!RAISE_ROLES.includes(role)) return null;
   return (
     <>
-      <Button type="button" onClick={() => setOpen(true)} className={cn("h-11 shrink-0 px-5 text-sm font-semibold", className)}>
+      <Button type="button" onClick={() => setOpen(true)} className={cn("h-11 shrink-0 from-violet-500 to-indigo-700 px-5 text-sm font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_22px_-12px_rgba(91,33,182,0.8)] focus-visible:ring-violet-500", className)}>
         <UserPlus className="h-4 w-4" aria-hidden="true" /> {t("Raise a pass")}
       </Button>
       {open && (
