@@ -2604,4 +2604,8 @@ export const te: Record<string, string> = {
   "Same trip": "అదే ప్రయాణం",
   "Add another pass": "మరో పాస్ జోడించండి",
   "Their other open passes": "వారి ఇతర తెరిచిన పాస్‌లు",
+  "Why": "ఎందుకు",
+  "Before you raise it": "పాస్ ఇచ్చే ముందు",
+  "Tell the parents before you raise it": "పాస్ ఇచ్చే ముందు తల్లిదండ్రులకు తెలియజేయండి",
+  "Pass and time": "పాస్, సమయం",
 };

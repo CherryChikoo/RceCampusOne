@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, BedDouble, Briefcase, CheckCircle2, Hourglass, Loader2, LogIn, LogOut, PhoneOff, Search, Send, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, BedDouble, Briefcase, CalendarClock, Check, CheckCircle2, FileText, Hourglass, Loader2, LogIn, LogOut, PhoneOff, Search, Send, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/banner";
 import { Modal, Textarea } from "@/components/ui/primitives";
@@ -171,6 +171,58 @@ function WhoStep({ role, onPick }: { role: string; onPick: (s: RaiseTarget) => v
 }
 
 /** "No phone with them": the guard finds the pass by roll number / employee ID */
+/** A part of the form: white card, icon tile + title (like the apply forms) */
+function FormSection({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-4 rounded-3xl border border-orange-500/10 bg-white/90 p-4 shadow-card sm:p-5">
+      <h3 className="flex items-center gap-2.5 text-[15px] font-semibold text-zinc-100">
+        <span className="icon-tile flex h-8 w-8 shrink-0 items-center justify-center rounded-xl [&>svg]:h-4 [&>svg]:w-4" aria-hidden="true">
+          {icon}
+        </span>
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+/** Parents informed: required (it stands for the mentor step) — a card you tap, like the switch above */
+function ParentsCheck({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={on}
+      aria-required="true"
+      onClick={onToggle}
+      className={cn(
+        "flex w-full items-center gap-3 rounded-2xl border-[1.5px] p-3.5 text-left transition-[background-color,border-color]",
+        on ? "border-emerald-500/50 bg-emerald-50" : "border-zinc-800 bg-white hover:border-emerald-500/40"
+      )}
+    >
+      <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors", on ? "bg-emerald-600 text-white" : "bg-emerald-500/10 text-emerald-700")}>
+        <Users className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold text-zinc-100">
+          {t("Parents informed")} <span className="text-[#d23420]">*</span>
+        </span>
+        <span className="block text-[13px] font-medium leading-snug text-zinc-500">{t("Tell the parents before you raise it")}</span>
+      </span>
+      <span
+        className={cn(
+          "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-[1.5px] transition-[background-color,border-color]",
+          on ? "border-emerald-600 bg-emerald-600 text-white" : "border-zinc-700 bg-white text-transparent"
+        )}
+        aria-hidden="true"
+      >
+        <Check className="h-4 w-4" strokeWidth={3} />
+      </span>
+    </button>
+  );
+}
+
 function NoPhoneSwitch({ on, onToggle, hint }: { on: boolean; onToggle: () => void; hint: string }) {
   const t = useT();
   return (
@@ -294,6 +346,7 @@ function PassStep({ role, student, onBack, onDone }: { role: string; student: Ra
         </p>
       </div>
 
+      <FormSection icon={<CalendarClock />} title={t("When")}>
       {/* Going out / coming in (hostellers: going out on an outing) */}
       {!student.hosteller && (
         <div role="radiogroup" aria-label={t("Pass type")} className="grid grid-cols-2 gap-2.5">
@@ -350,6 +403,9 @@ function PassStep({ role, student, onBack, onDone }: { role: string; student: Ra
         )}
       </div>
 
+      </FormSection>
+
+      <FormSection icon={<FileText />} title={t("Why")}>
       <div>
         <label htmlFor="raise-purpose" className={LABEL}>{t("Purpose")} *</label>
         <Textarea id="raise-purpose" rows={2} maxLength={500} value={purpose} onChange={(e) => setPurpose(e.target.value)} className="min-h-20 rounded-2xl px-4 py-3 text-[15px] font-medium" />
@@ -392,14 +448,14 @@ function PassStep({ role, student, onBack, onDone }: { role: string; student: Ra
         )}
       </fieldset>
 
-      {/* No phone: the gate finds the pass by roll number */}
-      <NoPhoneSwitch on={noPhone} onToggle={() => setNoPhone((v) => !v)} hint={`${t("The guard finds the pass by roll number")} (${student.roll})`} />
+      </FormSection>
 
-      {/* Parents informed: required (it is the mentor step) */}
-      <label className={cn("flex cursor-pointer items-center gap-3 rounded-2xl border-[1.5px] p-3.5 transition-colors", parents ? "border-emerald-500/50 bg-emerald-50" : "border-amber-500/40 bg-amber-50/60")}>
-        <input type="checkbox" checked={parents} onChange={(e) => setParents(e.target.checked)} className="h-5 w-5 shrink-0 accent-emerald-600" />
-        <span className="text-[15px] font-semibold text-zinc-100">{t("Parents informed")} *</span>
-      </label>
+      <FormSection icon={<ShieldCheck />} title={t("Before you raise it")}>
+        {/* No phone: the gate finds the pass by roll number */}
+        <NoPhoneSwitch on={noPhone} onToggle={() => setNoPhone((v) => !v)} hint={`${t("The guard finds the pass by roll number")} (${student.roll})`} />
+        {/* Parents informed: required (it is the mentor step) */}
+        <ParentsCheck on={parents} onToggle={() => setParents((v) => !v)} />
+      </FormSection>
 
       {error && (
         <Banner tone="error" onClose={() => setError(null)}>
@@ -536,6 +592,7 @@ function FacultyPassStep({ person, onBack, onDone }: { person: RaiseTarget; onBa
         <p className="text-[14px] font-semibold leading-snug">{t("You approve it: the pass is ready at once.")}</p>
       </div>
 
+      <FormSection icon={<CalendarClock />} title={t("Pass and time")}>
       <fieldset className="min-w-0">
         <legend className={LABEL}>{t("Request type")} *</legend>
         <div role="radiogroup" className="grid grid-cols-2 gap-2">
@@ -599,6 +656,9 @@ function FacultyPassStep({ person, onBack, onDone }: { person: RaiseTarget; onBa
         </fieldset>
       )}
 
+      </FormSection>
+
+      <FormSection icon={<FileText />} title={t("Why")}>
       <div>
         <label htmlFor="rf-reason" className={LABEL}>{t("Reason")} *</label>
         <Textarea id="rf-reason" rows={2} maxLength={500} value={reasonText} onChange={(e) => setReasonText(e.target.value)} className="min-h-20 rounded-2xl px-4 py-3 text-[15px] font-medium" />
@@ -629,7 +689,11 @@ function FacultyPassStep({ person, onBack, onDone }: { person: RaiseTarget; onBa
         )}
       </fieldset>
 
-      <NoPhoneSwitch on={noPhone} onToggle={() => setNoPhone((v) => !v)} hint={`${t("The guard finds the pass by employee ID")} (${person.roll || "—"})`} />
+      </FormSection>
+
+      <FormSection icon={<ShieldCheck />} title={t("Before you raise it")}>
+        <NoPhoneSwitch on={noPhone} onToggle={() => setNoPhone((v) => !v)} hint={`${t("The guard finds the pass by employee ID")} (${person.roll || "—"})`} />
+      </FormSection>
 
       {error && (
         <Banner tone="error" onClose={() => setError(null)}>
