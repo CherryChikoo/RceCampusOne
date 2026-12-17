@@ -370,11 +370,20 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
                 if (key !== activeTab) setTabMoved(true);
                 setActiveTab(key);
               }}
-              className={cn("h-11 rounded-full text-[15px] font-semibold transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none", activeTab === key ? "text-white" : "text-zinc-500 hover:text-zinc-200")}
+              className="h-11 rounded-full text-[15px] font-semibold text-zinc-500 hover:text-zinc-200"
             >
               {label}
             </button>
           ))}
+          {/* White labels shown only where the pill is: they move with it (clip), so no label ever changes colour mid-slide */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-1.5 grid grid-cols-2 gap-1.5 text-[15px] font-semibold text-white transition-[clip-path] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            style={{ clipPath: activeTab === "APPLY" ? "inset(0 calc(50% + 3px) 0 0 round 9999px)" : "inset(0 0 0 calc(50% + 3px) round 9999px)" }}
+          >
+            <span className="flex h-11 items-center justify-center">{t("Apply")}</span>
+            <span className="flex h-11 items-center justify-center">{t("Pass history")}</span>
+          </div>
         </div>
       </div>
 
@@ -423,7 +432,7 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
                 <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               </button>
               <div className="min-w-0 flex-1">
-                <h2 className="text-lg font-semibold leading-snug text-zinc-100 sm:text-xl">{t("Add another pass")}</h2>
+                <h2 className="text-lg font-semibold leading-snug text-zinc-100 sm:text-xl">{t("Request another pass")}</h2>
                 <p className="truncate text-[13px] font-medium text-zinc-500">{t("Your current pass stays as it is")}</p>
               </div>
               {/* Back to the pass with its QR, one tap */}
@@ -449,7 +458,7 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
                   onClick={openForm}
                   className="h-12 w-full bg-gradient-to-b from-[#34446e] to-[#1d2747] px-6 text-[15px] font-semibold text-white ring-1 ring-inset ring-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_10px_22px_-12px_rgba(29,39,71,0.85)] hover:bg-transparent hover:text-white hover:brightness-110 sm:w-auto"
                 >
-                  <Plus className="h-5 w-5 text-[#ffb4a6]" aria-hidden="true" /> {t("Add another pass")}
+                  <Plus className="h-5 w-5 text-[#ffb4a6]" aria-hidden="true" /> {t("Request another pass")}
                 </Button>
               </div>
             )}
