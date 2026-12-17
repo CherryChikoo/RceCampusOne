@@ -54,6 +54,24 @@ type Scope = { students: Prisma.StudentWhereInput | null; faculty: Prisma.Facult
 
 const isEmpty = (o: object) => Object.keys(o).length === 0;
 
+/**
+ * A person's scope (department, mentees, approver record) changes rarely but is read on every
+ * page / filter / ping reload: kept in memory for 30 seconds per login, so a reload is the
+ * list queries only. A new assignment shows within half a minute.
+ */
+const SCOPE_TTL_MS = 30_000;
+const scopeCache = new Map<string, { at: number; value: Promise<unknown> }>();
+function cachedScope<T>(kind: string, user: AuthUser, load: () => Promise<T>): Promise<T> {
+  const key = `${kind}:${user.profileId}:${user.role}`;
+  const hit = scopeCache.get(key);
+  if (hit && Date.now() - hit.at < SCOPE_TTL_MS) return hit.value as Promise<T>;
+  if (scopeCache.size > 500) scopeCache.clear();
+  const value = load();
+  scopeCache.set(key, { at: Date.now(), value });
+  value.catch(() => scopeCache.delete(key));
+  return value;
+}
+
 async function historyScope(user: AuthUser): Promise<Scope> {
   switch (user.role) {
     case "FACULTY": {
@@ -162,7 +180,7 @@ export async function getPassesFeed(params?: PassesFeedParams) {
   // Both scope lookups at once (one database round trip, not two in a row)
   // (and the passes this person raised for someone, which they always see)
   const RAISERS = ["FACULTY", "FACULTY_ADMIN", "WARDEN", "DEAN", "DIRECTOR"];
-  const [scope, decide, myRaised] = await Promise.all([historyScope(user), decideScope(user), RAISERS.includes(user.role) ? raisedByMe(user.profileId) : Promise.resolve([] as string[])]);
+  const [scope, decide, myRaised] = await Promise.all([cachedScope("history", user, () => historyScope(user)), cachedScope("decide", user, () => decideScope(user)), RAISERS.includes(user.role) ? raisedByMe(user.profileId) : Promise.resolve([] as string[])]);
   // Logins that only see students never get a faculty filter
   const sees = { students: !!scope.students, faculty: !!scope.faculty };
   const whoWanted: Who = params?.who === "STUDENTS" || params?.who === "FACULTY" ? params.who : "ALL";

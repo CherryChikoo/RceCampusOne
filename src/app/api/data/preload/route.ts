@@ -46,7 +46,12 @@ export async function GET(req: Request) {
     const loaders: Record<string, () => Promise<unknown>> = {
       FACULTY: async () => {
         // Who this faculty member can send their own pass to (HOD / Dean / Both), alongside
-        const [data, approverOptions] = await Promise.all([preloadFaculty(user.profileId, light), getFacultyApproverOptions(user)]);
+        // (the faculty record is read once and shared: the HOD lookup needs the department, nothing waits for it otherwise)
+        const facultyRow = loadFacultyRow(user.profileId);
+        const [data, approverOptions] = await Promise.all([
+          preloadFaculty(user.profileId, light, facultyRow),
+          getFacultyApproverOptions(user, facultyRow.then((f) => f?.department)),
+        ]);
         return { ...data, approverOptions };
       },
       WARDEN: () => preloadWarden(user.profileId, light),
@@ -206,7 +211,7 @@ async function preloadFacultyAdmin(profileId: string, light = false) {
         ],
       },
       orderBy: { createdAt: "desc" },
-      take: 500,
+      take: light ? 60 : 500,
       include: {
         student: {
           select: {
@@ -293,11 +298,15 @@ async function preloadFacultyAdmin(profileId: string, light = false) {
 // FACULTY PRELOAD
 // ──────────────────────────────────────────────────────────────
 
-async function preloadFaculty(profileId: string, light = false) {
-  const faculty = await prisma.faculty.findUnique({
+function loadFacultyRow(profileId: string) {
+  return prisma.faculty.findUnique({
     where: { profileId },
     select: { id: true, department: true, designation: true, maxApprovals: true },
   });
+}
+
+async function preloadFaculty(profileId: string, light = false, facultyRow = loadFacultyRow(profileId)) {
+  const faculty = await facultyRow;
 
   if (!faculty) return { dashboard: null };
 
@@ -390,7 +399,8 @@ async function preloadFaculty(profileId: string, light = false) {
       take: 100,
       include: {
         qr: { select: QR_PUBLIC_SELECT },
-        movements: { include: { gate: true } }
+        // Only what the faculty screens read (type to tell out / back, time, gate name)
+        movements: { select: { id: true, type: true, createdAt: true, notes: true, gate: { select: { name: true, location: true } } } },
       }
     }),
     // Student passes waiting for this faculty member as a mentor (nav badge)
@@ -542,11 +552,19 @@ async function preloadStudent(profileId: string) {
   // two pass reads repeated, so a closed trip is never shown as "out"
   const readLatest = () => prisma.permission.findFirst({ where: { studentId: student.id }, orderBy: { createdAt: "desc" }, select: passSelect });
   const readOpenTrip = () => prisma.permission.findFirst({ where: { studentId: student.id, ...OPEN_TRIP_WHERE }, orderBy: { createdAt: "desc" }, select: passSelect });
-  const [closedTrips, resolution, latestFirst, openTripFirst] = await Promise.all([
+  // (hostellers going to the hostel: their department HOD approves; nothing here depends on the pass, so it starts now)
+  const [closedTrips, resolution, latestFirst, openTripFirst, hostelPassApprover] = await Promise.all([
     closeAllSupersededTrips(prisma, { studentId: student.id }),
     resolveStudentApprover(student),
     readLatest(),
     readOpenTrip(),
+    isHosteller
+      ? resolveStudentApprover({ ...student, studentType: "DAY_SCHOLAR" }).then((hod): { name: string | null; label: string | null; available: boolean; reason?: string } =>
+          hod.ok
+            ? { name: hod.approver.name, label: hod.approver.label, available: true }
+            : { name: null, label: null, available: false, reason: hod.error }
+        )
+      : Promise.resolve(null),
   ]);
   const [latest, openTrip] = closedTrips > 0 ? await Promise.all([readLatest(), readOpenTrip()]) : [latestFirst, openTripFirst];
   const latestPermission = openTrip ?? latest;
@@ -588,19 +606,11 @@ async function preloadStudent(profileId: string) {
 
   // The rest is loaded side by side (this answer is what moves the student's
   // screen from waiting to the QR, so every round trip counts):
-  // - hostellers going to the hostel: their department HOD approves
   // - the name of whoever the latest request was routed to
   // - QR on screen: its first code comes with this data, so the QR shows the
   //   moment the screen opens (no second request before it appears)
   // - the mentors to choose from (only the request form needs them)
-  const [hostelPassApprover, approverName, firstQr, mentorStep] = await Promise.all([
-    isHosteller
-      ? resolveStudentApprover({ ...student, studentType: "DAY_SCHOLAR" }).then((hod): typeof assignedApprover =>
-          hod.ok
-            ? { name: hod.approver.name, label: hod.approver.label, available: true }
-            : { name: null, label: null, available: false, reason: hod.error }
-        )
-      : Promise.resolve(null),
+  const [approverName, firstQr, mentorStep] = await Promise.all([
     !latestPermission
       ? Promise.resolve(null)
       : latestPermission.approverType === "WARDEN"

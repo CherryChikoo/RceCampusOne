@@ -34,11 +34,21 @@ export type FacultyApproverOptions = {
  * - FACULTY_ADMIN (HOD): the Dean only
  * Never the requester themself; of the Directors only the one chosen Principal approves.
  */
-export async function getFacultyApproverOptions(user: {
-  role: string;
-  profileId: string;
-}): Promise<FacultyApproverOptions> {
-  const [deanRow, principalRow] = await Promise.all([
+export async function getFacultyApproverOptions(
+  user: {
+    role: string;
+    profileId: string;
+  },
+  /** The faculty member's department, when the caller is already reading it (saves a second lookup) */
+  knownDepartment?: Promise<string | null | undefined>
+): Promise<FacultyApproverOptions> {
+  // The department lookup starts together with the Dean / Principal lookups (not after them)
+  const departmentPromise: Promise<string | null | undefined> =
+    user.role !== "FACULTY"
+      ? Promise.resolve(null)
+      : knownDepartment ??
+        prisma.faculty.findUnique({ where: { profileId: user.profileId }, select: { department: true } }).then((f) => f?.department);
+  const [deanRow, principalRow, department] = await Promise.all([
     prisma.profile.findFirst({
       where: { role: "DEAN", active: true, id: { not: user.profileId }, faculty: { maxApprovals: { gt: 0 } } },
       orderBy: { createdAt: "asc" },
@@ -52,6 +62,7 @@ export async function getFacultyApproverOptions(user: {
           select: { id: true, name: true, faculty: { select: { designation: true } } },
         })
       : Promise.resolve(null),
+    departmentPromise,
   ]);
   // Show the Dean with their title, e.g. "Dr. Rao (Dean of Academics)"
   const deanDesignation = deanRow?.faculty?.designation?.trim();
@@ -69,11 +80,7 @@ export async function getFacultyApproverOptions(user: {
     return { canChoose: false, hod: null, dean, principal: null };
   }
 
-  const faculty = await prisma.faculty.findUnique({
-    where: { profileId: user.profileId },
-    select: { department: true },
-  });
-  const variants = getDepartmentVariants(faculty?.department);
+  const variants = getDepartmentVariants(department);
   const hod =
     variants.length > 0
       ? await prisma.profile.findFirst({

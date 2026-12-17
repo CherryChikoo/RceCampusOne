@@ -61,19 +61,32 @@ export async function closeAllSupersededTrips(db: Db, owner?: Owner): Promise<nu
       movements: { where: { type: "EXIT" }, orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
     },
   });
+  const withExit = open.filter((p) => p.movements[0]?.createdAt);
+  if (!withExit.length) return 0;
+  // One query for every person's later gate scans (instead of one lookup per open trip)
+  const studentIds = [...new Set(withExit.flatMap((p) => (p.studentId ? [p.studentId] : [])))];
+  const facultyIds = [...new Set(withExit.flatMap((p) => (!p.studentId && p.facultyId ? [p.facultyId] : [])))];
+  const earliest = withExit.reduce((min, p) => (p.movements[0].createdAt < min ? p.movements[0].createdAt : min), withExit[0].movements[0].createdAt);
+  const scans = await db.movement.findMany({
+    where: {
+      createdAt: { gt: earliest },
+      OR: [...(studentIds.length ? [{ studentId: { in: studentIds } }] : []), ...(facultyIds.length ? [{ facultyId: { in: facultyIds } }] : [])],
+    },
+    select: { studentId: true, facultyId: true, createdAt: true, permissionId: true },
+  });
+  const byPerson = new Map<string, { createdAt: Date; permissionId: string | null }[]>();
+  for (const m of scans) {
+    const key = m.studentId ? `s:${m.studentId}` : m.facultyId ? `f:${m.facultyId}` : null;
+    if (!key) continue;
+    const list = byPerson.get(key);
+    if (list) list.push(m);
+    else byPerson.set(key, [m]);
+  }
   const superseded: string[] = [];
-  for (const p of open) {
-    const exitAt = p.movements[0]?.createdAt;
-    if (!exitAt) continue;
-    const later = await db.movement.findFirst({
-      where: {
-        ...(p.studentId ? { studentId: p.studentId } : { facultyId: p.facultyId }),
-        createdAt: { gt: exitAt },
-        NOT: { permissionId: p.id },
-      },
-      select: { id: true },
-    });
-    if (later) superseded.push(p.id);
+  for (const p of withExit) {
+    const exitAt = p.movements[0].createdAt;
+    const list = byPerson.get(p.studentId ? `s:${p.studentId}` : `f:${p.facultyId}`);
+    if (list?.some((m) => m.createdAt > exitAt && m.permissionId !== p.id)) superseded.push(p.id);
   }
   return completeTrips(db, superseded);
 }

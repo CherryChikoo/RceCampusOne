@@ -21,6 +21,39 @@ const runningLeave = (today: Date) => ({
 // re-checked at scan time, and the nightly cron does the full sweep.
 const THROTTLE_INTERVAL_MS = 5 * 60_000;
 
+let claimTableReady: Promise<boolean> | null = null;
+
+/** Tiny one-row table that remembers when the sweep last ran (self-created, like the other helper tables) */
+function ensureClaimTable(): Promise<boolean> {
+  if (!claimTableReady) {
+    claimTableReady = (async () => {
+      try {
+        await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "auto_expire_run" ("id" text PRIMARY KEY, "last_run" timestamptz NOT NULL DEFAULT 'epoch')`);
+        await prisma.$executeRawUnsafe(`ALTER TABLE "auto_expire_run" ENABLE ROW LEVEL SECURITY`);
+        await prisma.$executeRawUnsafe(`INSERT INTO "auto_expire_run" ("id") VALUES ('sweep') ON CONFLICT ("id") DO NOTHING`);
+        return true;
+      } catch (err: any) {
+        console.warn("[autoExpire] claim table setup failed:", err?.message);
+        claimTableReady = null;
+        return false;
+      }
+    })();
+  }
+  return claimTableReady;
+}
+
+/** True for exactly one caller across ALL server instances per interval (atomic UPDATE); false = someone else ran it lately or the table is missing */
+async function claimSweep(): Promise<boolean> {
+  try {
+    if (!(await ensureClaimTable())) return false;
+    const rows = await prisma.$queryRaw<{ id: string }[]>`UPDATE "auto_expire_run" SET "last_run" = now()
+      WHERE "id" = 'sweep' AND "last_run" < now() - interval '5 minutes' RETURNING "id"`;
+    return rows.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Automatically expires outdated permissions and QR credentials.
  *
@@ -35,6 +68,8 @@ export async function autoExpireOutdatedPermissions(force: boolean = false) {
     return { skipped: true };
   }
   lastRunTime = now;
+  // Across all instances: only one of them runs the sweep per 5 minutes (a forced run always goes)
+  if (!force && !(await claimSweep())) return { skipped: true };
 
   try {
     const nowDate = new Date();
