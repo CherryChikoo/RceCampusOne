@@ -241,6 +241,8 @@ export function PassHistory({ pinnedId, onOpen }: { pinnedId: string | null; onO
                         {p.purpose ? ` · ${p.purpose}` : ""}
                       </span>
                       {p.rejectionReason && <span className="mt-0.5 block truncate text-[13px] font-semibold text-red-600">{p.rejectionReason}</span>}
+                      {/* Never used at the gate: kept on record, left out of the month's counts */}
+                      {p.status === "EXPIRED" && p.requestType && <span className="mt-0.5 block truncate text-[13px] font-semibold text-slate-500">{t("Not used · not counted")}</span>}
                     </span>
                     <span className="flex shrink-0 items-center gap-1">
                       <StatusBadge status={p.status} by="faculty" />
