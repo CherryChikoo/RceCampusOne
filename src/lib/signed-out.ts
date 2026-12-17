@@ -311,6 +311,8 @@ export function goToSignIn(reason: SignOutReason = "ended") {
 export function resetActivity() {
   try {
     localStorage.setItem(IDLE_KEY, String(Date.now()));
+    // Pass QR keys kept on this phone (offline-qr.ts) never pass to the next login
+    localStorage.removeItem("gatepass:offline-qr");
     // Signed in again: Back / swipe no longer needs to be sent to the sign-in page
     sessionStorage.removeItem("gatepass:signed-out");
   } catch {

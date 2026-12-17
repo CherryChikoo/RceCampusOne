@@ -616,7 +616,7 @@ async function preloadStudent(profileId: string) {
     state === "FORM" ? mentorStepFor(student) : Promise.resolve(null),
   ]);
   const liveQr =
-    firstQr && "token" in firstQr && firstQr.token ? { permissionId: latestPermission!.id, token: firstQr.token } : null;
+    firstQr && "token" in firstQr && firstQr.token ? { permissionId: latestPermission!.id, token: firstQr.token, offline: "offline" in firstQr ? firstQr.offline : null } : null;
 
   // Serialize dates for JSON
   const { mentor: mentorRow, ...permissionFields } = latestPermission ?? ({} as NonNullable<typeof latestPermission>);

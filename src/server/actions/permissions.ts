@@ -9,7 +9,7 @@ import { closeAllSupersededTrips } from "@/lib/passes/close-trips";
 import { resolveStudentActivePass } from "@/lib/permissions/auto-expire";
 import { resolveStudentApprover } from "@/lib/permissions/approver";
 import { isShortNotice, mentorStepFor, pickMentor } from "@/lib/permissions/mentor";
-import { generateQrToken, generateCompactLiveQr } from "@/lib/qr/token";
+import { generateQrToken, generateCompactLiveQr, offlineQrSeed } from "@/lib/qr/token";
 import { canScanReturn, OPEN_TRIP_WHERE, RETURN_QR_TTL_MS } from "@/lib/passes/return-scan";
 import { getStaffScope, studentWhereForScope } from "@/lib/auth/scope";
 import { istDateString, istDateTime, istDateToInstant, istDayRange, istStartOfDay } from "@/lib/time/ist";
@@ -438,7 +438,7 @@ export async function generateLiveQrToken(permissionId: string) {
       tokenId: permission.qr.id,
       expiresAt: new Date(Date.now() + RETURN_QR_TTL_MS),
     });
-    return { token, expiresAt: null, returning: true };
+    return { token, expiresAt: null, returning: true, offline: offlineQrSeed({ permissionId: permission.id, tokenId: permission.qr.id, until: null }) };
   }
 
   if (permission.status !== "APPROVED") return { error: "Permission is not approved" };
@@ -459,7 +459,7 @@ export async function generateLiveQrToken(permissionId: string) {
     expiresAt: permission.qr.expiresAt,
   });
 
-  return { token, expiresAt: permission.qr.expiresAt, returning: false };
+  return { token, expiresAt: permission.qr.expiresAt, returning: false, offline: offlineQrSeed({ permissionId: permission.id, tokenId: permission.qr.id, until: permission.qr.expiresAt }) };
 }
 
 /**

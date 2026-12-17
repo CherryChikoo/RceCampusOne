@@ -11,6 +11,7 @@ import { passSig } from "@/lib/passes/pass-sig";
 import { cameToWork, cancelFacultyPermissionRequest, markLeaveVisit } from "@/server/actions/faculty-permissions";
 import { callGate } from "@/lib/gate-call";
 import { prefetchLiveQr, takePrefetchedLiveQr } from "@/lib/passes/live-qr-prefetch";
+import { canMakeOfflineQr, nextQrToken, qrRotateMs } from "@/lib/qr/offline-qr";
 import { useAppStore } from "@/stores/app-store";
 import { Modal } from "@/components/ui/primitives";
 import { Banner } from "@/components/ui/banner";
@@ -211,8 +212,10 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
     async function refreshToken() {
       try {
         const early = first ? await takePrefetchedLiveQr(selectedQrPassId!) : null;
+        // Made on the phone when it holds this pass's key (no request); the first time on this screen
+        // also checks with the server in the background
+        const res: any = await nextQrToken(selectedQrPassId!, { early, check: first && !cached });
         first = false;
-        const res: any = early ?? (await callGate("generateLiveQrToken", [selectedQrPassId!], 15_000));
         if (cancelled) return;
         if ("error" in res && res.error) {
           setQrError(res.error);
@@ -236,15 +239,19 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
         if (!cancelled) setQrError("Could not refresh the QR code. Check your connection.");
       }
     }
-    // A fresh cached code: the next one when it is 45 s old (no request now)
-    const firstTimer = setTimeout(() => refreshToken(), cached ? Math.max(0, cached.at + 45_000 - Date.now()) : 0);
+    // Phone-made codes: a new one at once and every 20 s (no requests). Server codes: a fresh cached
+    // code is used until it is 45 s old
+    const rotate = qrRotateMs();
+    const offline = canMakeOfflineQr();
+    const firstTimer = setTimeout(() => refreshToken(), cached && !offline ? Math.max(0, cached.at + rotate - Date.now()) : 0);
     // Only while the QR is on screen (a locked phone / hidden tab makes no
     // requests); coming back refreshes at once unless the code shown is still fresh.
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") refreshToken();
-    }, 45_000);
+    }, rotate);
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
+      if (offline) return void refreshToken();
       if (lastQr && lastQr.id === selectedQrPassId && Date.now() - lastQr.at < QR_FRESH_MS) return;
       refreshToken();
     };

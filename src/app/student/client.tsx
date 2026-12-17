@@ -2,6 +2,7 @@
 
 import { scrollPageToTop } from "@/lib/ui/scroll-top";
 import { usePassWatch, QR_LIVE_CHECK_MS } from "@/hooks/use-pass-watch";
+import { nextQrToken, qrRotateMs, rememberOfflineQr } from "@/lib/qr/offline-qr";
 import { holdPassScreen } from "@/lib/signed-out";
 import { DateField } from "@/components/ui/date-field";
 import { useEffect, useRef, useState } from "react";
@@ -367,7 +368,9 @@ function QrCodeView({
 
     async function refreshToken() {
       try {
-        const res: any = await callGate("generateLiveQrToken", [permission.id], 15_000);
+        // Made on the phone when it holds this pass's key (no request); otherwise from the server
+        const res: any = await nextQrToken(permission.id, { check: firstCheck });
+        firstCheck = false;
         if (cancelled) return;
         if ("error" in res && res.error) {
           // A definite answer (used, expired, not approved): the image goes
@@ -388,9 +391,13 @@ function QrCodeView({
 
     // The first code came with the screen's data: shown at once (it lives 60 s;
     // used only while that data is under 40 s old), else asked for now
+    let firstCheck = true;
     const { data, lastSyncAt } = useAppStore.getState();
     const seed = data.dashboard?.liveQr;
+    // The page's data also brings this pass's key: later codes are made on the phone
+    if (seed?.permissionId === permission.id && seed.offline) rememberOfflineQr(permission.id, seed.offline);
     if (seed?.permissionId === permission.id && seed.token && Date.now() - lastSyncAt < 40_000) {
+      firstCheck = false;
       showToken(seed.token).catch(() => refreshToken());
     } else {
       refreshToken();
@@ -399,7 +406,7 @@ function QrCodeView({
     // requests); coming back refreshes at once so the code shown is current.
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") refreshToken();
-    }, 45_000);
+    }, qrRotateMs());
     const onVisible = () => {
       if (document.visibilityState === "visible") refreshToken();
     };

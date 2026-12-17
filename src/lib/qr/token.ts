@@ -133,6 +133,42 @@ export function generateCompactLiveQr(input: { permissionId: string; tokenId: st
   return `${body}.${compactSignature(body)}`;
 }
 
+// ──────────────────────────────────────────────────────────────
+// Phone-made rotating code (no server call per rotation)
+//
+//   GP2.<pass id, 32 hex>.<QR credential id, 32 hex>.<time step, base36>.<signature>
+//
+// When the QR first opens, the holder's phone gets a key for that one pass
+// (HMAC of the pass + credential with the server secret). The phone then signs
+// the current 20-second time step itself, so the code keeps rotating with no
+// network at the gate. The gate recomputes the key and accepts steps within
+// ±1 minute of its own clock (the phone corrects its clock with the server's
+// time when it gets the key). A key only ever opens its own pass, and the pass
+// itself is still checked at the scan (approved, not used, not cancelled).
+// ──────────────────────────────────────────────────────────────
+
+const OFFLINE_PREFIX = "GP2";
+export const OFFLINE_STEP_SECONDS = 20;
+/** Steps either side of the gate's clock that are accepted (3 × 20 s = 1 minute) */
+const OFFLINE_SKEW_STEPS = 3;
+
+function offlineKeyBytes(permissionHex: string, qrHex: string): Buffer {
+  return createHmac("sha256", QR_SECRET).update(`${OFFLINE_PREFIX}key.${permissionHex}.${qrHex}`).digest().subarray(0, 16);
+}
+
+/** What the holder's phone needs to make its own rotating code for this pass */
+export function offlineQrSeed(input: { permissionId: string; tokenId: string; until: Date | null }) {
+  const perm = toHex32(input.permissionId);
+  const tok = toHex32(input.tokenId);
+  return {
+    prefix: `${OFFLINE_PREFIX}.${perm}.${tok}`,
+    key: offlineKeyBytes(perm, tok).toString("base64url"),
+    stepSeconds: OFFLINE_STEP_SECONDS,
+    serverNow: Date.now(),
+    until: input.until ? input.until.toISOString() : null,
+  };
+}
+
 /**
  * Verifies a scanned code: the compact format above, or a legacy JWT.
  * Returns the pass id and the QR credential id it was issued for.
@@ -153,6 +189,23 @@ export async function verifyScannedQr(
     }
     if (parseInt(exp36, 36) * 1000 < Date.now()) {
       return { valid: false, error: "QR code has expired. Ask the pass holder to refresh their screen." };
+    }
+    return { valid: true, payload: { permissionId: fromHex32(perm), tokenId: fromHex32(tok), live: true } };
+  }
+  if (v.startsWith(`${OFFLINE_PREFIX}.`)) {
+    const parts = v.split(".");
+    if (parts.length !== 5) return { valid: false, error: "Invalid QR code" };
+    const [, perm, tok, step36, sig] = parts;
+    if (!HEX32.test(perm) || !HEX32.test(tok) || !/^[0-9a-z]{1,10}$/.test(step36)) return { valid: false, error: "Invalid QR code" };
+    const body = `${OFFLINE_PREFIX}.${perm}.${tok}.${step36}`;
+    const expected = Buffer.from(createHmac("sha256", offlineKeyBytes(perm, tok)).update(body).digest().subarray(0, 16).toString("base64url"));
+    const given = Buffer.from(sig);
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+      return { valid: false, error: "Invalid or tampered QR code" };
+    }
+    const nowStep = Math.floor(Date.now() / 1000 / OFFLINE_STEP_SECONDS);
+    if (Math.abs(parseInt(step36, 36) - nowStep) > OFFLINE_SKEW_STEPS) {
+      return { valid: false, error: "QR code has expired. Ask the pass holder to open the pass again (with internet)." };
     }
     return { valid: true, payload: { permissionId: fromHex32(perm), tokenId: fromHex32(tok), live: true } };
   }
