@@ -462,15 +462,28 @@ export function FacultyApplyClient({ initialTab = "APPLY", halfDay }: { initialT
         open={confirmWorkId !== null}
         onClose={() => setConfirmWorkId(null)}
         title="End your leave and come to work?"
-        description={t("Arrive by {a}: leave cancelled · by {b}: 1-Hour Permission · by {c}: Half-Day CL · later: Full-Day CL stays", {
-          a: hmAfter(halfDay.morningStart, 5),
-          b: hmAfter(halfDay.morningStart, 65),
-          c: hmAfter(halfDay.afternoonStart, 5),
-        })}
+        description="The gate scan when you arrive decides what counts."
         confirmText="Yes, came to work"
         cancelText="Cancel"
+        variant="success"
         onConfirm={() => confirmWorkId && leaveDay("work", confirmWorkId)}
-      />
+      >
+        {/* Arrival time → what the time before it counts as */}
+        <ul className="divide-y divide-zinc-800/60 overflow-hidden rounded-2xl bg-zinc-950/60 ring-1 ring-inset ring-zinc-800/70">
+          {[
+            { when: t("By {time}", { time: hmAfter(halfDay.morningStart, 5) }), what: t("Leave cancelled"), dot: "bg-emerald-500" },
+            { when: t("By {time}", { time: hmAfter(halfDay.morningStart, 65) }), what: t("1-Hour Permission"), dot: "bg-orange-500" },
+            { when: t("By {time}", { time: hmAfter(halfDay.afternoonStart, 5) }), what: t("Half-Day CL"), dot: "bg-amber-500" },
+            { when: t("Later"), what: t("Full-Day CL stays"), dot: "bg-slate-400" },
+          ].map((r) => (
+            <li key={r.what} className="flex min-h-11 items-center gap-3 px-3.5 py-2">
+              <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", r.dot)} aria-hidden="true" />
+              <span className="w-24 shrink-0 text-[14px] font-semibold tabular-nums text-zinc-100">{r.when}</span>
+              <span className="min-w-0 text-[14px] font-medium text-zinc-300">{r.what}</span>
+            </li>
+          ))}
+        </ul>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={confirmCancelId !== null}

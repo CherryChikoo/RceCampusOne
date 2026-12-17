@@ -1,7 +1,8 @@
 "use client";
 
 import { lockPageScroll } from "@/lib/ui/scroll-lock";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
+import { useT } from "@/components/providers/language-provider";
 import { createPortal } from "react-dom";
 import { useSecurityLook } from "@/lib/ui/security-look";
 import { AlertCircle, CheckCircle2, XCircle, Info, X } from "lucide-react";
@@ -17,6 +18,8 @@ interface AlertDialogProps {
   onConfirm?: () => void;
   onCancel?: () => void;
   showCancel?: boolean;
+  /** Extra content under the description (a short list, times…) — drawn in a soft card */
+  children?: ReactNode;
 }
 
 export function AlertDialog({
@@ -30,8 +33,10 @@ export function AlertDialog({
   onConfirm,
   onCancel,
   showCancel = false,
+  children,
 }: AlertDialogProps) {
   const solid = useSecurityLook();
+  const t = useT();
   useEffect(() => {
     if (!open) return;
     return lockPageScroll();
@@ -56,12 +61,21 @@ export function AlertDialog({
     error: <XCircle className="h-7 w-7" />,
   };
 
-  // Icon tile and main button: a glossy gradient per kind (Security: plain solid colours)
+  // Icon tile: a glossy gradient per kind, on a soft halo; the top of the card is tinted to match
   const tileMap = {
     info: "from-[#ff7a66] to-[#d6331f] shadow-[0_12px_24px_-12px_rgba(232,73,46,0.7)]",
     success: "from-[#34d399] to-[#059669] shadow-[0_12px_24px_-12px_rgba(5,150,105,0.7)]",
     warning: "from-[#fbbf24] to-[#d97706] shadow-[0_12px_24px_-12px_rgba(217,119,6,0.7)]",
     error: "from-[#ff6b5e] to-[#d92d20] shadow-[0_12px_24px_-12px_rgba(217,45,32,0.7)]",
+  };
+  const haloMap = { info: "bg-orange-500/10", success: "bg-emerald-500/10", warning: "bg-amber-500/15", error: "bg-red-500/10" };
+  const topMap = { info: "from-[#fff1ec]", success: "from-emerald-50", warning: "from-amber-50", error: "from-red-50" };
+  // Main button: the portal's coral (red to delete / cancel, green to confirm good news) — never amber
+  const buttonMap = {
+    info: "from-[#ff6a55] to-[#d23420] shadow-[0_12px_24px_-14px_rgba(210,52,32,0.85)]",
+    warning: "from-[#ff6a55] to-[#d23420] shadow-[0_12px_24px_-14px_rgba(210,52,32,0.85)]",
+    success: "from-emerald-500 to-emerald-700 shadow-[0_12px_24px_-14px_rgba(4,120,87,0.85)]",
+    error: "from-[#ef4444] to-[#b91c1c] shadow-[0_12px_24px_-14px_rgba(185,28,28,0.85)]",
   };
   const solidButton = {
     info: "bg-blue-600 hover:bg-blue-500",
@@ -86,27 +100,32 @@ export function AlertDialog({
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
-        className="relative w-full max-w-sm rounded-3xl border border-orange-500/10 bg-white shadow-[0_30px_70px_-24px_rgba(16,24,40,0.45)] animate-in zoom-in-95 fade-in duration-200"
+        className={`relative w-full overflow-hidden rounded-[28px] border border-white bg-white shadow-[0_30px_70px_-24px_rgba(16,24,40,0.45)] animate-in zoom-in-95 fade-in duration-200 ${children ? "max-w-md" : "max-w-sm"}`}
       >
+        {/* Soft tint at the top, fading into white */}
+        {!solid && <div aria-hidden="true" className={`pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b to-transparent ${topMap[type]}`} />}
         {/* Close button */}
         <button
           type="button"
           onClick={handleCancel}
           className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-800/60 hover:text-zinc-200"
-          aria-label="Close"
+          aria-label={t("Close")}
         >
           <X className="h-4 w-4" />
         </button>
 
-        <div className="flex flex-col items-center px-6 pb-6 pt-8 text-center">
-          {/* Icon */}
-          <div className={`flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-b text-white ${tileMap[type]}`}>
-            {iconMap[type]}
+        <div className="relative flex flex-col items-center px-5 pb-5 pt-8 text-center sm:px-6 sm:pb-6">
+          {/* Icon on a soft halo */}
+          <div className={`flex h-[76px] w-[76px] items-center justify-center rounded-full ${solid ? "" : haloMap[type]}`}>
+            <div className={`flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-b text-white ${tileMap[type]} ${gloss}`}>
+              {iconMap[type]}
+            </div>
           </div>
 
           {/* Content */}
-          <h3 className="mt-4 text-lg font-semibold text-zinc-100">{title}</h3>
-          {description && <p className="mt-1.5 text-sm font-medium leading-relaxed text-zinc-300">{description}</p>}
+          <h3 className="mt-3 text-[19px] font-semibold leading-snug tracking-tight text-zinc-100">{t(title)}</h3>
+          {description && <p className="mt-1.5 max-w-[34ch] text-[15px] font-medium leading-relaxed text-zinc-400">{t(description)}</p>}
+          {children && <div className="mt-4 w-full text-left">{children}</div>}
 
           {/* Actions */}
           <div className="mt-6 flex w-full flex-col-reverse gap-2.5 sm:flex-row">
@@ -117,20 +136,20 @@ export function AlertDialog({
                 className={
                   solid
                     ? "min-h-12 flex-1 rounded-2xl border-2 border-zinc-500 bg-white px-4 text-sm font-bold text-zinc-200 transition-colors hover:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-zinc-400"
-                    : "min-h-12 flex-1 rounded-2xl border border-zinc-800 bg-white px-4 text-sm font-semibold text-zinc-200 shadow-[0_6px_16px_-12px_rgba(16,24,40,0.35)] transition-colors hover:bg-zinc-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40"
+                    : "min-h-12 flex-1 rounded-full border border-zinc-800 bg-white px-4 text-[15px] font-semibold text-zinc-200 transition-[background-color,transform] duration-150 hover:bg-zinc-950 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40"
                 }
               >
-                {cancelText}
+                {t(cancelText)}
               </button>
             )}
             <button
               type="button"
               onClick={handleConfirm}
-              className={`min-h-12 flex-1 rounded-2xl px-4 py-2.5 text-sm font-semibold leading-snug text-white transition-[filter,transform] duration-150 hover:brightness-105 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 ${
-                solid ? solidButton[type] : `bg-gradient-to-b ${tileMap[type]} ${gloss}`
+              className={`min-h-12 flex-1 px-4 py-2.5 text-[15px] font-semibold leading-snug text-white transition-[filter,transform] duration-150 hover:brightness-105 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 ${
+                solid ? `rounded-2xl ${solidButton[type]}` : `rounded-full bg-gradient-to-b ${buttonMap[type]} ${gloss}`
               }`}
             >
-              {confirmText}
+              {t(confirmText)}
             </button>
           </div>
         </div>
@@ -150,7 +169,8 @@ interface ConfirmDialogProps {
   confirmText?: string;
   cancelText?: string;
   onConfirm: () => void;
-  variant?: "danger" | "warning" | "info";
+  variant?: "danger" | "warning" | "info" | "success";
+  children?: ReactNode;
 }
 
 export function ConfirmDialog({
@@ -162,8 +182,9 @@ export function ConfirmDialog({
   cancelText = "Cancel",
   onConfirm,
   variant = "warning",
+  children,
 }: ConfirmDialogProps) {
-  const type = variant === "danger" ? "error" : variant === "warning" ? "warning" : "info";
+  const type = variant === "danger" ? "error" : variant === "warning" ? "warning" : variant === "success" ? "success" : "info";
 
   return (
     <AlertDialog
@@ -177,6 +198,8 @@ export function ConfirmDialog({
       onConfirm={onConfirm}
       onCancel={onClose}
       showCancel={true}
-    />
+    >
+      {children}
+    </AlertDialog>
   );
 }

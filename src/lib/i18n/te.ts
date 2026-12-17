@@ -2672,4 +2672,8 @@ export const te: Record<string, string> = {
   "Came to work": "పనికి వచ్చాను",
   "Ends the leave · scan the QR as you come in": "సెలవు ముగుస్తుంది · లోపలికి వచ్చేటప్పుడు QR స్కాన్",
   "Not in college": "కాలేజీలో లేరు",
+  "The gate scan when you arrive decides what counts.": "మీరు వచ్చినప్పుడు గేట్ స్కాన్ ఏది లెక్కించాలో నిర్ణయిస్తుంది.",
+  "By {time}": "{time} లోపు",
+  "Leave cancelled": "సెలవు రద్దు",
+  "Full-Day CL stays": "పూర్తి-రోజు CL ఉంటుంది",
 };
