@@ -345,8 +345,6 @@ function QrCodeView({
   const [qrError, setQrError] = useState<string | null>(null);
   // The image on screen, readable inside the effect below (a passing error keeps it)
   const qrShownRef = useRef(false);
-  const [timeLeft, setTimeLeft] = useState<string>("");
-  const [isExpired, setIsExpired] = useState(false);
 
   // Rotating QR: a fresh 60-second signed token every 45 seconds, so a
   // screenshot of this screen stops working almost immediately.
@@ -424,41 +422,6 @@ function QrCodeView({
     // state, instead of the old one until the next 45-second tick
   }, [permission.id, permission.status, isReturning]);
 
-  // Realtime countdown timer
-  useEffect(() => {
-    if (!permission.qr?.expiresAt || permission.status === "EXITED") {
-      setTimeLeft(permission.status === "EXITED" ? "Valid for Return" : "");
-      return;
-    }
-
-    const updateTimer = () => {
-      const now = new Date().getTime();
-      const expiry = new Date(permission.qr.expiresAt).getTime();
-      const diff = expiry - now;
-
-      if (diff <= 0) {
-        setIsExpired(true);
-        setTimeLeft("Expired");
-        return;
-      }
-
-      const hours = Math.floor(diff / (1000 * 60 * 60));
-      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-      if (hours > 0) {
-        setTimeLeft(`${hours}h ${minutes}m ${seconds}s remaining`);
-      } else if (minutes > 0) {
-        setTimeLeft(`${minutes}m ${seconds}s remaining`);
-      } else {
-        setTimeLeft(`${seconds}s remaining`);
-      }
-    };
-
-    updateTimer();
-    const interval = setInterval(updateTimer, 1000);
-    return () => clearInterval(interval);
-  }, [permission.qr?.expiresAt, permission.status]);
 
   return (
     <div className="space-y-5 sm:space-y-6 animate-scale-in">
@@ -486,14 +449,7 @@ function QrCodeView({
       <Card className="overflow-hidden">
         {/* Countdown header */}
         <div className="border-b border-zinc-800/70 px-5 sm:px-6 py-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${isExpired ? "bg-red-500/10 text-red-400" : "bg-emerald-500/10 text-emerald-400"}`}>
-              <Clock className={`h-4 w-4 ${isExpired ? "" : "animate-pulse"}`} />
-            </span>
-            <span className={`text-sm font-medium tabular-nums truncate ${isExpired ? "text-red-400" : "text-emerald-400"}`}>
-              {isExpired ? "Pass Expired" : timeLeft || "Calculating validity..."}
-            </span>
-          </div>
+          <ValidityCountdown expiresAt={permission.qr?.expiresAt ?? null} status={permission.status} />
           <StatusBadge status={permission.status} by="student" />
         </div>
 
@@ -1417,5 +1373,56 @@ function HostelOutingFields({
         />
       </div>
     </div>
+  );
+}
+
+/** The pass countdown: ticks every second on its own (the pass card around it is not redrawn) */
+function ValidityCountdown({ expiresAt, status }: { expiresAt: string | Date | null; status: string }) {
+  const [timeLeft, setTimeLeft] = useState<string>("");
+  const [isExpired, setIsExpired] = useState(false);
+  useEffect(() => {
+    if (!expiresAt || status === "EXITED") {
+      setTimeLeft(status === "EXITED" ? "Valid for Return" : "");
+      return;
+    }
+
+    const updateTimer = () => {
+      const now = new Date().getTime();
+      const expiry = new Date(expiresAt).getTime();
+      const diff = expiry - now;
+
+      if (diff <= 0) {
+        setIsExpired(true);
+        setTimeLeft("Expired");
+        return;
+      }
+
+      const hours = Math.floor(diff / (1000 * 60 * 60));
+      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+      if (hours > 0) {
+        setTimeLeft(`${hours}h ${minutes}m ${seconds}s remaining`);
+      } else if (minutes > 0) {
+        setTimeLeft(`${minutes}m ${seconds}s remaining`);
+      } else {
+        setTimeLeft(`${seconds}s remaining`);
+      }
+    };
+
+    updateTimer();
+    const interval = setInterval(updateTimer, 1000);
+    return () => clearInterval(interval);
+  }, [expiresAt, status]);
+
+  return (
+        <div className="flex items-center gap-2 min-w-0">
+          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${isExpired ? "bg-red-500/10 text-red-400" : "bg-emerald-500/10 text-emerald-400"}`}>
+            <Clock className={`h-4 w-4 ${isExpired ? "" : "animate-pulse"}`} />
+          </span>
+          <span className={`text-sm font-medium tabular-nums truncate ${isExpired ? "text-red-400" : "text-emerald-400"}`}>
+            {isExpired ? "Pass Expired" : timeLeft || "Calculating validity..."}
+          </span>
+        </div>
   );
 }

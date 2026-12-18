@@ -27,6 +27,19 @@ function useNow(on: boolean) {
   return now;
 }
 
+/** The QR countdown: the only part that redraws every second */
+function TimeLeft({ expiresAt }: { expiresAt: string | Date }) {
+  const t = useT();
+  const now = useNow(true);
+  const left = now ? new Date(expiresAt).getTime() - now : null;
+  return (
+    <div>
+      <p className="text-[13px] font-medium text-zinc-500">{t("Time left")}</p>
+      <p className="text-3xl font-semibold tabular-nums text-zinc-100 sm:text-4xl">{left === null ? "\u00a0" : left > 0 ? clock(left) : t("Expired")}</p>
+    </div>
+  );
+}
+
 const two = (n: number) => String(n).padStart(2, "0");
 function clock(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -88,8 +101,8 @@ export function PinnedPass({
   const hasQr = !pending && !away;
   const noLimit = isNoExpiry(pass.qr?.expiresAt);
   const expiresAt: string | null = !pending && !out && !noLimit ? pass.qr?.expiresAt ?? null : null;
-  const now = useNow(!!expiresAt && qrOpen);
-  const left = expiresAt && now ? new Date(expiresAt).getTime() - now : null;
+  // The countdown ticks inside its own small piece (TimeLeft): the card is not redrawn every second
+  const showTimer = !!expiresAt && qrOpen;
 
   const waitingFor =
     pass.approvalMode === "BOTH"
@@ -136,11 +149,8 @@ export function PinnedPass({
               <QrCode className="h-12 w-12 text-orange-300" aria-hidden="true" />
             </div>
           )}
-          {left !== null ? (
-            <div>
-              <p className="text-[13px] font-medium text-zinc-500">{t("Time left")}</p>
-              <p className="text-3xl font-semibold tabular-nums text-zinc-100 sm:text-4xl">{left > 0 ? clock(left) : t("Expired")}</p>
-            </div>
+          {showTimer && expiresAt ? (
+            <TimeLeft expiresAt={expiresAt} />
           ) : out ? (
             <p className="text-[15px] font-semibold text-zinc-100">{t("Show this when you come back")}</p>
           ) : noLimit ? (
