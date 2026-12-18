@@ -24,7 +24,9 @@ import { personalTopic } from "@/lib/realtime/topics";
 type Db = PrismaClient | Prisma.TransactionClient;
 
 /** Who can be picked as the person being met */
-export const HOST_ROLES = ["FACULTY", "FACULTY_ADMIN", "DEAN", "DIRECTOR", "WARDEN", "ADMIN", "SECURITY_SUPERVISOR"] as const;
+// Only real college staff (from the college data) can be met. Admin accounts are never a visitor's host:
+// the server refuses them even from an old form or a stale list.
+export const HOST_ROLES = ["FACULTY", "FACULTY_ADMIN", "DEAN", "DIRECTOR", "WARDEN", "SECURITY_SUPERVISOR"] as const;
 export const MAX_CODE_TRIES = 5;
 
 /** A fresh 4-digit exit code */

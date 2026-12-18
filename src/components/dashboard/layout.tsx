@@ -911,7 +911,6 @@ export const adminNavItems: NavItem[] = [
   { label: "Activity Logs", href: "/admin/activity", icon: <ActivityIcon className="h-5 w-5" /> },
   { label: "Registers", href: "/admin/registers", icon: <BookOpen className="h-5 w-5" /> },
   { label: "Notifications", href: "/admin/notifications", icon: <BellIcon className="h-5 w-5" /> },
-  { label: "My Visitors", href: "/admin/my-visitors", icon: <UserCheck className="h-5 w-5" /> },
   { label: "Settings", href: "/admin/settings", icon: <SettingsIcon className="h-5 w-5" /> },
   // The following pages are not yet implemented in the initial build:
   // { label: "All Permissions", href: "/admin/permissions", icon: <ClipboardCheck className="h-5 w-5" /> },

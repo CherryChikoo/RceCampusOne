@@ -10,7 +10,7 @@ import { prisma } from "@/lib/db/prisma";
 import { DEPARTMENTS, getDepartmentVariants } from "@/lib/constants";
 
 /** Staff who can be met (Admin accounts are never picked, and never told about a department request) */
-// (the same list as HOST_ROLES in passes.ts without ADMIN; not imported from there, which imports the live-update code that uses this file)
+// (the same list as HOST_ROLES in passes.ts; not imported from there, which imports the live-update code that uses this file)
 export const PICK_ROLES = ["FACULTY", "FACULTY_ADMIN", "DEAN", "DIRECTOR", "WARDEN", "SECURITY_SUPERVISOR"] as const;
 
 const SQL = [

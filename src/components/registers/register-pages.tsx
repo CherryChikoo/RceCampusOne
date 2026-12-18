@@ -143,7 +143,7 @@ export const REGISTER_ICON: Record<RegisterKey, LucideIcon> = {
 };
 
 
-/** Security sees each pair of coolie / stock books as one tile (see MERGED_VIEWS): the first book of a pair becomes the tile */
+/** Every login sees each pair of coolie / stock books as one tile (see MERGED_VIEWS): the first book of a pair becomes the tile */
 function mergeTiles(list: RegisterDef[]): RegisterDef[] {
   const out: RegisterDef[] = [];
   const done = new Set<string>();
@@ -341,7 +341,8 @@ export function RegistersHub({
     .sort((a, b) => passBookRank(a.r.key) - passBookRank(b.r.key) || a.i - b.i)
     .map(({ r }) => r);
   const q = query.trim().toLowerCase();
-  const tiles = isSecurity ? mergeTiles(visible) : visible;
+  // Merged books (Coolie Book, Gate Stock Register) are one tile for every login, as Security sees them
+  const tiles = mergeTiles(visible);
   // Security access switches: exactly the tiles Security sees (merged books as one; retired books left out)
   const securityTiles = mergeTiles(visible.filter((r) => !SECURITY_RETIRED.includes(r.key)));
   const list = q
@@ -672,7 +673,7 @@ export function RegistersHub({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[15px] font-semibold leading-snug text-zinc-100">{t(r.title)}</span>
-                    {offForSecurity.includes(r.key) && (
+                    {bookKeysOf(r.key).some((k) => offForSecurity.includes(k)) && (
                       <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-zinc-950 px-2 py-0.5 text-[11px] font-semibold text-zinc-400 ring-1 ring-inset ring-zinc-800">
                         <EyeOff className="h-3 w-3" aria-hidden="true" />
                         {t("Disabled for Security")}
