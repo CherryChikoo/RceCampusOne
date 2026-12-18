@@ -1,5 +1,6 @@
 import { generateLiveQrToken } from "@/server/actions/permissions";
 import { NextResponse, after } from "next/server";
+import { Prisma } from "@prisma/client";
 import { getAuthUser } from "@/lib/auth/helpers";
 import { prisma } from "@/lib/db/prisma";
 import { getDepartmentVariants } from "@/lib/constants";
@@ -11,7 +12,7 @@ import { getAdminMonitorCounts } from "@/lib/dashboard/admin-monitor";
 import { canScanReturn, OPEN_TRIP_WHERE } from "@/lib/passes/return-scan";
 import { closeAllSupersededTrips } from "@/lib/passes/close-trips";
 import { passSig } from "@/lib/passes/pass-sig";
-import { isMentorUnavailable, MENTOR_UNAVAILABLE_WHERE, mentorStepFor } from "@/lib/permissions/mentor";
+import { isMentorUnavailable, MENTOR_ROLES, MENTOR_UNAVAILABLE_WHERE, mentorStepFor } from "@/lib/permissions/mentor";
 import { SUPERVISOR_REQUEST_SELECT, supervisorRequestsScope } from "@/lib/passes/supervisor-requests";
 
 /**
@@ -73,10 +74,29 @@ export async function GET(req: Request) {
     if (!loader) {
       return NextResponse.json({ error: "Unknown role" }, { status: 400, headers: NO_STORE });
     }
+    // The same person's same load (a refresh, a ping and a tab return often arrive together)
+    // joins the one already running on this server copy instead of starting another set of
+    // queries. Never shared between people; removed the moment it finishes.
+    const key = `${user.profileId}:${user.role}:${light ? "light" : "full"}`;
+    // Only a load that started a moment ago (≤250 ms) is joined: one that began earlier may have
+    // read the data before a change the person just made, so a new load starts instead
+    const joined = inFlight.get(key);
+    let running = joined && Date.now() - joined.at <= 250 ? joined.p : undefined;
+    if (!running) {
+      const startedNow = Date.now();
+      const p: Promise<Record<string, unknown>> = (async () => {
+        const loaded = (await loader()) as Record<string, unknown>;
+        // Faculty gate movements: show the faculty member, not "Unknown"
+        fillMovementPeople(loaded);
+        return loaded;
+      })().finally(() => {
+        if (inFlight.get(key)?.p === p) inFlight.delete(key);
+      });
+      inFlight.set(key, { p, at: startedNow });
+      running = p;
+    }
     // __profileId lets each tab detect that the browser's session now belongs to someone else
-    const data = (await loader()) as Record<string, unknown>;
-    // Faculty gate movements: show the faculty member, not "Unknown"
-    fillMovementPeople(data);
+    const data = await running;
     const ms = Date.now() - startedAt;
     if (ms > 1500) console.warn(`[preload] slow: ${user.role} ${light ? "light" : "full"} ${ms}ms`);
     return NextResponse.json({ ...data, __profileId: user.profileId, __light: light }, { headers: NO_STORE });
@@ -87,6 +107,48 @@ export async function GET(req: Request) {
 }
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
+
+/** Loads running right now on this server copy, by person + role + full/light */
+const inFlight = new Map<string, { p: Promise<Record<string, unknown>>; at: number }>();
+
+// ──────────────────────────────────────────────────────────────
+// ONE-TRIP COUNTS
+// The dashboard figures used to be 5 to 12 separate count queries per load. Each
+// loader now asks for all of them in a single SELECT (same filters, same numbers).
+// Values always go in as parameters; only fixed words are written in the SQL.
+// ──────────────────────────────────────────────────────────────
+
+/** A JS instant as the database's timestamp (the columns hold UTC without a zone) */
+const ts = (d: Date) => Prisma.sql`${d.toISOString()}::timestamp`;
+
+/** count(*) comes back as a bigint: plain numbers for the screens */
+function numbers<K extends string>(row: Record<string, unknown> | undefined, keys: readonly K[]): Record<K, number> {
+  const out = {} as Record<K, number>;
+  for (const k of keys) out[k] = Number(row?.[k] ?? 0);
+  return out;
+}
+
+/** Passes that went through: the same three statuses everywhere */
+const DONE_STATUSES = Prisma.sql`('APPROVED', 'EXITED', 'COMPLETED')`;
+
+/** The mentor cannot act (none, inactive, or no longer a mentor role): same rule as MENTOR_UNAVAILABLE_WHERE, for a permissions row aliased p */
+const MENTOR_GONE = Prisma.sql`(p.mentor_id IS NULL OR EXISTS (SELECT 1 FROM faculty mf JOIN profiles mp ON mp.id = mf.profile_id WHERE mf.id = p.mentor_id AND (mp.active = false OR NOT (mp.role::text = ANY(${[...MENTOR_ROLES]})))))`;
+/** Not with a mentor who can still act: the HOD / warden may decide it */
+const MENTOR_DONE_OR_GONE = Prisma.sql`(p.mentor_status IS NULL OR p.mentor_status <> 'WAITING' OR (p.mentor_status = 'WAITING' AND ${MENTOR_GONE}))`;
+
+/** Student counts and faculty counts per department, as the two small groupBy lists used to give them */
+const DEPT_COUNTS = Prisma.sql`
+  (SELECT COALESCE(json_agg(json_build_object('department', d, 'n', n)), '[]'::json)
+     FROM (SELECT department AS d, count(*) AS n FROM students WHERE graduated_at IS NULL GROUP BY department) x) AS student_dept,
+  (SELECT COALESCE(json_agg(json_build_object('department', d, 'n', n)), '[]'::json)
+     FROM (SELECT f.department AS d, count(*) AS n FROM faculty f JOIN profiles fp ON fp.id = f.profile_id
+            WHERE fp.role IN ('FACULTY', 'FACULTY_ADMIN') GROUP BY f.department) y) AS faculty_dept`;
+
+type DeptRows = { department: string | null; n: number | bigint }[];
+function deptCountsOf(rows: unknown): Record<string, number> {
+  return toDeptCounts((rows as DeptRows).map((r) => ({ department: r.department, _count: { _all: Number(r.n) } })));
+}
+
 
 /** QR credential fields safe to send to the browser (never the stored token). */
 const QR_PUBLIC_SELECT = {
@@ -114,7 +176,6 @@ async function preloadFacultyAdmin(profileId: string, light = false) {
   const today = istStartOfDay();
 
   const deptVariants = getDepartmentVariants(faculty.department);
-  const deptCondition = deptVariants.length > 0 ? [{ department: { in: deptVariants } }] : [];
   const studentDeptCondition = deptVariants.length > 0 ? [{ student: { department: { in: deptVariants } } }] : [];
   const facultyDeptCondition = deptVariants.length > 0 ? [{ faculty: { department: { in: deptVariants } } }] : [];
 
@@ -130,67 +191,35 @@ async function preloadFacultyAdmin(profileId: string, light = false) {
     ],
   };
 
+  // Every dashboard number in ONE query (same filters as before, see the scope above):
+  // a student / faculty row in this department, an HOD-routed pass, the mentor step
+  const inDeptS = (col: string) => deptVariants.length > 0 ? Prisma.sql`EXISTS (SELECT 1 FROM students sd WHERE sd.id = ${Prisma.raw(col)} AND sd.department = ANY(${deptVariants}))` : Prisma.sql`FALSE`;
+  const inDeptF = (col: string) => deptVariants.length > 0 ? Prisma.sql`EXISTS (SELECT 1 FROM faculty fd WHERE fd.id = ${Prisma.raw(col)} AND fd.department = ANY(${deptVariants}))` : Prisma.sql`FALSE`;
+  const hodScopeSql = Prisma.sql`p.approver_type = 'FACULTY_ADMIN' AND (p.faculty_id IS NULL OR p.faculty_id <> ${faculty.id})
+    AND (p.approver_id = ANY(${[profileId, faculty.id]}) OR ${inDeptS("p.student_id")} OR ${inDeptF("p.faculty_id")})`;
+  const todayTs = ts(today);
+  const statsQuery = prisma.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+    SELECT
+      (SELECT count(*) FROM students s WHERE s.graduated_at IS NULL AND (
+         s.faculty_id = ${faculty.id}
+         OR EXISTS (SELECT 1 FROM student_mentors sm WHERE sm.student_id = s.id AND sm.faculty_id = ${faculty.id})
+         ${deptVariants.length > 0 ? Prisma.sql`OR s.department = ANY(${deptVariants})` : Prisma.empty})) AS total_students,
+      (SELECT count(*) FROM permissions p WHERE ${hodScopeSql} AND p.status IN ${DONE_STATUSES} AND p.approved_at >= ${todayTs}) AS approved_today,
+      (SELECT count(*) FROM permissions p WHERE ${hodScopeSql} AND p.status = 'REJECTED' AND p.rejected_at >= ${todayTs}) AS rejected_today,
+      (SELECT count(*) FROM movements m WHERE m.type = 'EXIT' AND m.created_at >= ${todayTs} AND (${inDeptS("m.student_id")} OR ${inDeptF("m.faculty_id")})) AS exits_today,
+      (SELECT count(*) FROM movements m WHERE m.type = 'ENTRY' AND m.created_at >= ${todayTs} AND (${inDeptS("m.student_id")} OR ${inDeptF("m.faculty_id")})) AS entries_today,
+      (SELECT count(*) FROM permissions p WHERE ${hodScopeSql} AND NOT (p.approval_mode = 'BOTH' AND p.hod_approved_at IS NOT NULL) AND p.status = 'PENDING' AND p.faculty_id IS NOT NULL) AS faculty_pending,
+      (SELECT count(*) FROM permissions p WHERE ${hodScopeSql} AND ${MENTOR_DONE_OR_GONE} AND p.status = 'PENDING' AND p.student_id IS NOT NULL) AS student_pending,
+      (SELECT count(*) FROM permissions p WHERE ${hodScopeSql} AND p.status = 'PENDING' AND p.mentor_status = 'WAITING' AND NOT ${MENTOR_GONE}) AS waiting_mentor,
+      (SELECT count(*) FROM permissions p WHERE p.mentor_id = ${faculty.id} AND p.mentor_status = 'WAITING' AND p.status = 'PENDING') AS mentor_pending`);
+
   const [
-    totalStudents,
-    approvedToday,
-    rejectedToday,
-    exitsToday,
-    entriesToday,
-    facultyPending,
-    studentPending,
-    waitingMentor,
-    mentorPendingCount,
+    statsRows,
     allRequestRows,
     departmentFaculty,
     wardens,
   ] = await Promise.all([
-    // Same scope as the HOD's Students list (current students: graduates are left out there)
-    prisma.student.count({
-      where: {
-        graduatedAt: null,
-        OR: [
-          { facultyId: faculty.id },
-          { mentors: { some: { facultyId: faculty.id } } },
-          ...deptCondition,
-        ],
-      },
-    }),
-    prisma.permission.count({
-      where: { ...hodScope, status: { in: ["APPROVED", "EXITED", "COMPLETED"] }, approvedAt: { gte: today } },
-    }),
-    prisma.permission.count({
-      where: { ...hodScope, status: "REJECTED", rejectedAt: { gte: today } },
-    }),
-    prisma.movement.count({
-      where: {
-        type: "EXIT",
-        createdAt: { gte: today },
-        OR: [...studentDeptCondition, ...facultyDeptCondition],
-      },
-    }),
-    prisma.movement.count({
-      where: {
-        type: "ENTRY",
-        createdAt: { gte: today },
-        OR: [...studentDeptCondition, ...facultyDeptCondition],
-      },
-    }),
-    prisma.permission.count({
-      // Not the ones this HOD already approved that now wait for the Dean ("Both"): they are not in "To decide" either
-      where: { ...hodScope, AND: [...hodScope.AND, { NOT: { approvalMode: "BOTH", hodApprovedAt: { not: null } } }], status: "PENDING", facultyId: { not: null } },
-    }),
-    // Student passes the HOD can decide now (not the ones still with the mentor)
-    prisma.permission.count({
-      where: { ...hodScope, AND: [...hodScope.AND, { OR: [{ mentorStatus: null }, { mentorStatus: { not: "WAITING" } }, { AND: [{ mentorStatus: "WAITING" }, MENTOR_UNAVAILABLE_WHERE] }] }], status: "PENDING", studentId: { not: null } },
-    }),
-    // Still with the mentor (the HOD sees them, cannot decide yet)
-    prisma.permission.count({
-      where: { ...hodScope, status: "PENDING", mentorStatus: "WAITING", NOT: MENTOR_UNAVAILABLE_WHERE },
-    }),
-    // Waiting for this HOD as a mentor (nav badge; uses the mentor_id + status index)
-    prisma.permission.count({
-      where: { mentorId: faculty.id, mentorStatus: "WAITING", status: "PENDING" },
-    }),
+    statsQuery,
     // Requests tab = today's work only (resets every IST day). Older requests are
     // in the Activity tab. Still-pending ones stay until decided or expired.
     prisma.permission.findMany({
@@ -263,6 +292,8 @@ async function preloadFacultyAdmin(profileId: string, light = false) {
     }),
   ]);
 
+  const st = numbers(statsRows[0], ["total_students", "approved_today", "rejected_today", "exits_today", "entries_today", "faculty_pending", "student_pending", "waiting_mentor", "mentor_pending"] as const);
+
   // Still with a mentor who cannot act: the HOD may decide (mentorUnavailable); the mentor's login details stay on the server
   const allRequests = allRequestRows.map(({ mentor, ...r }) => ({
     ...r,
@@ -275,18 +306,18 @@ async function preloadFacultyAdmin(profileId: string, light = false) {
     dashboard: {
       faculty,
       stats: {
-        totalStudents,
-        approvedToday,
-        rejectedToday,
-        exitsToday,
-        entriesToday,
-        facultyPending,
-        studentPending,
-        waitingMentor,
+        totalStudents: st.total_students,
+        approvedToday: st.approved_today,
+        rejectedToday: st.rejected_today,
+        exitsToday: st.exits_today,
+        entriesToday: st.entries_today,
+        facultyPending: st.faculty_pending,
+        studentPending: st.student_pending,
+        waitingMentor: st.waiting_mentor,
       },
       recentActivity,
     },
-    mentorPendingCount,
+    mentorPendingCount: st.mentor_pending,
     // Sent once (the screens read allRequests; "requests" was the same list again)
     allRequests,
     allUsers: departmentFaculty,
@@ -312,49 +343,24 @@ async function preloadFaculty(profileId: string, light = false, facultyRow = loa
 
   const today = istStartOfDay();
 
+  // The dashboard numbers in ONE query (assigned students' passes and gate scans, the mentor badge)
+  const todayTs = ts(today);
+  const statsQuery = prisma.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+    SELECT
+      (SELECT count(*) FROM students s WHERE s.graduated_at IS NULL AND (s.faculty_id = ${faculty.id} OR EXISTS (SELECT 1 FROM student_mentors sm WHERE sm.student_id = s.id AND sm.faculty_id = ${faculty.id}))) AS total_students,
+      (SELECT count(*) FROM permissions p JOIN students s ON s.id = p.student_id WHERE s.faculty_id = ${faculty.id} AND p.status IN ${DONE_STATUSES} AND p.approved_at >= ${todayTs}) AS approved_today,
+      (SELECT count(*) FROM permissions p JOIN students s ON s.id = p.student_id WHERE s.faculty_id = ${faculty.id} AND p.status = 'REJECTED' AND p.rejected_at >= ${todayTs}) AS rejected_today,
+      (SELECT count(*) FROM movements m JOIN students s ON s.id = m.student_id WHERE s.faculty_id = ${faculty.id} AND m.type = 'EXIT' AND m.created_at >= ${todayTs}) AS exits_today,
+      (SELECT count(*) FROM movements m JOIN students s ON s.id = m.student_id WHERE s.faculty_id = ${faculty.id} AND m.type = 'ENTRY' AND m.created_at >= ${todayTs}) AS entries_today,
+      (SELECT count(*) FROM permissions p WHERE p.mentor_id = ${faculty.id} AND p.mentor_status = 'WAITING' AND p.status = 'PENDING') AS mentor_pending`);
+
   const [
-    totalStudents,
-    approvedToday,
-    rejectedToday,
-    exitsToday,
-    entriesToday,
+    statsRows,
     recentApprovals,
     wardens,
     myPasses,
-    mentorPendingCount,
   ] = await Promise.all([
-    // Same scope as the faculty Students list: assigned + mentored, current students only
-    prisma.student.count({ where: { graduatedAt: null, OR: [{ facultyId: faculty.id }, { mentors: { some: { facultyId: faculty.id } } }] } }),
-    // Faculty do not approve passes (HOD / warden do); these are read-only
-    // figures for the faculty member's assigned students.
-    prisma.permission.count({
-      where: {
-        student: { facultyId: faculty.id },
-        status: { in: ["APPROVED", "EXITED", "COMPLETED"] },
-        approvedAt: { gte: today },
-      },
-    }),
-    prisma.permission.count({
-      where: {
-        student: { facultyId: faculty.id },
-        status: "REJECTED",
-        rejectedAt: { gte: today },
-      },
-    }),
-    prisma.movement.count({
-      where: {
-        student: { facultyId: faculty.id },
-        type: "EXIT",
-        createdAt: { gte: today },
-      },
-    }),
-    prisma.movement.count({
-      where: {
-        student: { facultyId: faculty.id },
-        type: "ENTRY",
-        createdAt: { gte: today },
-      },
-    }),
+    statsQuery,
     // Recent passes of the faculty member's assigned students (view only)
     prisma.permission.findMany({
       where: { student: { facultyId: faculty.id } },
@@ -403,19 +409,16 @@ async function preloadFaculty(profileId: string, light = false, facultyRow = loa
         movements: { select: { id: true, type: true, createdAt: true, notes: true, gate: { select: { name: true, location: true } } } },
       }
     }),
-    // Student passes waiting for this faculty member as a mentor (nav badge)
-    prisma.permission.count({
-      where: { mentorId: faculty.id, mentorStatus: "WAITING", status: "PENDING" },
-    }),
   ]);
+  const st = numbers(statsRows[0], ["total_students", "approved_today", "rejected_today", "exits_today", "entries_today", "mentor_pending"] as const);
 
   return {
     dashboard: {
       faculty,
-      stats: { totalStudents, approvedToday, rejectedToday, exitsToday, entriesToday },
+      stats: { totalStudents: st.total_students, approvedToday: st.approved_today, rejectedToday: st.rejected_today, exitsToday: st.exits_today, entriesToday: st.entries_today },
       recentActivity: recentApprovals,
     },
-    mentorPendingCount,
+    mentorPendingCount: st.mentor_pending,
     wardens,
     myPasses,
   };
@@ -435,38 +438,22 @@ async function preloadWarden(profileId: string, light = false) {
 
   const today = istStartOfDay();
 
+  const todayTs = ts(today);
+  const statsQuery = prisma.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+    SELECT
+      (SELECT count(*) FROM students s WHERE s.warden_id = ${warden.id} AND s.graduated_at IS NULL) AS total_hostellers,
+      (SELECT count(*) FROM permissions p WHERE p.approver_id = ${warden.id} AND p.status = 'PENDING' AND p.approver_type = 'WARDEN' AND ${MENTOR_DONE_OR_GONE}) AS pending_count,
+      (SELECT count(*) FROM permissions p WHERE p.approver_id = ${warden.id} AND p.status IN ${DONE_STATUSES} AND p.approved_at >= ${todayTs}) AS approved_today,
+      (SELECT count(*) FROM permissions p WHERE p.approver_id = ${warden.id} AND p.status = 'REJECTED' AND p.rejected_at >= ${todayTs}) AS rejected_today,
+      (SELECT count(*) FROM movements m JOIN students s ON s.id = m.student_id WHERE s.warden_id = ${warden.id} AND m.type = 'EXIT' AND m.created_at >= ${todayTs}) AS exits_today,
+      (SELECT count(*) FROM movements m JOIN students s ON s.id = m.student_id WHERE s.warden_id = ${warden.id} AND m.type = 'ENTRY' AND m.created_at >= ${todayTs}) AS entries_today`);
+
   const [
-    totalHostellers,
-    pendingCount,
-    approvedToday,
-    rejectedToday,
-    exitsToday,
-    entriesToday,
+    statsRows,
     recentApprovals,
     wardens,
   ] = await Promise.all([
-    prisma.student.count({ where: { wardenId: warden.id, graduatedAt: null } }),
-    prisma.permission.count({
-      // Every request still waiting (also from earlier days), as in the request queue
-      // (not the ones still with a mentor: they cannot be decided yet, as in "To decide")
-      where: { approverId: warden.id, status: "PENDING", approverType: "WARDEN", OR: [{ mentorStatus: null }, { mentorStatus: { not: "WAITING" } }, { AND: [{ mentorStatus: "WAITING" }, MENTOR_UNAVAILABLE_WHERE] }] },
-    }),
-    prisma.permission.count({
-      where: {
-        approverId: warden.id,
-        status: { in: ["APPROVED", "EXITED", "COMPLETED"] },
-        approvedAt: { gte: today },
-      },
-    }),
-    prisma.permission.count({
-      where: { approverId: warden.id, status: "REJECTED", rejectedAt: { gte: today } },
-    }),
-    prisma.movement.count({
-      where: { student: { wardenId: warden.id }, type: "EXIT", createdAt: { gte: today } },
-    }),
-    prisma.movement.count({
-      where: { student: { wardenId: warden.id }, type: "ENTRY", createdAt: { gte: today } },
-    }),
+    statsQuery,
     prisma.permission.findMany({
       where: { approverId: warden.id, approverType: "WARDEN" },
       orderBy: { updatedAt: "desc" },
@@ -492,10 +479,12 @@ async function preloadWarden(profileId: string, light = false) {
     }),
   ]);
 
+  const st = numbers(statsRows[0], ["total_hostellers", "pending_count", "approved_today", "rejected_today", "exits_today", "entries_today"] as const);
+
   return {
     dashboard: {
       warden,
-      stats: { totalHostellers, pendingCount, approvedToday, rejectedToday, exitsToday, entriesToday },
+      stats: { totalHostellers: st.total_hostellers, pendingCount: st.pending_count, approvedToday: st.approved_today, rejectedToday: st.rejected_today, exitsToday: st.exits_today, entriesToday: st.entries_today },
       recentActivity: recentApprovals,
     },
     wardens,
@@ -698,25 +687,25 @@ async function preloadAdmin() {
     return {};
   });
 
+  const fromTs = ts(today);
+  const toTs = ts(endOfDay);
+  const statsQuery = prisma.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+    SELECT
+      (SELECT count(*) FROM students WHERE graduated_at IS NULL) AS total_students,
+      (SELECT count(*) FROM faculty) AS total_faculty,
+      (SELECT count(*) FROM wardens) AS total_wardens,
+      (SELECT count(*) FROM security_staff) AS total_security,
+      (SELECT count(*) FROM outsiders WHERE entry_time >= ${fromTs} AND entry_time < ${toTs}) AS outsiders_count,
+      (SELECT count(*) FROM permissions WHERE status IN ${DONE_STATUSES} AND approved_at >= ${fromTs} AND approved_at < ${toTs}) AS approved_today,
+      (SELECT count(*) FROM permissions WHERE status = 'REJECTED' AND rejected_at >= ${fromTs} AND rejected_at < ${toTs}) AS rejected_today,
+      (SELECT count(*) FROM movements WHERE type = 'ENTRY' AND created_at >= ${fromTs} AND created_at < ${toTs}) AS entry_today,
+      (SELECT count(*) FROM movements WHERE type = 'EXIT' AND created_at >= ${fromTs} AND created_at < ${toTs}) AS exit_today`);
+
   const [
-    totalStudents, totalFaculty, totalWardens, totalSecurity,
-    outsidersCount, approvedToday, rejectedToday, entryToday, exitToday,
+    statsRows,
     recentMovements, gatesList,
   ] = await Promise.all([
-    // Current students (graduates are left out of every student list)
-    prisma.student.count({ where: { graduatedAt: null } }),
-    prisma.faculty.count(),
-    prisma.warden.count(),
-    prisma.securityStaff.count(),
-    prisma.outsider.count({ where: { entryTime: { gte: today, lt: endOfDay } } }),
-    prisma.permission.count({
-      where: { status: { in: ["APPROVED", "EXITED", "COMPLETED"] }, approvedAt: { gte: today, lt: endOfDay } },
-    }),
-    prisma.permission.count({
-      where: { status: "REJECTED", rejectedAt: { gte: today, lt: endOfDay } },
-    }),
-    prisma.movement.count({ where: { type: "ENTRY", createdAt: { gte: today, lt: endOfDay } } }),
-    prisma.movement.count({ where: { type: "EXIT", createdAt: { gte: today, lt: endOfDay } } }),
+    statsQuery,
     prisma.movement.findMany({
       where: { createdAt: { gte: today, lt: endOfDay } },
       orderBy: { createdAt: "desc" },
@@ -734,11 +723,13 @@ async function preloadAdmin() {
     // the users page, faculty / warden lists and gate lists once sent here were never read.
   ]);
 
+  const st = numbers(statsRows[0], ["total_students", "total_faculty", "total_wardens", "total_security", "outsiders_count", "approved_today", "rejected_today", "entry_today", "exit_today"] as const);
+
   return {
     dashboard: {
       stats: {
-        totalStudents, totalFaculty, totalWardens, totalSecurity,
-        outsidersCount, approvedToday, rejectedToday, entryToday, exitToday,
+        totalStudents: st.total_students, totalFaculty: st.total_faculty, totalWardens: st.total_wardens, totalSecurity: st.total_security,
+        outsidersCount: st.outsiders_count, approvedToday: st.approved_today, rejectedToday: st.rejected_today, entryToday: st.entry_today, exitToday: st.exit_today,
         ...(await monitorPromise),
       },
       recentMovements,
@@ -763,53 +754,32 @@ function toDeptCounts(rows: { department: string | null; _count: { _all: number 
   return out;
 }
 
-/**
- * Faculty + HODs per department, for the dashboards' department breakdown. The
- * faculty directory itself is paged on the server (getExecutiveFaculty), so the
- * whole faculty list (hundreds of rows) is no longer sent here.
- */
-async function facultyDeptCounts(): Promise<Record<string, number>> {
-  const rows = await prisma.faculty.groupBy({
-    by: ["department"],
-    where: { profile: { role: { in: ["FACULTY", "FACULTY_ADMIN"] } } },
-    _count: { _all: true },
-  });
-  return toDeptCounts(rows);
-}
-
 async function preloadSupervisor() {
   const today = istStartOfDay();
 
   // Requests view = today's work + anything still pending (history is in Activity)
   const requestsWhere = supervisorRequestsScope(today);
 
+  const todayTs = ts(today);
+  const statsQuery = prisma.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+    SELECT
+      (SELECT count(*) FROM students WHERE graduated_at IS NULL) AS total_students,
+      (SELECT count(*) FROM profiles WHERE role IN ('FACULTY', 'FACULTY_ADMIN')) AS total_faculty,
+      (SELECT count(*) FROM permissions WHERE created_at >= ${todayTs}) AS requests_today,
+      (SELECT count(*) FROM permissions WHERE status = 'PENDING' AND student_id IS NOT NULL) AS pending_student,
+      (SELECT count(*) FROM permissions WHERE status = 'PENDING' AND faculty_id IS NOT NULL) AS pending_faculty,
+      (SELECT count(*) FROM permissions WHERE status IN ${DONE_STATUSES} AND approved_at >= ${todayTs}) AS approved_today,
+      (SELECT count(*) FROM permissions WHERE status = 'REJECTED' AND rejected_at >= ${todayTs}) AS rejected_today,
+      (SELECT count(*) FROM movements WHERE type = 'EXIT' AND created_at >= ${todayTs}) AS exits_today,
+      (SELECT count(*) FROM movements WHERE type = 'ENTRY' AND created_at >= ${todayTs}) AS entries_today,
+      (SELECT count(*) FROM outsiders WHERE status = 'INSIDE') AS visitors_inside,
+      ${DEPT_COUNTS}`);
+
   const [
-    totalStudents,
-    totalFaculty,
-    requestsToday,
-    pendingStudent,
-    pendingFaculty,
-    approvedToday,
-    rejectedToday,
-    exitsToday,
-    entriesToday,
-    visitorsInside,
+    statsRows,
     recentRequests,
-    students,
-    facultyByDept,
   ] = await Promise.all([
-    prisma.student.count({ where: { graduatedAt: null } }),
-    prisma.profile.count({ where: { role: { in: ["FACULTY", "FACULTY_ADMIN"] } } }),
-    prisma.permission.count({ where: { createdAt: { gte: today } } }),
-    prisma.permission.count({ where: { status: "PENDING", studentId: { not: null } } }),
-    prisma.permission.count({ where: { status: "PENDING", facultyId: { not: null } } }),
-    prisma.permission.count({
-      where: { status: { in: ["APPROVED", "EXITED", "COMPLETED"] }, approvedAt: { gte: today } },
-    }),
-    prisma.permission.count({ where: { status: "REJECTED", rejectedAt: { gte: today } } }),
-    prisma.movement.count({ where: { type: "EXIT", createdAt: { gte: today } } }),
-    prisma.movement.count({ where: { type: "ENTRY", createdAt: { gte: today } } }),
-    prisma.outsider.count({ where: { status: "INSIDE" } }),
+    statsQuery,
     // Dashboard: the 8 most recent. The Requests screen loads its own pages
     // (getSupervisorRequests) instead of up to 500 requests on every refresh.
     prisma.permission.findMany({
@@ -818,32 +788,27 @@ async function preloadSupervisor() {
       take: 8,
       select: SUPERVISOR_REQUEST_SELECT,
     }),
-    // Student directory (same shape as the Director/Dean directory)
-    // Student counts per department; the student directory itself is paged on the
-    // server (getExecutiveStudents), so the 45-second poll no longer ships every student.
-    prisma.student.groupBy({ by: ["department"], where: { graduatedAt: null }, _count: { _all: true } }),
-    // Faculty per department (the faculty directory is paged: getExecutiveFaculty)
-    facultyDeptCounts(),
   ]);
+  const st = numbers(statsRows[0], ["total_students", "total_faculty", "requests_today", "pending_student", "pending_faculty", "approved_today", "rejected_today", "exits_today", "entries_today", "visitors_inside"] as const);
 
   return {
     dashboard: {
       stats: {
-        totalStudents,
-        totalFaculty,
-        requestsToday,
-        pendingStudent,
-        pendingFaculty,
-        approvedToday,
-        rejectedToday,
-        exitsToday,
-        entriesToday,
-        visitorsInside,
+        totalStudents: st.total_students,
+        totalFaculty: st.total_faculty,
+        requestsToday: st.requests_today,
+        pendingStudent: st.pending_student,
+        pendingFaculty: st.pending_faculty,
+        approvedToday: st.approved_today,
+        rejectedToday: st.rejected_today,
+        exitsToday: st.exits_today,
+        entriesToday: st.entries_today,
+        visitorsInside: st.visitors_inside,
       },
       recentRequests,
     },
-    studentDeptCounts: toDeptCounts(students),
-    facultyDeptCounts: facultyByDept,
+    studentDeptCounts: deptCountsOf(statsRows[0]?.student_dept),
+    facultyDeptCounts: deptCountsOf(statsRows[0]?.faculty_dept),
   };
 }
 
@@ -869,54 +834,29 @@ async function preloadDirector(profileId: string, light = false) {
 
   const today = istStartOfDay();
 
+  const todayTs = ts(today);
+  const statsQuery = prisma.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+    SELECT
+      (SELECT count(*) FROM profiles WHERE role = 'FACULTY') AS total_faculty,
+      (SELECT count(*) FROM profiles WHERE role = 'FACULTY_ADMIN') AS total_hods,
+      (SELECT count(*) FROM students WHERE graduated_at IS NULL) AS total_students,
+      (SELECT count(*) FROM wardens) AS total_wardens,
+      (SELECT count(*) FROM security_staff) AS total_security,
+      (SELECT count(*) FROM permissions WHERE status IN ${DONE_STATUSES} AND approved_at >= ${todayTs}) AS approved_today,
+      (SELECT count(*) FROM permissions WHERE status = 'REJECTED' AND rejected_at >= ${todayTs}) AS rejected_today,
+      (SELECT count(*) FROM movements WHERE type = 'EXIT' AND created_at >= ${todayTs}) AS exits_today,
+      (SELECT count(*) FROM movements WHERE type = 'ENTRY' AND created_at >= ${todayTs}) AS entries_today,
+      (SELECT count(*) FROM permissions WHERE status = 'PENDING' AND faculty_id IS NOT NULL) AS pending_faculty_passes,
+      ${DEPT_COUNTS}`);
+
   const [
-    totalFaculty,
-    totalHODs,
-    totalStudents,
-    totalWardens,
-    totalSecurity,
-    approvedToday,
-    rejectedToday,
-    exitsToday,
-    entriesToday,
-    pendingFacultyPasses,
+    statsRows,
     allFacultyPasses,
-    facultyByDept,
     allHODs,
     recentMovements,
-    campusStudents,
     recentStudentPasses,
   ] = await Promise.all([
-    prisma.profile.count({ where: { role: "FACULTY" } }),
-    prisma.profile.count({ where: { role: "FACULTY_ADMIN" } }),
-    prisma.student.count({ where: { graduatedAt: null } }),
-    prisma.warden.count(),
-    prisma.securityStaff.count(),
-    prisma.permission.count({
-      where: {
-        status: { in: ["APPROVED", "EXITED", "COMPLETED"] },
-        approvedAt: { gte: today },
-      },
-    }),
-    prisma.permission.count({
-      where: {
-        status: "REJECTED",
-        rejectedAt: { gte: today },
-      },
-    }),
-    prisma.movement.count({
-      where: { type: "EXIT", createdAt: { gte: today } },
-    }),
-    prisma.movement.count({
-      where: { type: "ENTRY", createdAt: { gte: today } },
-    }),
-    // Pending faculty gate passes (approverType = DIRECTOR or FACULTY_ADMIN faculty passes)
-    prisma.permission.count({
-      where: {
-        status: "PENDING",
-        facultyId: { not: null },
-      },
-    }),
+    statsQuery,
     // All faculty passes for today only (or pending requests)
     prisma.permission.findMany({
       where: {
@@ -941,8 +881,6 @@ async function preloadDirector(profileId: string, light = false) {
         qr: { select: { usedForExit: true, usedForEntry: true, expiresAt: true } },
       },
     }),
-    // Faculty per department (the faculty directory is paged: getExecutiveFaculty)
-    facultyDeptCounts(),
     // All HODs specifically
     light ? undefined : prisma.profile.findMany({
       where: { role: "FACULTY_ADMIN" },
@@ -982,10 +920,6 @@ async function preloadDirector(profileId: string, light = false) {
         gate: { select: { name: true } },
       },
     }),
-    // All students campus-wide
-    // Student counts per department; the student directory itself is paged on the
-    // server (getExecutiveStudents), so the 45-second poll no longer ships every student.
-    prisma.student.groupBy({ by: ["department"], where: { graduatedAt: null }, _count: { _all: true } }),
     // Recent student passes campus-wide
     prisma.permission.findMany({
       where: { studentId: { not: null } },
@@ -1013,30 +947,31 @@ async function preloadDirector(profileId: string, light = false) {
   ]);
 
   const recentActivity = allFacultyPasses.slice(0, 10);
+  const st = numbers(statsRows[0], ["total_faculty", "total_hods", "total_students", "total_wardens", "total_security", "approved_today", "rejected_today", "exits_today", "entries_today", "pending_faculty_passes"] as const);
 
   return {
     dashboard: {
       faculty,
       stats: {
-        totalFaculty,
-        totalHODs,
-        totalStudents,
-        totalWardens,
-        totalSecurity,
-        approvedToday,
-        rejectedToday,
-        exitsToday,
-        entriesToday,
-        pendingFacultyPasses,
+        totalFaculty: st.total_faculty,
+        totalHODs: st.total_hods,
+        totalStudents: st.total_students,
+        totalWardens: st.total_wardens,
+        totalSecurity: st.total_security,
+        approvedToday: st.approved_today,
+        rejectedToday: st.rejected_today,
+        exitsToday: st.exits_today,
+        entriesToday: st.entries_today,
+        pendingFacultyPasses: st.pending_faculty_passes,
       },
       recentActivity,
       recentStudentPasses,
     },
     requests: allFacultyPasses,
-    facultyDeptCounts: facultyByDept,
+    facultyDeptCounts: deptCountsOf(statsRows[0]?.faculty_dept),
     allHODs,
     allMovements: recentMovements,
-    studentDeptCounts: toDeptCounts(campusStudents),
+    studentDeptCounts: deptCountsOf(statsRows[0]?.student_dept),
     recentStudentPasses,
   };
 }
@@ -1077,44 +1012,31 @@ async function preloadDean(profileId: string, light = false) {
     ],
   };
 
+  // The Dean's scope as SQL (same rule as deanScope above): faculty passes sent to the Dean or to Both, never the Dean's own
+  const deanScopeSql = (a: string) => Prisma.sql`${Prisma.raw(a)}.faculty_id IS NOT NULL AND ${Prisma.raw(a)}.faculty_id <> ${faculty.id} AND (${Prisma.raw(a)}.approver_type = 'DEAN' OR ${Prisma.raw(a)}.approval_mode = 'BOTH')`;
+  const todayTs = ts(today);
+  const statsQuery = prisma.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+    SELECT
+      (SELECT count(*) FROM profiles WHERE role = 'FACULTY') AS total_faculty,
+      (SELECT count(*) FROM profiles WHERE role = 'FACULTY_ADMIN') AS total_hods,
+      (SELECT count(*) FROM students WHERE graduated_at IS NULL) AS total_students,
+      (SELECT count(*) FROM permissions p WHERE ${deanScopeSql("p")} AND p.status IN ${DONE_STATUSES} AND p.approved_at >= ${todayTs}) AS approved_today,
+      (SELECT count(*) FROM permissions p WHERE ${deanScopeSql("p")} AND p.status = 'REJECTED' AND p.rejected_at >= ${todayTs}) AS rejected_today,
+      (SELECT count(*) FROM movements m WHERE m.type = 'EXIT' AND m.created_at >= ${todayTs} AND EXISTS (SELECT 1 FROM permissions p WHERE p.id = m.permission_id AND ${deanScopeSql("p")})) AS exits_today,
+      (SELECT count(*) FROM movements m WHERE m.type = 'ENTRY' AND m.created_at >= ${todayTs} AND EXISTS (SELECT 1 FROM permissions p WHERE p.id = m.permission_id AND ${deanScopeSql("p")})) AS entries_today,
+      ${faculty.maxApprovals > 0
+        ? Prisma.sql`(SELECT count(*) FROM permissions p WHERE ${deanScopeSql("p")} AND NOT (p.approval_mode = 'BOTH' AND p.dean_approved_at IS NOT NULL) AND p.status = 'PENDING')`
+        : Prisma.sql`0`} AS pending_faculty_passes,
+      ${DEPT_COUNTS}`);
+
   const [
-    totalFaculty,
-    totalHODs,
-    totalStudents,
-    approvedToday,
-    rejectedToday,
-    exitsToday,
-    entriesToday,
-    pendingFacultyPasses,
+    statsRows,
     allFacultyPasses,
-    facultyByDept,
     allHODs,
     recentMovements,
-    campusStudents,
     recentStudentPasses,
   ] = await Promise.all([
-    prisma.profile.count({ where: { role: "FACULTY" } }),
-    prisma.profile.count({ where: { role: "FACULTY_ADMIN" } }),
-    prisma.student.count({ where: { graduatedAt: null } }),
-    // The Dean only deals with faculty passes sent to the Dean (or to Both):
-    // dashboard figures are scoped the same way.
-    prisma.permission.count({
-      where: { ...deanScope, status: { in: ["APPROVED", "EXITED", "COMPLETED"] }, approvedAt: { gte: today } },
-    }),
-    prisma.permission.count({
-      where: { ...deanScope, status: "REJECTED", rejectedAt: { gte: today } },
-    }),
-    prisma.movement.count({
-      where: { type: "EXIT", createdAt: { gte: today }, permission: deanScope },
-    }),
-    prisma.movement.count({
-      where: { type: "ENTRY", createdAt: { gte: today }, permission: deanScope },
-    }),
-    // Only the approving Dean (maxApprovals > 0) has anything waiting for a decision
-    faculty.maxApprovals > 0
-      // (not the "Both" passes the Dean already approved: they wait for the HOD, as in "To decide")
-      ? prisma.permission.count({ where: { ...deanScope, AND: [...deanScope.AND, { NOT: { approvalMode: "BOTH", deanApprovedAt: { not: null } } }], status: "PENDING" } })
-      : Promise.resolve(0),
+    statsQuery,
     // Faculty / HOD passes the Dean is responsible for (today only or pending)
     prisma.permission.findMany({
       where: {
@@ -1141,8 +1063,6 @@ async function preloadDean(profileId: string, light = false) {
         qr: { select: { usedForExit: true, usedForEntry: true, expiresAt: true } },
       },
     }),
-    // Faculty per department, no wardens / security (the faculty directory is paged: getExecutiveFaculty)
-    facultyDeptCounts(),
     // All HODs specifically
     light ? undefined : prisma.profile.findMany({
       where: { role: "FACULTY_ADMIN" },
@@ -1178,10 +1098,6 @@ async function preloadDean(profileId: string, light = false) {
         gate: { select: { name: true } },
       },
     }),
-    // All students campus-wide
-    // Student counts per department; the student directory itself is paged on the
-    // server (getExecutiveStudents), so the 45-second poll no longer ships every student.
-    prisma.student.groupBy({ by: ["department"], where: { graduatedAt: null }, _count: { _all: true } }),
     // Recent student passes campus-wide
     prisma.permission.findMany({
       where: { studentId: { not: null } },
@@ -1209,28 +1125,29 @@ async function preloadDean(profileId: string, light = false) {
   ]);
 
   const recentActivity = allFacultyPasses.slice(0, 10);
+  const st = numbers(statsRows[0], ["total_faculty", "total_hods", "total_students", "approved_today", "rejected_today", "exits_today", "entries_today", "pending_faculty_passes"] as const);
 
   return {
     dashboard: {
       faculty,
       stats: {
-        totalFaculty,
-        totalHODs,
-        totalStudents,
-        approvedToday,
-        rejectedToday,
-        exitsToday,
-        entriesToday,
-        pendingFacultyPasses,
+        totalFaculty: st.total_faculty,
+        totalHODs: st.total_hods,
+        totalStudents: st.total_students,
+        approvedToday: st.approved_today,
+        rejectedToday: st.rejected_today,
+        exitsToday: st.exits_today,
+        entriesToday: st.entries_today,
+        pendingFacultyPasses: st.pending_faculty_passes,
       },
       recentActivity,
       recentStudentPasses,
     },
     requests: allFacultyPasses,
-    facultyDeptCounts: facultyByDept,
+    facultyDeptCounts: deptCountsOf(statsRows[0]?.faculty_dept),
     allHODs,
     allMovements: recentMovements,
-    studentDeptCounts: toDeptCounts(campusStudents),
+    studentDeptCounts: deptCountsOf(statsRows[0]?.student_dept),
     recentStudentPasses,
   };
 }
