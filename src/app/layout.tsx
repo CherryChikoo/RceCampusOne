@@ -8,6 +8,7 @@ import { IdleWarmup } from "@/components/providers/idle-warmup";
 import { SignOutNotice } from "@/components/providers/sign-out-notice";
 import { AppToast } from "@/components/providers/app-toast";
 import { SearchLift } from "@/components/providers/search-lift";
+import { TableScrollAssist } from "@/components/providers/table-scroll-assist";
 
 // Font files are kept in the app (src/app/fonts), so the build never depends on
 // downloading them from Google — a failed download there once broke a deployment.
@@ -87,6 +88,7 @@ export default function RootLayout({
         <SignOutNotice />
         <AppToast />
         <SearchLift />
+        <TableScrollAssist />
         {children}
       </body>
     </html>

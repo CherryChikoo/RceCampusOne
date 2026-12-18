@@ -991,12 +991,14 @@ export const deanNavItems: NavItem[] = [
 /** Estate Manager / Civil Engineer: the books to verify, the bills, and settings */
 /** Civil Supervisor: simple bottom bar — Home (with the registers) and Work vehicles; Settings is the gear in the top bar */
 export const civilSupervisorNavItems: NavItem[] = [
-  { label: "Home", href: "/estate", icon: <Home className="h-5 w-5" /> },
+  // A book opened from Home keeps Home lit
+  { label: "Home", href: "/estate", also: ["/estate/registers"], icon: <Home className="h-5 w-5" /> },
   { label: "Work vehicles", href: "/estate/vehicles", icon: <Truck className="h-5 w-5" /> },
 ];
 
 export const estateNavItems: NavItem[] = [
-  { label: "To verify", href: "/estate", icon: <ClipboardCheck className="h-5 w-5" /> },
+  // A book opened from To verify keeps To verify lit
+  { label: "To verify", href: "/estate", also: ["/estate/registers"], icon: <ClipboardCheck className="h-5 w-5" /> },
   { label: "Bills", href: "/estate/bills", icon: <Receipt className="h-5 w-5" /> },
   { label: "Work vehicles", href: "/estate/vehicles", icon: <Truck className="h-5 w-5" /> },
   { label: "Coolie payments", href: "/estate/coolies", icon: <HardHat className="h-5 w-5" /> },

@@ -160,6 +160,9 @@ function mergeTiles(list: RegisterDef[]): RegisterDef[] {
 
 /** Old books Security never sees (records kept for the other logins) */
 const SECURITY_RETIRED = ["AUTO_BOOK", "SIROS_LABOUR_CONTRACT", "COOLI_BOOK", "VEHICLE_FLEET", "KEY_LIST"];
+/** Old books with no records (checked Dec 19): no login lists them, so every login sees the same books as Security.
+ *  KEY_LIST still holds old records, so Admin / supervisors keep its tile. */
+const RETIRED_EMPTY = ["AUTO_BOOK", "SIROS_LABOUR_CONTRACT", "COOLI_BOOK", "VEHICLE_FLEET"];
 
 const TILE_ICON: Record<string, LucideIcon> = { ...REGISTER_ICON, COOLIES: HardHat, STOCK: Package, LABOUR: HardHat };
 
@@ -342,7 +345,7 @@ export function RegistersHub({
     .map(({ r }) => r);
   const q = query.trim().toLowerCase();
   // Merged books (Coolie Book, Gate Stock Register) are one tile for every login, as Security sees them
-  const tiles = mergeTiles(visible);
+  const tiles = mergeTiles(visible.filter((r) => !RETIRED_EMPTY.includes(r.key)));
   // Security access switches: exactly the tiles Security sees (merged books as one; retired books left out)
   const securityTiles = mergeTiles(visible.filter((r) => !SECURITY_RETIRED.includes(r.key)));
   const list = q
