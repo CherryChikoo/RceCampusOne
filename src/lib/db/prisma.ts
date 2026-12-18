@@ -7,8 +7,22 @@ import { PrismaClient } from "@prisma/client";
  * reads are then retried once on a fresh connection (below).
  */
 function withSocketTimeout(url: string | undefined): string | undefined {
-  if (!url || /[?&]socket_timeout=/.test(url)) return url;
-  return `${url}${url.includes("?") ? "&" : "?"}socket_timeout=5`;
+  if (!url) return url;
+  const set = (u: string, name: string, value: number) => {
+    const re = new RegExp(`([?&])${name}=\\d+`);
+    return re.test(u) ? u.replace(re, `$1${name}=${value}`) : `${u}${u.includes("?") ? "&" : "?"}${name}=${value}`;
+  };
+  const num = (name: string) => Number(url.match(new RegExp(`[?&]${name}=(\\d+)`))?.[1] ?? 0);
+  let u = url;
+  // A page load runs up to ~20 small queries at once. With too few connections they queue, and
+  // after pool_timeout Prisma gives up ("Timed out fetching a new connection") — screens stuck
+  // loading. Never fewer than 10 per server copy (the Supabase pooler multiplexes them; free plan
+  // allows 200 client connections), and 20 s to get one at a busy moment.
+  if (num("connection_limit") < 10) u = set(u, "connection_limit", 10);
+  if (num("pool_timeout") < 20) u = set(u, "pool_timeout", 20);
+  // A dead socket after idle fails after 20 s instead of hanging (a slow but live query is not cut off)
+  if (!/[?&]socket_timeout=/.test(u)) u = set(u, "socket_timeout", 20);
+  return u;
 }
 
 const globalForPrisma = globalThis as unknown as {

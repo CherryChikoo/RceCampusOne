@@ -99,12 +99,13 @@ const windowOf = (maxAttempts: number, minutes = 10): RateLimitConfig => ({ maxA
 export const VISIT_LIMITS = {
   formIp: windowOf(1000),
   submitIp: windowOf(300),
-  submitToken: windowOf(15),
+  /** One register's QR is shared by every visitor at that desk: room for a busy hour */
+  submitToken: windowOf(200),
   /** One phone number sending again and again (a visitor may retry a few times) */
   submitPhone: windowOf(5, 60),
   /** A parent's roll-number search (one per tap of Find) */
   studentIp: windowOf(120),
-  studentToken: windowOf(30),
+  studentToken: windowOf(300),
 } as const;
 
 /** Same as overLimit, but counted in the shared table so every server copy sees it (falls back to in-memory) */

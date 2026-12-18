@@ -10,7 +10,8 @@ export const CLIENT_BUILD_VERSION = process.env.NEXT_PUBLIC_BUILD_VERSION || "de
 /** True for the error Next.js throws when a server action from an old build is called. */
 export function isStaleDeploymentError(err: unknown): boolean {
   const msg = String((err as any)?.message ?? err ?? "");
-  return /Server Action .* was not found on the server|failed-to-find-server-action|Failed to find Server Action/i.test(msg);
+  // …or a page piece (chunk) of the old build that the new deployment no longer has
+  return /Server Action .* was not found on the server|failed-to-find-server-action|Failed to find Server Action|ChunkLoadError|Loading chunk [\w-]+ failed|Failed to fetch dynamically imported module/i.test(msg);
 }
 
 /**

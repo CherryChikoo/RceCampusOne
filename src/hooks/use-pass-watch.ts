@@ -3,6 +3,12 @@
 import { useEffect, useRef } from "react";
 import { useOwnLive } from "@/lib/realtime/live";
 import { goToSignIn, isLoggingOut, isLoginEnded, recoverFromUnauthorized } from "@/lib/signed-out";
+import { timeoutSignal } from "@/lib/timeout-signal";
+
+/** A reload that never answers (radio asleep) counts as "not reloaded", so the watcher is never stuck busy */
+function withinTime<T>(p: Promise<T> | T, ms = 15_000): Promise<T | false> {
+  return Promise.race([Promise.resolve(p), new Promise<false>((r) => setTimeout(() => r(false), ms))]);
+}
 
 /**
  * Waiting for approval with the live connection up: the ping brings the answer at
@@ -125,12 +131,12 @@ export function usePassWatch(
       again = false;
       try {
         const url = `/api/pass-status?id=${encodeURIComponent(permissionId)}`;
-        let res = await fetch(url, { cache: "no-store" });
+        let res = await fetch(url, { cache: "no-store", signal: timeoutSignal(10_000) });
         // Refused: often the login's renewal racing another request — renew it and ask once more
         if (res.status === 401) {
           await recoverFromUnauthorized();
           if (stopped) return;
-          res = await fetch(url, { cache: "no-store" });
+          res = await fetch(url, { cache: "no-store", signal: timeoutSignal(10_000) });
         }
         // Still refused: this is NOT a change of the pass, so onChange (which would close the QR) is
         // never called. The sign-in path decides: quiet retries on the pass screen (and, after 2
@@ -147,7 +153,7 @@ export function usePassWatch(
           handled = sig;
         } else if (sig !== (shown || handled) && sig !== handled) {
           // Keep watching: the same pass can change again (e.g. out, then back in)
-          const done = await onChangeRef.current();
+          const done = await withinTime(onChangeRef.current());
           if (stopped) return;
           if (done === false) {
             // Not reloaded: report this change again shortly
@@ -192,7 +198,7 @@ export function usePassWatch(
       busy = true;
       again = false;
       try {
-        const done = await onChangeRef.current();
+        const done = await withinTime(onChangeRef.current());
         if (stopped) return;
         // Not reloaded (network blip): check again shortly
         if (done === false) setTimeout(() => void check(), RETRY_MS);

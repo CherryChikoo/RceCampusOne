@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { CLIENT_BUILD_VERSION, isStaleDeploymentError, isUpdatePending, offerRefresh, reloadForNewDeployment } from "@/lib/deployment";
 import { isPassScreenHeld } from "@/lib/signed-out";
+import { timeoutSignal } from "@/lib/timeout-signal";
 
 /** Away from the tab at least this long: a new version may load by itself (when nothing is in progress) */
 const AWAY_RELOAD_MS = 10 * 60_000;
@@ -42,7 +43,7 @@ export function VersionWatcher() {
       checking = true;
       lastCheck = Date.now();
       try {
-        const res = await fetch("/api/version", { cache: "no-store" });
+        const res = await fetch("/api/version", { cache: "no-store", signal: timeoutSignal(8_000) });
         if (res.ok) {
           const { version } = await res.json();
           if (version && version !== "dev" && version !== CLIENT_BUILD_VERSION) {

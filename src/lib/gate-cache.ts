@@ -65,7 +65,12 @@ export function loadGateData<T>(key: string, fetcher: () => Promise<T>, topics: 
   const running = inFlight.get(key);
   if (running) return running as Promise<T>;
   const startedAt = Date.now();
-  const req = fetcher()
+  // A request that never answers would hold this key forever (every screen joining a dead load):
+  // after 45 s it counts as failed, so the screen shows its error / retries
+  const req = Promise.race([
+    fetcher(),
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("The request took too long. Please try again.")), 45_000)),
+  ])
     .then((data) => {
       // An error answer ({ error }) is not kept: the next open asks again
       // An empty answer (null) is not kept either: a screen waiting on it would stay on its loading state
@@ -241,7 +246,10 @@ export function useGateData<T>(key: string | null, fetcher: () => Promise<T>, to
   // Screen shown again / back online: fetched if it may be old
   useEffect(() => {
     const again = () => {
-      if (document.visibilityState === "visible") void run(false, true);
+      if (document.visibilityState !== "visible") return;
+      // Fresh tries for the automatic retries too (they stop after 3)
+      failures.current = 0;
+      void run(false, true);
     };
     document.addEventListener("visibilitychange", again);
     window.addEventListener("online", again);

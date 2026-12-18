@@ -31,6 +31,13 @@ let ready: Promise<boolean> | null = null;
 function ensureTable(): Promise<boolean> {
   if (!ready) {
     ready = (async () => {
+      // Already set up (the usual case): one quick look, no table changes at all
+      try {
+        const rows = await prisma.$queryRaw<{ rls: boolean }[]>`SELECT relrowsecurity AS rls FROM pg_class WHERE oid = to_regclass('public.rate_limit_hits')`;
+        if (rows[0]?.rls) return true;
+      } catch {
+        // fall through to the setup
+      }
       let ok = true;
       for (const sql of SQL) {
         try {

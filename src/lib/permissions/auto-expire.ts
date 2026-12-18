@@ -28,6 +28,9 @@ function ensureClaimTable(): Promise<boolean> {
   if (!claimTableReady) {
     claimTableReady = (async () => {
       try {
+        // Already set up (the usual case): one quick look, no table changes
+        const rows = await prisma.$queryRaw<{ rls: boolean }[]>`SELECT relrowsecurity AS rls FROM pg_class WHERE oid = to_regclass('public.auto_expire_run')`;
+        if (rows[0]?.rls) return true;
         await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "auto_expire_run" ("id" text PRIMARY KEY, "last_run" timestamptz NOT NULL DEFAULT 'epoch')`);
         await prisma.$executeRawUnsafe(`ALTER TABLE "auto_expire_run" ENABLE ROW LEVEL SECURITY`);
         await prisma.$executeRawUnsafe(`INSERT INTO "auto_expire_run" ("id") VALUES ('sweep') ON CONFLICT ("id") DO NOTHING`);
