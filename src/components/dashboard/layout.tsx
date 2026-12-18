@@ -52,6 +52,7 @@ import {
   Truck,
   Home,
   Crown,
+  ShieldCheck,
 } from "lucide-react";
 import { useVipPage } from "@/lib/vip/use-vip-nav";
 import { useEstateReminders } from "@/lib/estate-reminders";
@@ -66,7 +67,8 @@ const ROLE_FALLBACK: Record<string, string> = {
   DIRECTOR: "Director",
   WARDEN: "Warden",
   SECURITY: "Security",
-  SECURITY_SUPERVISOR: "Security Supervisor",
+  SECURITY_SUPERVISOR: "Campus Supervisor",
+  GUARD_SUPERVISOR: "Security Supervisor",
   ESTATE_MANAGER: "Estate Manager",
   CIVIL_ENGINEER: "Civil Engineer",
   CIVIL_SUPERVISOR: "Civil Supervisor",
@@ -298,6 +300,7 @@ export function DashboardLayout({
   else if (role === "DIRECTOR") navItems = directorNavItems;
   else if (role === "DEAN") navItems = deanNavItems;
   else if (role === "SECURITY_SUPERVISOR") navItems = supervisorNavItems;
+  else if (role === "GUARD_SUPERVISOR") navItems = guardSupervisorNavItems;
   else if (role === "RECEPTION") navItems = receptionNavItems;
   else if (role === "CIVIL_SUPERVISOR") {
     // Home · Work vehicles · Registers (a count on Work vehicles: photos due + vehicles not started)
@@ -479,7 +482,7 @@ export function DashboardLayout({
         <div
           aria-hidden="true"
           className={cn(
-            "fixed inset-0 z-40 bg-black/30 transition-opacity duration-300 ease-out will-change-[opacity] lg:hidden",
+            "fixed inset-0 z-40 bg-zinc-100/45 transition-opacity duration-300 ease-out will-change-[opacity] lg:hidden",
             sidebarOpen ? "opacity-100" : "pointer-events-none opacity-0"
           )}
           onClick={() => setSidebarOpen(false)}
@@ -494,6 +497,8 @@ export function DashboardLayout({
             "fixed inset-y-0 left-0 z-50 flex flex-col glass-solid duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:duration-[500ms] lg:ease-[cubic-bezier(0.22,0.61,0.36,1)]",
             // Phones: the drawer slides on the graphics card (its own layer, ready before the tap)
             "max-lg:will-change-transform max-lg:[contain:layout_paint]",
+            // Phones: fully solid white with a clear edge, so nothing behind shows through the menu
+            "max-lg:bg-white! max-lg:shadow-[12px_0_40px_-12px_rgba(16,24,40,0.35)]",
             motionReady && "transition-[translate,width]",
             // Labels and icons inside stay still while the page opens too
             !motionReady && "[&_*]:transition-none!",
@@ -983,7 +988,7 @@ export const deanNavItems: NavItem[] = [
   { label: "Settings", href: "/dean/settings", icon: <SettingsIcon className="h-5 w-5" /> },
 ];
 
-// Security Supervisor: view-only oversight (no approve / reject anywhere)
+// Campus Supervisor / Security Supervisor: view-only oversight (no approve / reject anywhere)
 /** Estate Manager / Civil Engineer: the books to verify, the bills, and settings */
 /** Civil Supervisor: simple bottom bar — Home (with the registers) and Work vehicles; Settings is the gear in the top bar */
 export const civilSupervisorNavItems: NavItem[] = [
@@ -1017,4 +1022,11 @@ export const supervisorNavItems: NavItem[] = [
   { label: "Registers", href: "/supervisor/registers", icon: <BookOpen className="h-5 w-5" /> },
   { label: "My Visitors", href: "/supervisor/my-visitors", icon: <UserCheck className="h-5 w-5" /> },
   { label: "Settings", href: "/supervisor/settings", icon: <SettingsIcon className="h-5 w-5" /> },
+];
+
+/** Security Supervisor: the same screens, plus Guards (duty plan, attendance, guard accounts) */
+export const guardSupervisorNavItems: NavItem[] = [
+  ...supervisorNavItems.slice(0, 5),
+  { label: "Guards", href: "/supervisor/guards", icon: <ShieldCheck className="h-5 w-5" /> },
+  ...supervisorNavItems.slice(5),
 ];

@@ -20,6 +20,7 @@ import { useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import { useLiveTopics } from "@/lib/realtime/live";
 import { cn } from "@/lib/utils";
+import { matchesEveryWord } from "@/lib/search/words";
 import { VIP_TOPIC, vipEndsAt, vipRef, vipStatus, type VipGuest } from "@/lib/vip/shared";
 import { useMinuteNow, vipRange, vipTime } from "./time";
 
@@ -351,7 +352,8 @@ export function VipRegister() {
   const needle = q.trim().toLowerCase();
   const base = past ? guests ?? [] : tab === "inside" ? [...inside, ...expected] : [...inside, ...expected, ...done];
   const list = needle
-    ? base.filter((g) => [g.guestName, g.designation, g.organisation, g.host.name, vipRef(g.ref), g.vehicleNo, g.purpose].some((v) => (v ?? "").toLowerCase().includes(needle)))
+    ? // Every word somewhere in the guest's details ("ravi kumar" finds "Kumar, Ravi")
+      base.filter((g) => matchesEveryWord(q, g.guestName, g.designation, g.organisation, g.host.name, vipRef(g.ref), g.vehicleNo, g.purpose))
     : base;
   // The open details follow live changes (a host marking the guest out)
   const shownNow = shown ? (guests ?? []).find((g) => g.id === shown.id) ?? shown : null;

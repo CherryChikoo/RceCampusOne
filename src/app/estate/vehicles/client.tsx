@@ -166,10 +166,10 @@ export function VehiclesView({ canPay }: { canPay: boolean }) {
       {/* An earlier day picked: said plainly, one tap back */}
       <ViewingDay gap="pt-5 sm:pt-6" date={day || today()} today={today()} onToday={() => { setDay(""); setUnpaidOnly(false); setPage(1); setWorkingPage(1); }} />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-        <StatCard title={t("Working now")} value={ok ? ok.counts.working : 0} icon={<Truck />} tone="entry" />
-        <StatCard title={t("Photo due")} value={ok ? ok.counts.photoDue : 0} icon={<Camera />} tone="alert" />
-        <StatCard title={t("Finished, not paid")} value={ok ? ok.counts.unpaid : 0} icon={<Wallet />} tone="waiting" />
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        <StatCard compact title={t("Working now")} value={ok ? ok.counts.working : 0} icon={<Truck />} tone="entry" />
+        <StatCard compact title={t("Photo due")} value={ok ? ok.counts.photoDue : 0} icon={<Camera />} tone="alert" />
+        <StatCard compact title={t("Finished, not paid")} value={ok ? ok.counts.unpaid : 0} icon={<Wallet />} tone="waiting" />
       </div>
 
       {reminders && (reminders.vehicles.overdueNow > 0 || reminders.vehicles.unpaidEarlier > 0) && (
@@ -396,13 +396,13 @@ export function VehiclesView({ canPay }: { canPay: boolean }) {
                       setOpenRecord({ id: row.id, date: row.src.entryDay });
                     }
                   }}
-                  className="glass-card group flex cursor-pointer flex-col gap-4 rounded-3xl p-4 transition-transform duration-200 active:scale-[0.995] sm:flex-row sm:items-center sm:p-5"
+                  className="glass-card group flex cursor-pointer flex-col gap-3.5 rounded-3xl p-4 transition-transform duration-200 active:scale-[0.995] sm:p-5"
                 >
                   <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
                     <VehicleThumb photo={row.photo} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="break-words text-base font-semibold leading-snug text-zinc-100">{row.number ?? row.details ?? t("Vehicle")}</p>
+                        <p className="break-words text-[17px] font-semibold leading-snug text-zinc-100">{row.number ?? row.details ?? t("Vehicle")}</p>
                         <span
                           className={cn(
                             "rounded-full px-2.5 py-0.5 text-[13px] font-semibold",
@@ -412,17 +412,19 @@ export function VehiclesView({ canPay }: { canPay: boolean }) {
                           {st.paid ? t("Paid") : !st.started ? t("Never started") : st.missing.length > 0 ? t("Photo due for hour {n}", { n: st.missing[0] }) : t("Not paid")}
                         </span>
                       </div>
-                      <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 lg:grid-cols-4">
-                        {row.workArea && <VCell label={t("Work area")} value={row.workArea} />}
-                        <VCell label={t("Date")} value={formatFieldValue({ key: "d", label: "", type: "date" }, row.src.entryDay)} />
-                        <VCell label={t("Time")} value={st.started ? `${clock(st.startedAt)} – ${clock(st.endAt ?? st.startedAt)}` : t("Not started")} />
-                        <VCell label={t("Worked")} value={`${dur(t, st.workMs)} · ${workHours(st.workMs)} ${t("h")}`} />
-                      </dl>
-                      <p className="mt-2.5 text-sm font-medium text-zinc-500">{proofText(t, st)}</p>
-                      <MissedTag st={st} />
+                      {/* Photo proof under the number: small chips, one line */}
+                      <p className="mt-1.5 text-[13px] font-medium text-zinc-500">{proofText(t, st)}</p>
                     </div>
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end" onClick={(e) => e.stopPropagation()}>
+                  {/* The facts: equal bordered boxes across the whole card (2 per row on phones, 4 on laptops) */}
+                  <dl className="grid grid-cols-2 gap-2 sm:order-none lg:grid-cols-4">
+                    {row.workArea && <VCell label={t("Work area")} value={row.workArea} />}
+                    <VCell label={t("Date")} value={formatFieldValue({ key: "d", label: "", type: "date" }, row.src.entryDay)} />
+                    <VCell label={t("Time")} value={st.started ? `${clock(st.startedAt)} – ${clock(st.endAt ?? st.startedAt)}` : t("Not started")} />
+                    <VCell label={t("Worked")} value={`${dur(t, st.workMs)} · ${workHours(st.workMs)} ${t("h")}`} />
+                  </dl>
+                  <MissedTag st={st} />
+                  <div className="flex flex-wrap items-center justify-end gap-2 empty:hidden [&>button]:max-sm:flex-1" onClick={(e) => e.stopPropagation()}>
                     {canPay && !row.src.timeOut && (
                       <button type="button" onClick={() => setConfirmOut(row)} className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-800 bg-white px-4 text-[15px] font-semibold text-zinc-200 transition-colors hover:border-orange-500/40 hover:text-orange-600">
                         <LogOut className="h-4 w-4 text-orange-500" aria-hidden="true" /> {t("Mark Out")}
@@ -443,8 +445,7 @@ export function VehiclesView({ canPay }: { canPay: boolean }) {
                         <Wallet className="h-5 w-5" aria-hidden="true" /> {t("Mark paid")}
                       </button>
                     ) : null}
-                    <ChevronRight className="hidden h-5 w-5 shrink-0 text-orange-500 sm:block" aria-hidden="true" />
-                  </div>
+                    </div>
                 </div>
               </li>
             );
@@ -814,9 +815,9 @@ export function ActionDialog({ dialog, onClose, onDone }: { dialog: Dialog; onCl
 /** One labelled value of a finished vehicle row */
 function VCell({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0">
-      <dt className="text-[13px] font-medium text-zinc-500">{label}</dt>
-      <dd className="mt-0.5 break-words text-[15px] font-semibold text-zinc-100">{value}</dd>
+    <div className="min-w-0 rounded-xl border border-zinc-700 bg-white px-3 py-2.5 shadow-[0_4px_12px_-10px_rgba(16,24,40,0.35)]">
+      <dt className="text-[12px] font-medium text-zinc-500">{label}</dt>
+      <dd className="mt-0.5 break-words text-[15px] font-semibold leading-snug text-zinc-100">{value}</dd>
     </div>
   );
 }

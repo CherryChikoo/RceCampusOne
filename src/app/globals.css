@@ -964,14 +964,26 @@ html[lang="te"] .security-text {
 }
 
 /* Reminder tile: the icon gives one gentle pulse when the tile first appears */
+/* One soft ring that grows out of the alert icon and fades (once). A separate layer behind the icon
+   (size + fade only, on the graphics card): the icon keeps its own shadow the whole time, so nothing
+   "pops in" when the ring ends */
 @keyframes reminderPulse {
-  0% { box-shadow: 0 0 0 0 var(--pulse, rgba(217, 119, 6, 0.45)); }
-  70% { box-shadow: 0 0 0 12px rgba(0, 0, 0, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); }
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.55); opacity: 0; }
 }
-.reminder-pulse { animation: reminderPulse 1.4s ease-out 1; }
+.reminder-pulse { position: relative; }
+.reminder-pulse::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid var(--pulse, rgba(217, 119, 6, 0.45));
+  opacity: 0;
+  pointer-events: none;
+  animation: reminderPulse 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.15s 1 both;
+}
 @media (prefers-reduced-motion: reduce) {
-  .reminder-pulse { animation: none; }
+  .reminder-pulse::before { animation: none; }
 }
 
 /* A popup is open: the page behind (under the frosted backdrop) holds still, so scrolling the
@@ -1008,4 +1020,41 @@ html.popup-open [data-page-scroll] *::after {
 @keyframes navNudge {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(3px); }
+}
+
+/*
+ * Phones and tablets (touch screens): calm, cheap motion only.
+ * While a screen opens or a list changes the phone is busy drawing it; fades, rings and
+ * height slides on top of that work are what stutter. So on touch screens:
+ * - content appears at once where it will stay (no fade-in of pages, lists or cards),
+ * - live "ping" dots stay still (no repaint on every frame, forever),
+ * - the reminder icon ring is off,
+ * - folds open and close at once (animating height re-lays out the whole page per frame),
+ * - glows that loop are still.
+ * Kept: taps (press-down scale), the menu slide, the book switch pill, toasts — all on the
+ * graphics card (transform / opacity only).
+ */
+@media (max-width: 1023px), (pointer: coarse) {
+  .page-enter,
+  .animate-fade-in,
+  .soft-swap,
+  .animate-slide-in,
+  .animate-scale-in,
+  .animate-pulse-glow,
+  .step-enter-next,
+  .step-enter-back,
+  [class*="animate-[fadeIn"],
+  [class*="animate-[collapseLite_"] {
+    animation: none !important;
+  }
+  .animate-ping {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+  .reminder-pulse::before {
+    animation: none !important;
+  }
+  [class*="transition-[grid-template-rows"] {
+    transition: none !important;
+  }
 }

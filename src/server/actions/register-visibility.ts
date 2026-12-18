@@ -10,7 +10,7 @@ import { listAllRegisters } from "@/lib/registers/catalog";
 import { getSecurityHiddenRegisters, saveSecurityHiddenRegisters } from "@/lib/registers/security-hidden";
 
 export async function setRegisterSecurityHidden(key: string, hidden: boolean): Promise<{ success: true; hidden: string[] } | { error: string }> {
-  await requireRole("ADMIN", "SECURITY_SUPERVISOR");
+  await requireRole("ADMIN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR");
   if (typeof key !== "string" || !key || key.length > 60) return { error: "Unknown register" };
   const known = (await listAllRegisters()).some((r) => r.key === key);
   if (!known) return { error: "Unknown register" };

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { CalendarDays, History } from "lucide-react";
-import { Collapse } from "@/components/ui/collapse";
+import { useLiteReveal } from "@/components/ui/collapse";
+import { cn } from "@/lib/utils";
 import { useT } from "@/components/providers/language-provider";
 
 /** "2026-11-27" → "27 Nov 2026" */
@@ -15,7 +16,7 @@ function dayLabel(d: string) {
  * Says plainly which days the list shows — Today, another day, or all dates — and, when
  * it is not today, offers a clear "Back to today". Tablet-sized (44 px button).
  */
-export function ViewingDay({ date, today, onToday, gap = "pt-4" }: { date: string; today: string; onToday: () => void; /** The page's spacing above it (space-y-N → pt-N): kept inside the fold, so nothing jumps */ gap?: string }) {
+export function ViewingDay({ date, today, onToday }: { date: string; today: string; onToday: () => void; /** The page's spacing above it (space-y-N → pt-N): kept inside the fold, so nothing jumps */ gap?: string }) {
   const t = useT();
   // On today nothing is shown: the strip slides in only when looking at earlier records
   // (and slides out again, still showing what it said, on Back to today)
@@ -24,11 +25,13 @@ export function ViewingDay({ date, today, onToday, gap = "pt-4" }: { date: strin
   if (open && date !== last) setLast(date);
   const shown = open ? date : last;
   const text = shown ? dayLabel(shown) : t("All dates");
+  // Fades in / out with a small drop (only opacity and transform move: no height animation,
+  // so the phone never re-lays out the whole page on every frame while the list changes)
+  const reveal = useLiteReveal(open);
+  if (!reveal.shown) return null;
   return (
-    // Always on the page, folded to nothing on Today: it opens and closes with one smooth slide
-    // (height + fade, the spacing above it included), so the list below glides instead of jumping
-    <Collapse open={open} className="!mt-0">
-    <div className={gap}>
+    // The page's own spacing (space-y) sits above it: no extra padding (that doubled the gap)
+    <div className={reveal.cls}>
     <div
       role="status"
       data-keep
@@ -54,6 +57,5 @@ export function ViewingDay({ date, today, onToday, gap = "pt-4" }: { date: strin
       )}
     </div>
     </div>
-    </Collapse>
   );
 }

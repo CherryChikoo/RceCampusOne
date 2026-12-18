@@ -134,7 +134,7 @@ export async function getMyVipGuests(view: "OPEN" | "HISTORY", page = 1) {
  * and those who left or were cancelled today.
  */
 export async function getVipRegister() {
-  await requireRole("SECURITY", "SECURITY_SUPERVISOR", "ADMIN");
+  await requireRole("SECURITY", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "ADMIN");
   try {
     await ensureVipTables();
     const now = new Date();
@@ -167,7 +167,7 @@ export async function getVipRegister() {
  * (a Multiple days visit shows on each of its days). Free plan: one small read, only when a date is picked.
  */
 export async function getVipDay(date: string) {
-  await requireRole("SECURITY", "SECURITY_SUPERVISOR", "ADMIN");
+  await requireRole("SECURITY", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "ADMIN");
   if (date !== "ALL" && (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date))) return { error: "Choose a date" };
   try {
     await ensureVipTables();

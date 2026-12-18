@@ -25,7 +25,8 @@ const NO_TABLE = "Gate tablet sign-in is not set up yet. Ask the administrator."
 /** What the tablet panel shows: may this person manage, which gate, and is this browser a gate tablet */
 export async function getGateTabletInfo() {
   const mgr = await gateManager();
-  if (!mgr) return { canManage: false as const };
+  // Tablet enrolment is for the Admin and Head Security; the Security Supervisor only looks after the guards
+  if (!mgr || mgr.supervisor) return { canManage: false as const };
   const [gates, mine, own] = await Promise.all([
     mgr.isAdmin ? prisma.gate.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([]),
     getGateDevice(),
@@ -43,7 +44,7 @@ export async function getGateTabletInfo() {
 /** Turns the browser in hand into a gate tablet (Admin: chosen gate; Head Security: their own gate) */
 export async function enrollGateDevice(input: { gateId?: string; name?: string }) {
   const mgr = await gateManager();
-  if (!mgr) return { error: "Only Admin or Head Security can set up a gate tablet" };
+  if (!mgr || mgr.supervisor) return { error: "Only Admin or Head Security can set up a gate tablet" };
   const gateId = mgr.isAdmin ? input?.gateId : mgr.gateId;
   if (typeof gateId !== "string" || !ID_RE.test(gateId)) return { error: mgr.isAdmin ? "Choose the gate" : "Your account has no gate" };
   const gate = await prisma.gate.findFirst({ where: { id: gateId, active: true }, select: { id: true, name: true } });
@@ -120,9 +121,9 @@ const BOOK_LINK = "/admin/registers/guard-pins";
 export async function getGuardPinBook() {
   const mgr = await gateManager();
   if (!mgr) return { error: "Only Head Security or the Main Admin can see this" };
-  if (!mgr.isAdmin && !mgr.gateId) return { error: "Your account has no gate" };
+  if (!mgr.allGates && !mgr.gateId) return { error: "Your account has no gate" };
   try {
-    const gateWhere = mgr.isAdmin ? {} : { gateId: mgr.gateId ?? "none" };
+    const gateWhere = mgr.allGates ? {} : { gateId: mgr.gateId ?? "none" };
     const [staff, rows] = await Promise.all([
       prisma.securityStaff.findMany({
         where: { ...gateWhere, profile: { role: "SECURITY" } },
@@ -138,7 +139,7 @@ export async function getGuardPinBook() {
         },
       }),
       prisma.registerEntry.findMany({
-        where: { register: BOOK_KEY, kind: "ORIGINAL", ...(mgr.isAdmin ? {} : { data: { path: ["gateId"], equals: mgr.gateId ?? "none" } }) },
+        where: { register: BOOK_KEY, kind: "ORIGINAL", ...(mgr.allGates ? {} : { data: { path: ["gateId"], equals: mgr.gateId ?? "none" } }) },
         orderBy: { createdAt: "desc" },
         take: 200,
         select: { id: true, data: true, createdAt: true, recordedByName: true },
@@ -155,6 +156,7 @@ export async function getGuardPinBook() {
       guards: staff
         .map((s) => ({
           id: s.id,
+          profileId: s.profile.id,
           name: s.profile.name,
           hasPin: !!s.pin,
           active: s.profile.active,
@@ -250,7 +252,7 @@ export async function setGuardPin(staffId: string, pin: string, remark: string) 
   if (note.length < 2) return { error: "Write the reason for the change" };
   if (note.length > 300) return { error: "Remark: at most 300 characters" };
   const staff = await prisma.securityStaff.findFirst({
-    where: { id: staffId, profile: { role: "SECURITY", active: true }, ...(mgr.isAdmin ? {} : { gateId: mgr.gateId ?? "none" }) },
+    where: { id: staffId, profile: { role: "SECURITY", active: true }, ...(mgr.allGates ? {} : { gateId: mgr.gateId ?? "none" }) },
     select: { id: true, gateId: true, profile: { select: { name: true } }, pin: { select: { pinHash: true } } },
   });
   if (!staff) return { error: "Staff member not found" };
@@ -323,8 +325,8 @@ export async function addGuardByHead(input: { name: string; phone: string; rank:
   const rank = (GUARD_RANKS as readonly string[]).includes(input?.rank) ? input.rank : "S.G";
   if (name.length < 2) return { error: "Enter the guard's name" };
   if (!/^\d{10}$/.test(phone)) return { error: "Enter a 10-digit mobile number" };
-  const gateId = mgr.isAdmin ? null : mgr.gateId;
-  if (!mgr.isAdmin && !gateId) return { error: "Your account has no gate" };
+  const gateId = mgr.allGates ? null : mgr.gateId;
+  if (!mgr.allGates && !gateId) return { error: "Your account has no gate" };
 
   // The sign-in email: the one typed (checked), else made from the name
   const typedEmail = typeof input?.email === "string" ? input.email.trim().toLowerCase().slice(0, 100) : "";
@@ -460,7 +462,7 @@ export async function addGuardByHead(input: { name: string; phone: string; rank:
  */
 export async function removeThisGateTablet() {
   const mgr = await gateManager();
-  if (!mgr) return { error: "Only Head Security or the Main Admin can do this" };
+  if (!mgr || mgr.supervisor) return { error: "Only Head Security or the Main Admin can do this" };
   const device = await getGateDevice();
   if (!device) return { error: "This device is not a gate tablet" };
   if (!mgr.isAdmin && device.gateId !== mgr.gateId) return { error: "This tablet belongs to another gate" };

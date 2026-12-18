@@ -25,7 +25,8 @@ const ROLE_NAME: Record<string, string> = {
   DEAN: "Dean",
   WARDEN: "Warden",
   SECURITY: "Security",
-  SECURITY_SUPERVISOR: "Security Supervisor",
+  SECURITY_SUPERVISOR: "Campus Supervisor",
+  GUARD_SUPERVISOR: "Security Supervisor",
   ESTATE_MANAGER: "Estate Manager",
   CIVIL_ENGINEER: "Civil Engineer",
   CIVIL_SUPERVISOR: "Civil Supervisor",
@@ -575,7 +576,7 @@ function EditForm({
         </Part>
       )}
 
-      {(user.role === "SECURITY_SUPERVISOR" || user.role === "ESTATE_MANAGER" || user.role === "CIVIL_ENGINEER" || user.role === "CIVIL_SUPERVISOR") && (
+      {(user.role === "SECURITY_SUPERVISOR" || user.role === "GUARD_SUPERVISOR" || user.role === "ESTATE_MANAGER" || user.role === "CIVIL_ENGINEER" || user.role === "CIVIL_SUPERVISOR") && (
         <Part no={next()} title="Job" hint="Shown under “CampusOne”">
           <Input label="Designation" name="designation" maxLength={100} defaultValue={user.designation || ""} placeholder="e.g. Chief Security Officer" wrapperClassName="sm:col-span-2" />
         </Part>

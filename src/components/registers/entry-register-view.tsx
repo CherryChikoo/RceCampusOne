@@ -7,7 +7,7 @@ import { LoadingPill } from "@/components/ui/loading-pill";
 import { useT } from "@/components/providers/language-provider";
 import { hostNameLabel } from "@/lib/visits/host-label";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BadgeCheck, Wallet, Paperclip, Receipt, CheckCircle2, ShieldCheck, Timer, ChevronDown, ChevronRight, Info, Clock, Eye, FilePlus2, FileText, History, Loader2, LogIn, LogOut, MapPin, PencilLine, Phone, Plus, Power, Trash2, Users, XCircle, AlertCircle, AlertTriangle } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { Modal } from "@/components/ui/primitives";
@@ -16,6 +16,9 @@ import { dt, IconAction, RowActions } from "@/components/ui/data-table";
 import { PagerBar } from "@/components/ui/pager-bar";
 import { cn, formatTime, withTimeout } from "@/lib/utils";
 import type { EntryRegister, FieldDef } from "@/lib/registers/definitions";
+import { REGISTER_BY_KEY, canEstateAct, isEntryRegister, type RegisterKey } from "@/lib/registers/definitions";
+import { WORK_FOR_SEP, groupWorkFor } from "@/lib/registers/work-for-groups";
+import { WorkForPicker } from "./work-for-picker";
 import { MERGED_VIEWS, bookKeysOf, isMergedKey, mergedKeyOfBook, mergedValueOf, isCoolieBook, coolieListOfBook, coolieListOfRow, type CoolieList, pendingActions, updatableFields, yesNoWords, ESTATE_BOOKS, detailEditFields, estateEditFields, ESTATE_CHANGE_HOURS, BILL_PAY_MODES, billStateOf } from "@/lib/registers/definitions";
 import { adminDeleteRegisterEntry, adminUpdateRegisterEntry, verifyRegisterEntry } from "@/server/actions/registers";
 import { fetchEntryList, invalidateEntryLists, markEntryListsStale, peekEntryList } from "./entry-list-cache";
@@ -121,6 +124,8 @@ function WorkForTag({ book, value }: { book: string; value: string }) {
 }
 
 /** The tag of a record in a book that belongs to a merged pair (also in the other logins' lists) */
+const blankValue = (v: unknown) => v === null || v === undefined || (typeof v === "string" && v.trim() === "");
+
 function tagOf(def: EntryRegister, e: Entry) {
   const book = e.register ?? def.key;
   return hasWorkFor(def.key) ? <WorkForTag book={book} value={mergedValueOf(book, e.current)} /> : null;
@@ -136,11 +141,16 @@ function WorkForFilter({ view, value, onChange }: { view: keyof typeof MERGED_VI
     () => callGate("getFieldSuggestions", [view, [v.field]], 15_000) as Promise<{ values?: Record<string, string[]> }>,
     bookKeysOf(view).map((k) => `reg:${k}`)
   );
-  const known = v.values.map((x) => x.toLowerCase());
-  // "Siros" is the old short name of Siros Venture: not a value of its own
-  const others = (sug.data?.values?.[v.field] ?? []).filter((x) => !known.includes(x.toLowerCase()) && !/^siros( ?venture)?$/i.test(x.trim()));
+  // The same place typed different ways (Telugu / English, capitals, "near…") is one option
+  const typedValues = sug.data?.values?.[v.field];
+  const { fixed, groups } = useMemo(
+    () => (v.typed ? groupWorkFor(typedValues ?? [], v.values) : { fixed: v.values.map((x) => ({ label: x, members: [x] })), groups: [] }),
+    [typedValues, v.typed, v.values]
+  );
   const security = useSecurityLook();
   const filtered = value !== "";
+  // Office logins: the premium picker (the other spellings under each name, search by sound)
+  if (!security) return <WorkForPicker label={v.label} value={value} fixed={fixed} groups={groups} sep={WORK_FOR_SEP} onChange={onChange} />;
   // A dropdown: full width on phones; coral edge and tint while a choice other than All is on
   return (
     <label className="flex w-full items-center gap-2.5">
@@ -157,9 +167,9 @@ function WorkForFilter({ view, value, onChange }: { view: keyof typeof MERGED_VI
         )}
       >
         <option value="">{t("All")}</option>
-        {[...v.values, ...others].map((x) => (
-          <option key={x} value={x}>
-            {t(x)}
+        {[...fixed, ...groups].map((g) => (
+          <option key={g.label} value={g.members.join(WORK_FOR_SEP)}>
+            {t(g.label)}
           </option>
         ))}
       </ThemedSelect>
@@ -180,9 +190,12 @@ export function EntryRegisterView({
   insideOnly = false,
   onInsideTotal,
   single,
+  estateRole,
 }: {
   def: EntryRegister;
   canCreate: boolean;
+  /** Estate login on a merged list: each record opens in its own book (verify / pay rights are per book) */
+  estateRole?: string;
   /** Estate Manager: "✓ Verify" on records of the stock / labour / work-vehicle books */
   canVerify?: boolean;
   /** Supervisor / Estate Manager / Admin: add or change a record's optional and empty details (with a reason) */
@@ -230,6 +243,8 @@ export function EntryRegisterView({
   const [swapNo, setSwapNo] = useState(0);
   const [staff, setStaff] = useState<StaffOption[]>([]);
   const [selected, setSelected] = useState<Entry | null>(null);
+  // Security's tablets keep the big bold cards; office logins get the calm compact one
+  const securityList = useSecurityLook();
   // Opened with ?record=<id> (from the Bills / Coolie payments lists): that record opens by itself
   const wantRecord = useRef<string | null>(null);
   useEffect(() => {
@@ -774,6 +789,21 @@ export function EntryRegisterView({
     }
   }
 
+  async function amountCoolies(indexes: number[], input: { amount: string; remark: string }): Promise<string | null> {
+    const entry = selected;
+    if (!entry) return null;
+    try {
+      const res: any = await callGate("setCoolieAmount", [entry.id, indexes, input]);
+      if (res?.error) return registerMessage(t, res.error);
+      const entries = await load(true);
+      const fresh = entries?.find((x) => x.id === entry.id);
+      if (fresh) setSelected((cur) => (cur && cur.id === fresh.id ? fresh : cur));
+      return null;
+    } catch (err) {
+      return actionErrorMessage(err, t("Could not save. Please try again."));
+    }
+  }
+
   async function updateField(key: string, value: unknown): Promise<string | null> {
     const entry = selected;
     if (!entry) return null;
@@ -795,6 +825,12 @@ export function EntryRegisterView({
   // One-time token of the next "add coolies / workers" save (renewed after it is saved, so a retry never adds twice)
   const addToken = useRef(newClientToken());
   const hasStarted = !!def.movement && !def.movement.single;
+  // Merged list for an estate login: the selected record's own book (and whether this login acts on it)
+  const ownBook = (() => {
+    if (!estateRole || !isMergedKey(def.key) || !selected?.register) return null;
+    const own = REGISTER_BY_KEY[selected.register as RegisterKey];
+    return own && isEntryRegister(own) ? { def: own, acts: canEstateAct(estateRole, own.key) } : null;
+  })();
   const directionChip = (dir: unknown) =>
     def.movement && (dir === "IN" || dir === "OUT") ? (
       <span
@@ -971,7 +1007,7 @@ export function EntryRegisterView({
       {insideOnly ? (
         // Inside now: one card per person, the main action on the right (tablets) or under (phones)
         data && data.entries.length > 0 ? (
-          <ul key={swapNo} className={cn("space-y-2.5 transition-opacity", swapNo > 0 && !loading && "animate-fade-in", loading && "opacity-60")}>
+          <ul className={cn("space-y-2.5 transition-opacity", loading && "opacity-60")}>
             {data.entries.map((e) => (
               <li key={e.id} className="min-w-0">
                 {insideCard(e)}
@@ -984,10 +1020,10 @@ export function EntryRegisterView({
           <ListLoading />
         )
       ) : (
-      <Card key={swapNo} className={cn("overflow-hidden transition-opacity", swapNo > 0 && !loading && "animate-fade-in", loading && "opacity-60")}>
+      <Card className={cn("overflow-hidden transition-opacity", loading && "opacity-60")}>
         {/* Phones: stacked rows */}
         {data && data.entries.length > 0 && (
-          <ul className={cn(dt.mobileList, "xl:hidden")}>
+          <ul className={cn(securityList ? dt.mobileList : "space-y-3 bg-zinc-950/60 p-2.5 sm:p-3", "xl:hidden")}>
             {data.entries.map((e) => {
               const open = pendingActions(def, e.current).any;
               const [first, ...rest] = columns;
@@ -1006,6 +1042,125 @@ export function EntryRegisterView({
               const trip = tripOf(def, e);
               const tripKeys = def.movement ? [def.movement.in.timeKey, def.movement.out.timeKey] : [];
               const otherTimes = trip ? times.filter((c) => !tripKeys.includes(c.key)) : times;
+              if (!securityList) {
+                // Office look: name and tag, the work in words, In | Out | Time boxes, coolie counts, then a quiet footer
+                const book = e.register ?? def.key;
+                const workers = isCoolieBook(book) && Array.isArray(e.current.workers) ? (e.current.workers as Record<string, unknown>[]) : null;
+                const counts = workers
+                  ? (() => {
+                      const paidMap = coolieSupplementPayments(e.supplements);
+                      return {
+                        total: workers.length,
+                        inside: workers.filter((w) => w.final !== true && blankValue(w.outTime)).length,
+                        paid: workers.filter((_, i) => paidMap.has(i)).length,
+                      };
+                    })()
+                  : null;
+                // The work in words (first filled long text that is not a remark)
+                const about = def.fields.find((f) => f.type === "textarea" && !/remark/i.test(f.key) && !def.listFields.includes(f.key) && !blankValue(e.current[f.key]));
+                const cardPairs = counts ? pairs.filter((c) => c.key !== "totalWorkers") : pairs;
+                return (
+                  <li
+                    key={e.id}
+                    className="relative flex flex-col overflow-hidden rounded-2xl border border-zinc-700 bg-white shadow-[0_10px_24px_-18px_rgba(16,24,40,0.5)] transition-[border-color,box-shadow] hover:border-orange-500/40 sm:flex-row sm:items-center"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelected(e)}
+                      className="flex min-w-0 flex-1 items-start gap-3 px-3.5 py-3.5 text-left transition-colors hover:bg-zinc-950/70 active:bg-zinc-950 sm:px-4"
+                    >
+                      <span className="min-w-0 flex-1 space-y-2.5">
+                        <span className="flex items-start justify-between gap-3">
+                          <span className="min-w-0 break-words text-[17px] font-semibold leading-snug text-zinc-100">
+                            {first ? displayValue(first, cellOf(first, e.current), t) : formatFieldValue({ key: "d", label: "", type: "date" }, e.entryDate)}
+                          </span>
+                          <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                            {dirValue && (
+                              <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold", dirIn ? "bg-emerald-500/15 text-emerald-700" : "bg-sky-500/15 text-sky-700")}>
+                                {dirIn ? <LogIn className="h-3 w-3" aria-hidden="true" /> : <LogOut className="h-3 w-3" aria-hidden="true" />}
+                                {t(dirValue)}
+                              </span>
+                            )}
+                            {open && !trip && openChip}
+                            {tagOf(def, e)}
+                          </span>
+                        </span>
+                        {about && (
+                          <span className="block">
+                            <span className="block text-[13px] font-medium text-zinc-500">{t(about.label)}</span>
+                            <span className="mt-0.5 line-clamp-2 break-words text-[15px] leading-snug text-zinc-200">{String(e.current[about.key])}</span>
+                          </span>
+                        )}
+                        {cardPairs.length > 0 && (
+                          <span className={cn("grid gap-x-4 gap-y-2.5", cardPairs.length > 1 && "grid-cols-2")}>
+                            {cardPairs.map((c, ci) => (
+                              <span key={c.key} className={cn("min-w-0", cardPairs.length > 1 && cardPairs.length % 2 === 1 && ci === cardPairs.length - 1 && "col-span-2")}>
+                                <span className="block truncate text-[12px] font-medium text-zinc-500">{t(c.label)}</span>
+                                <span className="mt-0.5 block break-words text-[15px] font-semibold leading-snug text-zinc-100">{displayValue(c, cellOf(c, e.current), t)}</span>
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                        {(trip || otherTimes.length > 0) && (
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            {trip && <TripLine trip={trip} boxes />}
+                            {otherTimes.map((c) => {
+                              const isIn = c.key === moveIn || (/in/i.test(c.key) && !/out/i.test(c.key));
+                              return (
+                                <span key={c.key} className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-semibold tabular-nums", isIn ? "bg-emerald-500/10 text-emerald-700" : "bg-sky-500/10 text-sky-700")}>
+                                  {isIn ? t("In") : t("Out")} {displayValue(c, cellOf(c, e.current), t)}
+                                </span>
+                              );
+                            })}
+                          </span>
+                        )}
+                        {counts && (
+                          // Coolies: how many, how many still inside (or all left), how many paid
+                          <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold tabular-nums">
+                            <span className="mr-1 inline-flex items-center gap-1.5 text-zinc-200">
+                              <Users className="h-4 w-4 text-orange-500" aria-hidden="true" /> {t("{n} coolies", { n: counts.total })}
+                            </span>
+                            {counts.total > 0 &&
+                              (counts.inside > 0 ? (
+                                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-1 text-amber-800">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" /> {counts.inside} {t("Inside")}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-2.5 py-1 text-white">
+                                  <Power className="h-3.5 w-3.5" aria-hidden="true" /> {t("Left for the day")}
+                                </span>
+                              ))}
+                            {counts.total > 0 && (
+                              <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1", counts.paid === counts.total ? "bg-emerald-500/15 text-emerald-700" : "bg-orange-500/10 text-orange-700")}>
+                                <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+                                {counts.paid === counts.total ? t("All paid") : t("{paid} of {n} paid", { paid: counts.paid, n: counts.total })}
+                              </span>
+                            )}
+                          </span>
+                        )}
+                        {e.visit && <MeetingChip visit={e.visit} />}
+                        {insideOnly && <span className="block text-xs font-semibold text-amber-600 tabular-nums">{openFor(e.createdAt)}</span>}
+                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-zinc-800/60 pt-2.5 text-sm text-zinc-500">
+                          {isEstateBook(def.key) && <VerifyChip entry={e} small />}
+                          {statusCols.map((c) => (
+                            <StatusChip key={c.key} field={c} withLabel value={e.current[c.key]} />
+                          ))}
+                          {hasStarted && !trip && directionChip(e.current.direction)}
+                          <span className="font-medium tabular-nums">{formatFieldValue({ key: "d", label: "", type: "date" }, e.entryDate)}</span>
+                          {e.recordedByName && (
+                            <span className="inline-flex min-w-0 items-center gap-1 font-medium text-zinc-400">
+                              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden="true" />
+                              <span className="truncate">{e.recordedByName}</span>
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                      {!hasQuick(e) && <ChevronRight className="mt-0.5 h-5 w-5 shrink-0 text-zinc-500" aria-hidden="true" />}
+                    </button>
+                    {hasQuick(e) && <span className="block px-4 pb-4 sm:px-0 sm:pb-0 sm:pr-4">{quickButton(e, "lg")}</span>}
+                  </li>
+                );
+              }
               return (
                 <li key={e.id} className="flex flex-col sm:flex-row sm:items-center">
                   <button
@@ -1106,6 +1261,10 @@ export function EntryRegisterView({
         {data && data.entries.length > 0 && (() => {
           // A Status column only when there is something to show in it
           const statusNeeded = isEstateBook(def.key) || insideOnly || data.entries.some((e) => pendingActions(def, e.current).any || !!e.visit);
+          // Office: the Timings pills already show In and Out, so their own columns are not repeated
+          const office = !securityList;
+          const timeKeys = hasStarted && def.movement ? [def.movement.in.timeKey, def.movement.out.timeKey] : [];
+          const tableCols = office ? columns.filter((c) => !timeKeys.includes(c.key)) : columns;
           return (
           <div className={cn(dt.wrap, "hidden xl:block")}>
             <table className={dt.table}>
@@ -1113,7 +1272,7 @@ export function EntryRegisterView({
                 <tr>
                   <th className={cn(dt.th, TH)}>{t("Date")}</th>
                   {hasStarted && <th className={cn(dt.th, TH)}>{t("Timings")}</th>}
-                  {columns.map((c) => (
+                  {tableCols.map((c) => (
                     <th key={c.key} className={cn(dt.th, TH)}>{t(c.label)}</th>
                   ))}
                   {statusCols.map((c) => (
@@ -1138,16 +1297,31 @@ export function EntryRegisterView({
                         <td className={dt.td}>
                           {(() => {
                             const trip = tripOf(def, e);
+                            if (trip && office) {
+                              return (
+                                <span className="flex flex-nowrap items-center gap-1.5">
+                                  <TripLine trip={trip} compact />
+                                </span>
+                              );
+                            }
                             return trip ? <TripLine trip={trip} /> : directionChip(e.current.direction) ?? <span className="text-zinc-600">—</span>;
                           })()}
                         </td>
                       )}
-                      {columns.map((c, i) => (
-                        <td key={c.key} className={cn(dt.td, "max-w-[260px] truncate whitespace-nowrap text-[15px]", i === 0 ? "font-semibold text-zinc-100" : "text-zinc-200")}>
-                          {i === 0 && hasWorkFor(def.key) && <span className="mr-2 align-middle">{tagOf(def, e)}</span>}
-                          {displayValue(c, cellOf(c, e.current), t)}
-                        </td>
-                      ))}
+                      {tableCols.map((c, i) =>
+                        office && i === 0 ? (
+                          // Office: the name on its own line, the book / place tag under it (no cut-off names)
+                          <td key={c.key} className={cn(dt.td, "max-w-[280px]")}>
+                            <span className="block truncate text-[15px] font-semibold text-zinc-100">{displayValue(c, cellOf(c, e.current), t)}</span>
+                            {hasWorkFor(def.key) && <span className="mt-1 block">{tagOf(def, e)}</span>}
+                          </td>
+                        ) : (
+                          <td key={c.key} className={cn(dt.td, "max-w-[260px] truncate whitespace-nowrap text-[15px]", i === 0 ? "font-semibold text-zinc-100" : "text-zinc-200 tabular-nums")}>
+                            {i === 0 && hasWorkFor(def.key) && <span className="mr-2 align-middle">{tagOf(def, e)}</span>}
+                            {displayValue(c, cellOf(c, e.current), t)}
+                          </td>
+                        )
+                      )}
                       {statusCols.map((c) => (
                         <td key={c.key} className={cn(dt.td, "whitespace-nowrap")}>
                           <StatusChip field={c} value={e.current[c.key]} />
@@ -1222,16 +1396,37 @@ export function EntryRegisterView({
       </>
       )}
 
+      {/* Merged list (estate login): the record opens as its own book's pop-up — the same view and rights as inside that book */}
+      {ownBook && selected && (
+        <EntryRegisterView
+          key={selected.id}
+          def={ownBook.def}
+          canCreate={false}
+          canVerify={ownBook.acts}
+          canEstateEdit={ownBook.acts}
+          canCoolieOut={ownBook.acts}
+          canCooliePay={ownBook.acts && (estateRole === "CIVIL_ENGINEER" || estateRole === "CIVIL_SUPERVISOR")}
+          single={{
+            id: selected.id,
+            date: new Date(selected.entryDate).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
+            onClose: () => {
+              setSelected(null);
+              void load(true, true);
+            },
+          }}
+        />
+      )}
+
       {/* Details */}
       <Modal
-        open={!!selected && mode === null}
+        open={!!selected && mode === null && !ownBook}
         onClose={() => {
           setSelected(null);
           single?.onClose();
         }}
         title={def.title}
         // Civil Engineer / Estate Manager: the portal's clean white pop-up (the heavy orange frame is for Security tablets)
-        className={canEstateEdit ? "max-w-2xl md:max-w-[min(92vw,1000px)]" : "max-w-2xl md:max-w-[min(92vw,1000px)] border-2 border-orange-500/80"}
+        className={canEstateEdit ? "max-w-2xl max-sm:h-full md:max-w-[min(92vw,1000px)]" : "max-w-2xl md:max-w-[min(92vw,1000px)] border-2 border-orange-500/80"}
         frosted={!canEstateEdit}
       >
         {selected && (
@@ -1258,6 +1453,7 @@ export function EntryRegisterView({
             onAddRows={canCreate && addableGroup(def) ? addRows : undefined}
             onCoolieClose={canCoolieOut && isCoolieBook(def.key) ? closeAllCoolies : undefined}
             onCooliePay={canCooliePay && isCoolieBook(def.key) ? payCoolies : undefined}
+            onCoolieAmount={canCooliePay && isCoolieBook(def.key) ? amountCoolies : undefined}
             onVerify={canVerify ? verifySelected : undefined}
           />
         )}
@@ -1379,7 +1575,7 @@ function RegisterPhoto({ path, small = false }: { path: unknown; small?: boolean
   }, [path, valid]);
   if (!valid) return <span className="text-zinc-600">—</span>;
   if (failed) return <span className="text-sm text-zinc-500">{t("Photo unavailable")}</span>;
-  const size = small ? "h-20 w-20 rounded-xl" : "h-40 w-40 rounded-2xl";
+  const size = small ? "h-20 w-20 rounded-xl" : "h-28 w-28 rounded-2xl sm:h-36 sm:w-36";
   if (!url) return <span className={`inline-block animate-pulse bg-zinc-950 ${size}`} />;
   return <ZoomablePhoto src={url} className={`border border-zinc-800 object-cover ${size}`} />;
 }
@@ -1669,7 +1865,7 @@ function EstateDetailsEditor({
   const set = (key: string, v: string | string[]) => setDraft((d) => ({ ...d, [key]: v }));
 
   return (
-    <section className="space-y-3.5 rounded-3xl border border-orange-500/10 bg-white p-4 shadow-[0_12px_30px_-22px_rgba(16,24,40,0.35)] sm:p-5">
+    <section className="space-y-3.5 rounded-3xl border border-zinc-700 bg-white p-4 shadow-[0_12px_30px_-22px_rgba(16,24,40,0.35)] sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-3 text-lg font-semibold text-zinc-100">
           <span className="icon-tile flex h-11 w-11 items-center justify-center rounded-2xl">
@@ -1859,7 +2055,7 @@ function BillSection({
   if (!canEdit) return <section>{paidCard}</section>;
 
   return (
-    <section className="space-y-3.5 rounded-3xl border border-orange-500/10 bg-white p-4 shadow-[0_12px_30px_-22px_rgba(16,24,40,0.35)] sm:p-5">
+    <section className="space-y-3.5 rounded-3xl border border-zinc-700 bg-white p-4 shadow-[0_12px_30px_-22px_rgba(16,24,40,0.35)] sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2.5 text-[15px] font-semibold text-zinc-100">
           <span className="icon-tile flex h-9 w-9 items-center justify-center rounded-xl">
@@ -1997,7 +2193,8 @@ function BillSection({
 /** Who changed a record, when it was not a guard */
 const ROLE_TAG: Record<string, string> = {
   ADMIN: "Admin",
-  SECURITY_SUPERVISOR: "Security Supervisor",
+  SECURITY_SUPERVISOR: "Campus Supervisor",
+  GUARD_SUPERVISOR: "Security Supervisor",
   ESTATE_MANAGER: "Estate Manager",
   CIVIL_ENGINEER: "Civil Engineer",
   CIVIL_SUPERVISOR: "Civil Supervisor",
@@ -2007,6 +2204,11 @@ const ROLE_TAG: Record<string, string> = {
 function verifiedText(t: Translate, role: string): string {
   const who = role === "CIVIL_ENGINEER" ? "Civil Engineer" : role === "CIVIL_SUPERVISOR" ? "Civil Supervisor" : role === "ADMIN" ? "Admin" : "Estate Manager";
   return t(`Verified by ${who}`);
+}
+
+/** "Civil Engineer" / "Civil Supervisor" / "Admin" / "Estate Manager": the role that verified */
+function verifiedRole(role: string): string {
+  return role === "CIVIL_ENGINEER" ? "Civil Engineer" : role === "CIVIL_SUPERVISOR" ? "Civil Supervisor" : role === "ADMIN" ? "Admin" : "Estate Manager";
 }
 
 /** "Verified · Name (Civil Engineer)" — who verified, in full */
@@ -2058,9 +2260,12 @@ function ValuesGrid({
   duration,
   startedAt = null,
   coolie,
+  tag,
 }: {
   def: EntryRegister;
   values: Record<string, any>;
+  /** Office look: the "Work for" tag, inside the summary card */
+  tag?: React.ReactNode;
   /** Coolie books: payments (everyone sees them) and, for the Civil Engineer / Estate Manager, ticking and Paid */
   coolie?: {
     payments: Map<number, CooliePayment>;
@@ -2072,6 +2277,8 @@ function ValuesGrid({
     canPay: boolean;
     /** Open the form for one action on one coolie */
     act: (kind: CoolieKind, i: number) => void;
+    /** Tick exactly these rows (Select all / Clear) */
+    setPicked: (rows: number[]) => void;
   };
   duration?: string | null;
   /** When the record started (for "so far" while it is still open) */
@@ -2165,10 +2372,39 @@ function ValuesGrid({
 
   const isEmpty = (v: unknown) => v === null || v === undefined || v === "";
   const filled = facts.filter((f) => !isEmpty(f.value));
+  // Office look: every photo group in one tile, side by side (not one full-width row per photo)
+  const photoLabels = new Set(def.fields.filter((f) => f.type === "photo").map((f) => f.label));
+  const officePhotos = securityView ? [] : filled.filter((f) => photoLabels.has(f.label));
+  const officeFacts = securityView ? filled : filled.filter((f) => !photoLabels.has(f.label));
   const emptyFacts = facts.filter((f) => isEmpty(f.value));
   const [first, second] = sides;
   const done = !!first?.time && !!second?.time;
   const inside = !!first?.time && !second?.time && values.oneWay !== true;
+  // Coolie books (office look): how many, still inside, paid — at the top of the record
+  const workerList = isCoolieBook(def.key) && Array.isArray(values.workers) ? (values.workers as Record<string, any>[]) : null;
+  const coolieCounts = workerList
+    ? {
+        total: workerList.length,
+        inside: workerList.filter((w) => w.final !== true && isEmpty(w.outTime)).length,
+        paid: coolie ? workerList.filter((_, i) => coolie.payments.has(i)).length : 0,
+      }
+    : null;
+  // Office details: tiles, two per row (phones too) (a lone tile before a wide one, or at the end, takes the row)
+  const spans: boolean[] = [];
+  {
+    let col = 0;
+    officeFacts.forEach((f, i) => {
+      if (f.wide) {
+        if (col === 1) spans[i - 1] = true;
+        spans[i] = true;
+        col = 0;
+      } else {
+        spans[i] = false;
+        col = col === 0 ? 1 : 0;
+      }
+    });
+    if (col === 1) spans[filled.length - 1] = true;
+  }
   return (
     <div className="space-y-5">
       {/* Who, and the In / Out times: the summary, tinted */}
@@ -2176,9 +2412,10 @@ function ValuesGrid({
         className={
           securityView
             ? "rounded-2xl border-[1.5px] border-orange-500/30 bg-orange-50 px-4 py-3.5 shadow-card"
-            : "glass-card rounded-2xl px-5 py-4"
+            : "glass-card rounded-2xl px-4 py-4 sm:px-5"
         }
       >
+        {tag && <div className="mb-2.5 flex">{tag}</div>}
         {(() => {
           const n = String(values.contractorName ?? "").trim().toLowerCase();
           const no = n ? sirosPeople?.people.find((p) => p.kind === "CONTRACTOR" && p.name.trim().toLowerCase() === n)?.no : undefined;
@@ -2252,6 +2489,20 @@ function ValuesGrid({
             {done && <span className="sr-only">{t("Completed")}</span>}
           </div>
         )}
+        {!securityView && coolieCounts && (
+          <div className="mt-3.5 grid grid-cols-3 gap-2 border-t border-zinc-800/70 pt-3.5">
+            {[
+              { label: t("Coolies"), n: coolieCounts.total, tone: "text-zinc-100" },
+              { label: t("Inside"), n: coolieCounts.inside, tone: "text-amber-700" },
+              { label: t("Paid"), n: `${coolieCounts.paid}/${coolieCounts.total}`, tone: coolieCounts.paid === coolieCounts.total && coolieCounts.total > 0 ? "text-emerald-700" : "text-orange-700" },
+            ].map((x) => (
+              <div key={x.label} className="min-w-0 rounded-xl bg-zinc-950/60 px-3 py-2">
+                <p className="truncate text-[12px] font-medium text-zinc-500">{x.label}</p>
+                <p className={cn("stat-number text-xl font-normal leading-tight tabular-nums", x.tone)}>{x.n}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Details: only the filled ones; label left, value right */}
@@ -2268,7 +2519,27 @@ function ValuesGrid({
             {t("Details")}
           </p>
         )}
-      {filled.length > 0 && (
+      {officePhotos.length > 0 && (
+        <div className="flex flex-wrap gap-x-5 gap-y-3 rounded-xl border border-zinc-700 bg-white px-3.5 py-3 shadow-[0_4px_12px_-10px_rgba(16,24,40,0.35)] sm:px-4">
+          {officePhotos.map((f, i) => (
+            <div key={i} className="min-w-0">
+              <p className="mb-1.5 text-[13px] font-medium text-zinc-500">{t(f.label)}</p>
+              {f.value}
+            </div>
+          ))}
+        </div>
+      )}
+      {officeFacts.length > 0 && !securityView && (
+        <dl className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+          {officeFacts.map((f, i) => (
+            <div key={i} className={cn("min-w-0 rounded-xl border border-zinc-700 bg-white px-3.5 py-3 shadow-[0_4px_12px_-10px_rgba(16,24,40,0.35)] sm:px-4", spans[i] && (officeFacts[i]?.wide ? "col-span-2 lg:col-span-3" : "col-span-2 lg:col-span-1"))}>
+              <dt className="text-[13px] font-medium text-zinc-500">{t(f.label)}</dt>
+              <dd className="mt-0.5 min-w-0 break-words text-[15px] font-semibold leading-snug text-zinc-100">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {filled.length > 0 && securityView && (
         <dl
           className={
             securityView
@@ -2298,21 +2569,19 @@ function ValuesGrid({
             type="button"
             onClick={() => setShowEmpty((v) => !v)}
             aria-expanded={showEmpty}
-            className="flex h-12 w-full items-center gap-3 rounded-2xl border-[1.5px] border-zinc-600 bg-zinc-900 px-4 text-base font-semibold text-zinc-100 shadow-card transition-colors hover:bg-zinc-950"
+            className="inline-flex h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold text-zinc-400 transition-colors hover:bg-zinc-950 hover:text-zinc-100"
           >
-            <span className="min-w-0 flex-1 text-left">
-              {t("Not filled")} <span className="font-normal text-zinc-500 tabular-nums">({emptyFacts.length})</span>
-            </span>
-            <ChevronDown className={cn("h-5 w-5 shrink-0 text-zinc-400 transition-transform", showEmpty && "rotate-180")} aria-hidden="true" />
+            {t("Not filled")} <span className="font-normal tabular-nums text-zinc-500">({emptyFacts.length})</span>
+            <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", showEmpty && "rotate-180")} aria-hidden="true" />
           </button>
           {showEmpty && (
-            <ul className="divide-y divide-zinc-800 overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-950">
+            <div className="flex flex-wrap gap-2 px-1">
               {emptyFacts.map((f, i) => (
-                <li key={i} className="px-4 py-2.5 text-sm text-zinc-500">
+                <span key={i} className="rounded-full border border-dashed border-zinc-700 px-3 py-1 text-[13px] text-zinc-500">
                   {t(f.label)}
-                </li>
+                </span>
               ))}
-            </ul>
+            </div>
           )}
         </div>
       )}
@@ -2328,14 +2597,50 @@ function ValuesGrid({
         const otherFields = g.fields.filter((f) => f.type !== "time" && f.type !== "photo" && f.key !== "no" && f.key !== titleKey && !(isCoolieBook(def.key) && ["list", "outRemark", "outBy"].includes(f.key)));
         return (
           <div key={g.key} className="space-y-3">
-            <p className="flex items-center gap-2 border-t-2 border-zinc-700 pt-4 text-lg font-bold text-zinc-100">
-              <Users className="h-5 w-5 text-amber-600" aria-hidden="true" /> {t(g.label)}{" "}
-              <span className="font-semibold text-zinc-400 tabular-nums">({rows.length})</span>
-            </p>
+            {securityView || !(isCoolieBook(def.key) && g.key === "workers") ? (
+              <p className="flex items-center gap-2 border-t-2 border-zinc-700 pt-4 text-lg font-bold text-zinc-100">
+                <Users className="h-5 w-5 text-amber-600" aria-hidden="true" /> {t(g.label)}{" "}
+                <span className="font-semibold text-zinc-400 tabular-nums">({rows.length})</span>
+              </p>
+            ) : (
+              (() => {
+                // Office look: the heading, and Select all for the coolies something can still be done to
+                const tickable = rows
+                  .map((row, i) => ({ row, i }))
+                  .filter(({ row, i }) => {
+                    if (!coolie) return false;
+                    const out = !isEmpty(row.outTime);
+                    const fin = row.final === true;
+                    return (coolie.canOut && entryOpen && !out) || (coolie.canIn && entryOpen && out && !fin) || (coolie.canFinal && entryOpen && !fin) || coolie.canPay;
+                  })
+                  .map(({ i }) => i);
+                const all = tickable.length > 0 && tickable.every((i) => coolie?.picked.includes(i));
+                return (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2">
+                    <p className="flex min-w-0 flex-1 items-center gap-2.5 text-base font-semibold text-zinc-100">
+                      <span className="icon-tile flex h-8 w-8 items-center justify-center rounded-xl">
+                        <Users className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      {t(g.label)} <span className="font-normal tabular-nums text-zinc-500">({rows.length})</span>
+                    </p>
+                    {coolie && tickable.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => coolie.setPicked(all ? [] : tickable)}
+                        className="inline-flex h-11 items-center gap-2 rounded-full border border-zinc-800 bg-white px-4 text-sm font-semibold text-zinc-200 transition-colors hover:border-orange-500/40 hover:text-orange-600 [@media(pointer:fine)]:h-9"
+                      >
+                        <CheckCircle2 className={cn("h-4 w-4", all ? "text-orange-500" : "text-zinc-500")} aria-hidden="true" />
+                        {all ? t("Clear") : t("Select all")}
+                      </button>
+                    )}
+                  </div>
+                );
+              })()
+            )}
             {rows.length === 0 ? (
               <p className="text-sm text-zinc-500">{t("None")}</p>
             ) : isCoolieBook(def.key) && g.key === "workers" ? (
-              <ul className="divide-y divide-zinc-200/70 overflow-hidden rounded-3xl border border-orange-500/15 bg-white shadow-card">
+              <ul className={cn("divide-y overflow-hidden rounded-3xl border bg-white shadow-card", securityView ? "border-orange-500/15" : "border-zinc-700", securityView ? "divide-zinc-200/70" : "divide-zinc-800/70")}>
                 {rows.map((row, i) => {
                   const paid = coolie?.payments.get(i);
                   const final = row.final === true;
@@ -2362,7 +2667,7 @@ function ValuesGrid({
                       big={securityView}
                       open={entryOpen}
                       tick={
-                        coolie && ((coolie.canOut && !out) || (coolie.canIn && out && !final) || (coolie.canFinal && !final) || (coolie.canPay && !paid))
+                        coolie && ((coolie.canOut && !out) || (coolie.canIn && out && !final) || (coolie.canFinal && !final) || coolie.canPay)
                           ? { checked: coolie.picked.includes(i), toggle: () => coolie.toggle(i) }
                           : undefined
                       }
@@ -2373,6 +2678,7 @@ function ValuesGrid({
                         in: coolie?.canIn && out && !final ? { onClick: () => coolie.act("in", i) } : undefined,
                         final: coolie?.canFinal && !final ? { onClick: () => coolie.act("final", i) } : undefined,
                         pay: coolie?.canPay ? { onClick: () => coolie.act("pay", i) } : undefined,
+                        amount: coolie?.canPay && paid ? { onClick: () => coolie.act("amount", i) } : undefined,
                       }}
                     />
                   );
@@ -2876,6 +3182,7 @@ function EntryDetails({
   onCoolieIn,
   onCoolieClose,
   onCooliePay,
+  onCoolieAmount,
   onAddRows,
   onVerify,
 }: {
@@ -2893,6 +3200,8 @@ function EntryDetails({
   onCoolieClose?: () => Promise<string | null>;
   /** Civil Engineer: mark the ticked coolies paid */
   onCooliePay?: (indexes: number[], input: { amount: string; mode: string; remark: string }) => Promise<string | null>;
+  /** Civil Engineer: add / change the amount of coolies already paid */
+  onCoolieAmount?: (indexes: number[], input: { amount: string; remark: string }) => Promise<string | null>;
   /** Estate Manager: mark this record verified (returns an error message, or null) */
   onVerify?: () => Promise<string | null>;
   onRecord?: () => void;
@@ -2940,6 +3249,10 @@ function EntryDetails({
           setPick([i]);
           setCoolieForm(kind);
         },
+        setPicked: (rows: number[]) => {
+          setCoolieForm(null);
+          setPick(rows);
+        },
       }
     : undefined;
   const coolieOpen = !!p.next;
@@ -2950,7 +3263,7 @@ function EntryDetails({
     <div className="space-y-5">
       {/* Estate Manager books: verified or not, first */}
       {isEstateBook(def.key) && <VerificationCard entry={entry} onVerify={onVerify} />}
-      {hasWorkFor(def.key) && <div>{tagOf(def, entry)}</div>}
+      {hasWorkFor(def.key) && securityLook && <div>{tagOf(def, entry)}</div>}
 
       {oneWay && (
         <div className="flex items-start gap-3 rounded-2xl border border-zinc-800 bg-zinc-950 px-4 py-3">
@@ -2968,8 +3281,9 @@ function EntryDetails({
         duration={(() => { const tr = tripOf(def, entry); return tr && tr.minutes !== null ? durationText(t, tr.minutes) : null; })()}
         startedAt={tripOf(def, entry)?.startedAt ?? null}
         coolie={coolie}
+        tag={hasWorkFor(def.key) && !securityLook ? tagOf(def, entry) : undefined}
       />
-      {coolie && (onCoolieOut || onCoolieIn || onCoolieFinal || onCooliePay) && (
+      {coolie && (onCoolieOut || onCoolieIn || onCoolieFinal || onCooliePay || onCoolieAmount) && (
         <CoolieBar
           picked={pick}
           form={coolieForm}
@@ -2981,12 +3295,14 @@ function EntryDetails({
             in: coolieOpen && pick.every((i) => !!workerRows[i]?.outTime && workerRows[i]?.final !== true),
             final: coolieOpen && pick.every((i) => workerRows[i]?.final !== true),
             pay: pick.every((i) => !payments?.has(i)),
+            amount: pick.every((i) => !!payments?.has(i)),
           }}
           on={{
             ...(onCoolieOut ? { out: (x) => onCoolieOut(pick, x.remark) } : {}),
             ...(onCoolieIn ? { in: (x) => onCoolieIn(pick, x.remark) } : {}),
             ...(onCoolieFinal ? { final: (x) => onCoolieFinal(pick, x.remark) } : {}),
             ...(onCooliePay ? { pay: (x) => onCooliePay(pick, x) } : {}),
+            ...(onCoolieAmount ? { amount: (x) => onCoolieAmount(pick, x) } : {}),
           }}
           onClear={() => setPick([])}
         />
@@ -3198,7 +3514,7 @@ function HistoryCards({ def, entry }: { def: EntryRegister; entry: HistoryStep &
     return { text: t("Updated"), tone: "bg-zinc-950 text-zinc-300", icon: PencilLine };
   };
   // Coolie payments show on each coolie's row (not as a card each)
-  const supps = entry.supplements.filter((x) => x.kind !== "PAYMENT");
+  const supps = entry.supplements.filter((x) => x.kind !== "PAYMENT" && x.kind !== "PAYMENT_EDIT");
   const steps = [entry, ...supps];
   // A coolie (or several) marked Out on their own: the remark kept on their rows
   const outNote = (step: HistoryStep): string | null => {
@@ -3219,7 +3535,7 @@ function HistoryCards({ def, entry }: { def: EntryRegister; entry: HistoryStep &
           </span>
           {t("Record history")}
         </p>
-        <ol className="rounded-3xl border border-zinc-800/80 bg-white p-4 sm:p-5">
+        <ol className="rounded-3xl border border-zinc-700 bg-white p-4 sm:p-5">
           {steps.map((step, i) => {
             const w = what(step, i === 0);
             const Icon = w.icon;
@@ -3496,17 +3812,26 @@ function verificationOf(entry: Entry) {
 }
 
 /** Chip on list rows: solid green "Verified by Estate Manager" (with a shield) / amber "Not verified yet" */
-function VerifyChip({ entry }: { entry: Entry }) {
+function VerifyChip({ entry, small = false }: { entry: Entry; small?: boolean }) {
   const t = useT();
   const securityView = useSecurityLook();
   const v = verificationOf(entry);
-  const size = securityView ? "px-3 py-1.5 text-base" : "px-2.5 py-1 text-sm";
+  const size = small ? "rounded-full! px-2 py-0.5 text-[12px] [&>svg]:h-3.5 [&>svg]:w-3.5" : securityView ? "px-3 py-1.5 text-base" : "px-2.5 py-1 text-sm";
   return v ? (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 font-bold text-white shadow-sm", size)}>
-      <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" /> {verifiedWho(t, v.recordedByRole, v.recordedByName)}
+    // Lists: short, one line — "Verified · Civil Engineer" (the name and time are in the record)
+    <span
+      title={verifiedWho(t, v.recordedByRole, v.recordedByName)}
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap font-bold",
+        securityView ? "rounded-lg bg-emerald-600 text-white shadow-sm" : "rounded-full bg-gradient-to-b from-[#34d399] to-[#059669] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_6px_14px_-8px_rgba(5,150,105,0.7)]",
+        size,
+        !securityView && !small && "rounded-full"
+      )}
+    >
+      <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" /> {securityView ? verifiedWho(t, v.recordedByRole, v.recordedByName) : `${t("Verified")} · ${t(verifiedRole(v.recordedByRole))}`}
     </span>
   ) : (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 font-semibold text-amber-700", size)}>
+    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap border border-amber-500/40 bg-amber-500/10 font-semibold text-amber-700", securityView ? "rounded-lg" : "rounded-full", size)}>
       <Clock className="h-4 w-4 shrink-0" aria-hidden="true" /> {t("Unverified")}
     </span>
   );
@@ -3535,7 +3860,7 @@ function VerificationCard({ entry, onVerify }: { entry: Entry; onVerify?: () => 
   if (!securityView) {
     // Office logins: one premium row — status on the left, the green Verify button on the right
     return (
-      <section className="space-y-2 rounded-3xl border border-amber-500/20 bg-white px-4 py-3.5 shadow-[0_12px_30px_-22px_rgba(16,24,40,0.35)] sm:px-5">
+      <section className="space-y-2 rounded-3xl border border-amber-500/40 bg-white px-4 py-3.5 shadow-[0_12px_30px_-22px_rgba(16,24,40,0.35)] sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="flex items-center gap-2.5 text-[15px] font-semibold text-zinc-100">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/12 text-amber-600">
@@ -3675,12 +4000,65 @@ function SoFar({ startedAt }: { startedAt: number }) {
  * the total time under them. Otherwise one line (table cells):
  * "In 10:30 AM → Out 11:30 AM · ⏱ 1 h".
  */
-function TripLine({ trip, tiles = false }: { trip: Trip & { minutes: number | null }; tiles?: boolean }) {
+function TripLine({ trip, tiles = false, compact = false, boxes = false }: { trip: Trip & { minutes: number | null }; tiles?: boolean; compact?: boolean; boxes?: boolean }) {
   const t = useT();
   const open = !!trip.second && !trip.second.time && trip.startedAt !== null;
   const now = useMinuteClock(open);
   const soFar = open && trip.startedAt !== null ? Math.max(0, Math.floor((now - trip.startedAt) / 60_000)) : null;
   const showSoFar = soFar !== null && soFar < 60 * 24 * 60;
+  if (boxes) {
+    // Office phone cards: In | Out | Time — small coloured label on top, the value under it
+    const label = "block text-[11px] font-semibold uppercase tracking-wide";
+    const box = (x: TripSide) => (
+      <span key={x.dir} className={cn("min-w-0 px-2 py-2 min-[400px]:px-2.5", !x.time && "bg-amber-50")}>
+        <span className={cn(label, x.dir === "IN" ? "text-emerald-700" : "text-sky-700")}>{t(x.label)}</span>
+        <span className={cn("mt-0.5 block truncate text-sm font-bold tabular-nums min-[400px]:text-[15px]", x.time ? "text-zinc-100" : "text-amber-800")}>{x.time ?? t(trip.pending ?? "")}</span>
+      </span>
+    );
+    const took = trip.minutes !== null ? durationText(t, trip.minutes) : showSoFar ? durationText(t, soFar ?? 0) : null;
+    return (
+      <span className={cn("grid w-full divide-x divide-zinc-800 overflow-hidden rounded-xl border border-zinc-800 bg-white", trip.second ? "grid-cols-[1fr_1fr_1.2fr]" : "grid-cols-2")}>
+        {box(trip.first)}
+        {trip.second && box(trip.second)}
+        <span className="min-w-0 bg-orange-50/60 px-2 py-2 min-[400px]:px-2.5">
+          <span className={cn(label, "text-orange-600")}>{trip.minutes === null && showSoFar ? t("So far") : t("Time")}</span>
+          <span className="mt-0.5 block whitespace-nowrap text-sm font-bold tabular-nums text-orange-700 min-[400px]:text-[15px]">{took ?? "—"}</span>
+        </span>
+      </span>
+    );
+  }
+  if (compact) {
+    // Office cards: small soft pills — In · Out (or still waiting) · how long
+    const pill = "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] font-semibold tabular-nums";
+    const side = (x: TripSide) =>
+      x.time ? (
+        <span key={x.dir} className={cn(pill, x.dir === "IN" ? "bg-emerald-500/10 text-emerald-700" : "bg-sky-500/10 text-sky-700")}>
+          {x.dir === "IN" ? <LogIn className="h-3.5 w-3.5" aria-hidden="true" /> : <LogOut className="h-3.5 w-3.5" aria-hidden="true" />}
+          {x.time}
+        </span>
+      ) : (
+        <span key={x.dir} className={cn(pill, "bg-amber-500/10 text-amber-700")}>
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+          {t(trip.pending ?? "")}
+        </span>
+      );
+    return (
+      <>
+        {side(trip.first)}
+        {trip.second && side(trip.second)}
+        {trip.minutes !== null && (
+          <span className={cn(pill, "bg-zinc-950 text-zinc-300")}>
+            <Timer className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" /> {durationText(t, trip.minutes)}
+          </span>
+        )}
+        {showSoFar && (
+          <span className={cn(pill, "bg-amber-500/10 text-amber-800")}>
+            <Timer className="h-3.5 w-3.5" aria-hidden="true" /> {t("{d} so far", { d: durationText(t, soFar ?? 0) })}
+          </span>
+        )}
+      </>
+    );
+  }
   if (tiles) {
     const tile = (x: TripSide) => {
       const isIn = x.dir === "IN";

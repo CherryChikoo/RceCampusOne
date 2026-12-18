@@ -54,13 +54,15 @@ export async function getRegisterAccess(user: AuthUser): Promise<RegisterAccess>
   // Estate Manager / Civil Engineer / Civil Supervisor: only the books they check
   const estate = isChecker(user.role);
   const books = checkerBooks(user.role);
-  const viewer = user.role === "SECURITY" || user.role === "ADMIN" || user.role === "SECURITY_SUPERVISOR" || estate;
+  const viewer = user.role === "SECURITY" || user.role === "ADMIN" || user.role === "SECURITY_SUPERVISOR" || user.role === "GUARD_SUPERVISOR" || estate;
   const hidden: RegisterKey[] = estate
     ? REGISTER_KEYS.filter((k) => !books.includes(k))
     : user.role === "SECURITY"
     ? [...(isHeadSecurity ? [] : [ATTENDANCE, DUTY_PLAN, PIN_BOOK]), ...RETIRED, FLEET, KEY_LIST, ...(offForSecurity as RegisterKey[])]
     : user.role === "SECURITY_SUPERVISOR"
     ? [FLEET, KEY_LIST, PIN_BOOK]
+    : user.role === "GUARD_SUPERVISOR"
+    ? [FLEET, KEY_LIST]
     : [FLEET, KEY_LIST];
 
   return {
@@ -80,7 +82,7 @@ export async function getRegisterAccess(user: AuthUser): Promise<RegisterAccess>
         : RETIRED.includes(key as RegisterKey) || key === PIN_BOOK
         ? false
         : key === ATTENDANCE || key === DUTY_PLAN
-        ? user.role === "ADMIN" || isHeadSecurity
+        ? user.role === "ADMIN" || user.role === "GUARD_SUPERVISOR" || isHeadSecurity
         : user.role === "SECURITY",
   };
 }

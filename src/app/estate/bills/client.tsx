@@ -1,7 +1,7 @@
 "use client";
 
 import { Banner } from "@/components/ui/banner";
-import { useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { SearchBox, ToolbarDate, useKeepPrevious, scrollListIntoView } from "@/components/ui/search-box";
 import { useDebounced } from "@/hooks/use-paged-list";
 import { RecordPopup } from "@/components/registers/register-pages";
@@ -14,6 +14,7 @@ import { useEstateReminders } from "@/lib/estate-reminders";
 import { PagerBar } from "@/components/ui/pager-bar";
 import { formatFieldValue, formatInstant } from "@/components/registers/format";
 import { slugForKey } from "@/lib/registers/custom";
+import { BookTag } from "@/components/registers/book-tag";
 import { BILL_BOOKS, REGISTER_BY_KEY, type BillState, type RegisterKey } from "@/lib/registers/definitions";
 import type { BillsPage, BillRow } from "@/server/actions/registers";
 import { useGateData } from "@/lib/gate-cache";
@@ -57,13 +58,76 @@ export function BillsView({ role }: { role?: string }) {
     setDate("");
     setPage(1);
   };
-  const money = (v: number | null) => (v === null ? null : formatFieldValue({ key: "a", label: "Amount (₹)", type: "number" }, v));
 
   const line = (r: BillRow) => {
     if (r.state === "PAID") return t("Paid by {name}", { name: r.paidBy ?? "" }) + (r.paidAt ? ` · ${formatInstant(r.paidAt)}` : "");
     if (r.state === "UNPAID" && r.attachedBy) return t("Bill attached by {name}", { name: r.attachedBy }) + (r.attachedAt ? ` · ${formatInstant(r.attachedAt)}` : "");
     return formatInstant(r.createdAt);
   };
+
+  // The list is drawn from a deferred copy and only rebuilt when its rows change: taps on the date,
+  // tabs and Back to today answer at once, and quick repeated taps never queue up heavy redraws
+  const listOk = useDeferredValue(ok);
+  const listView = useMemo(
+    () =>
+        listOk && listOk.rows.length > 0 ? (
+          <ul className="space-y-3">
+            {listOk.rows.map((r) => {
+              const def = REGISTER_BY_KEY[r.register as RegisterKey];
+              const amount = money(r.state === "PAID" ? r.paidAmount ?? r.billAmount : r.billAmount);
+              return (
+                <li key={r.id}>
+                  {/* One record: item on top, then clear labelled columns (supplier, book, when, amount) and its status */}
+                  <button
+                    type="button"
+                    onClick={() => setOpenRecord({ key: r.register, id: r.id, date: r.day })}
+                    className="glass-card group block w-full rounded-3xl p-4 text-left transition-transform duration-200 active:scale-[0.99] sm:p-5"
+                  >
+                    {/* Top: what came, from which book, and where it stands */}
+                    <span className="flex items-start gap-3 sm:gap-4">
+                      <span className="icon-tile flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl">
+                        <Receipt className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words text-[17px] font-semibold leading-snug text-zinc-100">{r.itemName ?? "—"}</span>
+                        {/* Book and bill state together under the name (nothing squeezed beside the name) */}
+                        <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        {def && <BookTag book={r.register} />}
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-semibold",
+                            r.state === "PAID" ? "bg-orange-500/10 text-orange-700" : r.state === "UNPAID" ? "bg-sky-500/10 text-sky-700" : "bg-amber-500/15 text-amber-800"
+                          )}
+                        >
+                          {r.state === "PAID" ? <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" /> : r.state === "UNPAID" ? <Paperclip className="h-3.5 w-3.5" aria-hidden="true" /> : <FileX className="h-3.5 w-3.5" aria-hidden="true" />}
+                          {r.state === "PAID" ? t("Paid") : r.state === "UNPAID" ? t("Attached, not paid") : t("No bill attached")}
+                        </span>
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center pt-0.5">
+                        <ChevronRight className="h-5 w-5 text-orange-500 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+                      </span>
+                    </span>
+                    {/* The facts, each in its own labelled box */}
+                    <dl className={cn("mt-4 grid grid-cols-2 gap-2 sm:gap-3", r.state === "NONE" ? "md:grid-cols-3" : "md:grid-cols-4")}>
+                      <Cell icon={<Store />} label={t("Supplier")} value={r.supplierName ?? "—"} />
+                      <Cell icon={<Clock />} label={t("Came on")} value={formatInstant(r.createdAt)} />
+                      <Cell icon={<IndianRupee />} label={t("Amount")} value={amount ?? t("Not added")} muted={!amount} />
+                      {r.state === "UNPAID" && (
+                        <Cell icon={<Paperclip />} label={t("Bill attached")} value={[r.attachedBy, r.attachedAt ? formatInstant(r.attachedAt) : null].filter(Boolean).join(" · ") || "—"} />
+                      )}
+                      {r.state === "PAID" && (
+                        <Cell icon={<BadgeCheck />} label={t("Paid")} value={[r.paidBy, r.paidAt ? formatInstant(r.paidAt) : null].filter(Boolean).join(" · ") || "—"} />
+                      )}
+                    </dl>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null,
+    [listOk, t]
+  );
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-5 sm:space-y-6">
@@ -89,7 +153,7 @@ export function BillsView({ role }: { role?: string }) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4" role="tablist">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4" role="tablist">
         {TABS.map((tab) => {
           const on = tab.state === state;
           return (
@@ -102,9 +166,9 @@ export function BillsView({ role }: { role?: string }) {
                 setState(tab.state);
                 setPage(1);
               }}
-              className={cn("min-w-0 rounded-3xl text-left transition-transform active:scale-[0.98]", on && "ring-2 ring-orange-500/60 ring-offset-2 ring-offset-zinc-950")}
+              className={cn("min-w-0 rounded-2xl text-left transition-transform active:scale-[0.98] sm:rounded-3xl", on && "ring-2 ring-orange-500/70 shadow-[0_10px_24px_-16px_rgba(232,73,46,0.6)]")}
             >
-              <StatCard title={t(tab.title)} value={ok ? ok.counts[tab.state] : "…"} icon={tab.icon} tone={tab.state === "NONE" ? "waiting" : tab.state === "UNPAID" ? "info" : "done"} />
+              <StatCard compact className="h-full" title={t(tab.title)} value={ok ? ok.counts[tab.state] : "…"} icon={tab.icon} tone={tab.state === "NONE" ? "waiting" : tab.state === "UNPAID" ? "info" : "done"} />
             </button>
           );
         })}
@@ -124,59 +188,7 @@ export function BillsView({ role }: { role?: string }) {
         <p className="glass-card rounded-3xl px-5 py-8 text-center text-base font-medium text-zinc-400">{t("No records here.")}</p>
       )}
 
-      {ok && ok.rows.length > 0 && (
-        <ul className="space-y-3">
-          {ok.rows.map((r) => {
-            const def = REGISTER_BY_KEY[r.register as RegisterKey];
-            const amount = money(r.state === "PAID" ? r.paidAmount ?? r.billAmount : r.billAmount);
-            return (
-              <li key={r.id}>
-                {/* One record: item on top, then clear labelled columns (supplier, book, when, amount) and its status */}
-                <button
-                  type="button"
-                  onClick={() => setOpenRecord({ key: r.register, id: r.id, date: r.day })}
-                  className="glass-card group block w-full rounded-3xl p-4 text-left transition-transform duration-200 active:scale-[0.99] sm:p-5"
-                >
-                  {/* Top: what came, from which book, and where it stands */}
-                  <span className="flex items-start gap-3 sm:gap-4">
-                    <span className="icon-tile flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl">
-                      <Receipt className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block break-words text-[17px] font-semibold leading-snug text-zinc-100">{r.itemName ?? "—"}</span>
-                      {def && <span className="mt-0.5 block break-words text-[13px] font-medium text-zinc-500">{t(def.title)}</span>}
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1.5">
-                      <span
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold",
-                          r.state === "PAID" ? "bg-orange-500/10 text-orange-700" : r.state === "UNPAID" ? "bg-sky-500/10 text-sky-700" : "bg-amber-500/15 text-amber-800"
-                        )}
-                      >
-                        {r.state === "PAID" ? <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" /> : r.state === "UNPAID" ? <Paperclip className="h-3.5 w-3.5" aria-hidden="true" /> : <FileX className="h-3.5 w-3.5" aria-hidden="true" />}
-                        {r.state === "PAID" ? t("Paid") : r.state === "UNPAID" ? t("Attached, not paid") : t("No bill attached")}
-                      </span>
-                      <ChevronRight className="h-5 w-5 text-orange-500 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
-                    </span>
-                  </span>
-                  {/* The facts, each in its own labelled box */}
-                  <dl className={cn("mt-4 grid grid-cols-2 gap-2 sm:gap-3", r.state === "NONE" ? "md:grid-cols-3" : "md:grid-cols-4")}>
-                    <Cell icon={<Store />} label={t("Supplier")} value={r.supplierName ?? "—"} />
-                    <Cell icon={<Clock />} label={t("Came on")} value={formatInstant(r.createdAt)} />
-                    <Cell icon={<IndianRupee />} label={t("Amount")} value={amount ?? t("Not added")} muted={!amount} />
-                    {r.state === "UNPAID" && (
-                      <Cell icon={<Paperclip />} label={t("Bill attached")} value={[r.attachedBy, r.attachedAt ? formatInstant(r.attachedAt) : null].filter(Boolean).join(" · ") || "—"} />
-                    )}
-                    {r.state === "PAID" && (
-                      <Cell icon={<BadgeCheck />} label={t("Paid")} value={[r.paidBy, r.paidAt ? formatInstant(r.paidAt) : null].filter(Boolean).join(" · ") || "—"} />
-                    )}
-                  </dl>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {listView}
 
       {ok && <PagerBar page={ok.page} pageSize={ok.pageSize} total={ok.total} onPageChange={goPage} itemLabel={t("records")} />}
       </div>
@@ -185,10 +197,12 @@ export function BillsView({ role }: { role?: string }) {
   );
 }
 
+const money = (v: number | null) => (v === null ? null : formatFieldValue({ key: "a", label: "Amount (₹)", type: "number" }, v));
+
 /** One labelled fact of a bill row, in its own soft box */
 function Cell({ icon, label, value, muted }: { icon: React.ReactNode; label: string; value: string; muted?: boolean }) {
   return (
-    <div className="min-w-0 rounded-2xl bg-zinc-950 px-3 py-2.5 sm:px-4">
+    <div className="min-w-0 rounded-xl border border-zinc-700 bg-white px-3 py-2.5 shadow-[0_4px_12px_-10px_rgba(16,24,40,0.35)] sm:px-4">
       <dt className="flex items-center gap-1.5 text-[13px] font-medium text-zinc-500 [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:shrink-0 [&>svg]:text-orange-500">
         {icon}
         {label}

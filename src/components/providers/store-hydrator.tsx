@@ -56,7 +56,7 @@ export function StoreHydrator({ user }: { user: StoreUser }) {
     // ping: leaving it to that one means one reload, not two in a row
     // Details changed by an admin / HOD ("profile"): the screens load the new details at once
     if (changed.includes("*") || changed.includes("profile") || changed.some((c) => c.startsWith("pass:") && !isPassWatched(c.slice(5)))) void useAppStore.getState().refresh(true);
-  }, user.role !== "SECURITY" && user.role !== "SECURITY_SUPERVISOR" && user.role !== "ESTATE_MANAGER" && user.role !== "CIVIL_ENGINEER" && user.role !== "CIVIL_SUPERVISOR" && user.role !== "RECEPTION", {
+  }, user.role !== "SECURITY" && user.role !== "SECURITY_SUPERVISOR" && user.role !== "GUARD_SUPERVISOR" && user.role !== "ESTATE_MANAGER" && user.role !== "CIVIL_ENGINEER" && user.role !== "CIVIL_SUPERVISOR" && user.role !== "RECEPTION", {
     // Students (the large group): no connection of their own; they hear pings while their pass waits / shows its QR
     passive: user.role === "STUDENT",
   });

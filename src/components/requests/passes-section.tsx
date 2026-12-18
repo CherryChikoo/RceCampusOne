@@ -47,8 +47,8 @@ type Feed = {
 };
 
 const NO_ROWS: any[] = [];
-const VIEW_ONLY = ["DIRECTOR", "SECURITY_SUPERVISOR", "ADMIN"];
-const SEES_BOTH = ["FACULTY_ADMIN", "DEAN", "DIRECTOR", "SECURITY_SUPERVISOR", "ADMIN"];
+const VIEW_ONLY = ["DIRECTOR", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "ADMIN"];
+const SEES_BOTH = ["FACULTY_ADMIN", "DEAN", "DIRECTOR", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "ADMIN"];
 const BATCH_ROLES = ["FACULTY_ADMIN", "DEAN", "DIRECTOR", "WARDEN"];
 
 /** A student pass still with the mentor: the HOD cannot decide yet */

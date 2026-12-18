@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DepartmentSelect } from "@/components/ui/department-select";
 import { actionErrorMessage } from "@/lib/deployment";
+import { showToast } from "@/lib/toast";
 import { DEPARTMENTS, departmentLabel } from "@/lib/constants";
 import { createUser } from "@/server/actions/admin";
 import { Part, PasswordField, DeanOfField } from "./form-part";
@@ -24,7 +25,8 @@ const ROLES: { value: string; label: string; hint: string }[] = [
   { value: "WARDEN", label: "Warden", hint: "Approves hostellers' outings and scans them at the hostel." },
   { value: "SECURITY", label: "Security", hint: "Scans passes at the gate and keeps the registers." },
   { value: "HEAD_SECURITY", label: "Head Security", hint: "Security, who also takes the staff attendance." },
-  { value: "SECURITY_SUPERVISOR", label: "Security Supervisor", hint: "Sees the gate registers and logs; changes nothing." },
+  { value: "SECURITY_SUPERVISOR", label: "Campus Supervisor", hint: "Sees the gate registers and logs; changes nothing." },
+  { value: "GUARD_SUPERVISOR", label: "Security Supervisor", hint: "Supervises the guards: duty plan, attendance, accounts; sees everything, changes no register." },
   { value: "ESTATE_MANAGER", label: "Estate Manager", hint: "Checks the stock, labour and work-vehicle books and marks entries verified." },
   { value: "CIVIL_ENGINEER", label: "Civil Engineer", hint: "Checks every estate book, fills in details, attaches bills and marks them paid." },
   { value: "CIVIL_SUPERVISOR", label: "Civil Supervisor", hint: "Runs the work-vehicle clock (Start, Break, End) and checks the estate books, on simple screens." },
@@ -89,6 +91,8 @@ function CreateForm({
   const [studentType, setStudentType] = useState("DAY_SCHOLAR");
   const [mentorIds, setMentorIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // A problem with one box (email / roll number taken): shown under that box, which is scrolled to
+  const [fieldError, setFieldError] = useState<{ name: string; message: string } | null>(null);
   // Suggested employee IDs for HOD / Dean / Director (can be changed)
   const [idSuffix] = useState(() => Date.now().toString().slice(-4));
   const roleInfo = ROLES.find((r) => r.value === role);
@@ -102,10 +106,23 @@ function CreateForm({
     const formData = new FormData(e.currentTarget);
     setBusy(true);
     setError(null);
+    setFieldError(null);
+    const form = e.currentTarget;
     try {
       const res: any = await createUser(formData);
       if (res?.error) {
-        setError(res.error);
+        const msg = String(res.error);
+        const field = /^Email /.test(msg) ? "email" : /^Roll number /.test(msg) ? "studentRoll" : null;
+        // A normal pop-up notice (like the green ones), never a red bar at the top of the form
+        showToast({ id: "create-user", message: msg, tone: "error", durationMs: 6000 });
+        if (field) {
+          setFieldError({ name: field, message: /already registered/.test(msg) ? "Already registered: use another." : msg });
+          const box = form.querySelector<HTMLInputElement>(`[name="${field}"]`);
+          box?.scrollIntoView({ block: "center", behavior: "smooth" });
+          box?.focus({ preventScroll: true });
+        } else {
+          setError(msg);
+        }
         return;
       }
       onCreated("User created successfully!");
@@ -159,7 +176,7 @@ function CreateForm({
       </Part>
 
       <Part no={next()} title="Login" hint="How they sign in">
-        <Input label="Email *" name="email" type="email" required />
+        <Input label="Email *" name="email" type="email" required error={fieldError?.name === "email" ? fieldError.message : undefined} onChange={() => fieldError?.name === "email" && setFieldError(null)} />
         <PasswordField
           id="create-password"
           name="password"
@@ -173,7 +190,7 @@ function CreateForm({
       {role === "STUDENT" && (
         <>
           <Part no={next()} title="College" hint="Class details">
-            <Input label="Roll number *" name="studentRoll" required className="font-mono" />
+            <Input label="Roll number *" name="studentRoll" required className="font-mono" error={fieldError?.name === "studentRoll" ? fieldError.message : undefined} onChange={() => fieldError?.name === "studentRoll" && setFieldError(null)} />
             {departmentSelect(false)}
             <StudyFields />
             <Input label="Section" name="section" />
@@ -286,7 +303,7 @@ function CreateForm({
         </Part>
       )}
 
-      {(role === "SECURITY_SUPERVISOR" || role === "ESTATE_MANAGER" || role === "CIVIL_ENGINEER" || role === "CIVIL_SUPERVISOR" || role === "ADMIN") && (
+      {(role === "SECURITY_SUPERVISOR" || role === "GUARD_SUPERVISOR" || role === "ESTATE_MANAGER" || role === "CIVIL_ENGINEER" || role === "CIVIL_SUPERVISOR" || role === "ADMIN") && (
         <Part no={next()} title="Job" hint="Shown under “CampusOne”">
           <Input
             label="Designation"

@@ -154,7 +154,26 @@ export async function searchRaiseTargets(query: string): Promise<{ results: Rais
   if (!raiser) return { error: "Your staff record was not found. Contact the administrator." };
 
   const fReach = facultyReach(raiser);
-  const [rows, staff] = await Promise.all([
+  // A common word ("kumar") matches many people: take more, then put the best matches first
+  // (exact roll / ID, then a roll or ID ending with it, then a name starting with it), and keep 8 / 6
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const rank = (code: string | null | undefined, name: string | null | undefined) => {
+    const c = (code ?? "").toLowerCase();
+    const n = (name ?? "").toLowerCase();
+    const one = words.join("");
+    if (c && c === one) return 0;
+    if (c && (c.endsWith(one) || c.startsWith(one))) return 1;
+    if (n.startsWith(words[0] ?? "")) return 2;
+    if (n.split(/\s+/).some((part) => part.startsWith(words[0] ?? ""))) return 3;
+    return 4;
+  };
+  const best = <T,>(list: T[], key: (x: T) => [string | null | undefined, string | null | undefined], keep: number) =>
+    list
+      .map((x, i) => ({ x, i, r: rank(...key(x)) }))
+      .sort((a, b) => a.r - b.r || a.i - b.i)
+      .slice(0, keep)
+      .map((e) => e.x);
+  const [foundStudents, foundStaff] = await Promise.all([
     prisma.student.findMany({
       where: {
         AND: [
@@ -164,18 +183,20 @@ export async function searchRaiseTargets(query: string): Promise<{ results: Rais
         ],
       },
       orderBy: [{ studentRoll: "asc" }],
-      take: 8,
+      take: 40,
       select: TARGET_SELECT,
     }),
     fReach
       ? prisma.faculty.findMany({
           where: { AND: [fReach, everyWord(q, (w) => [{ employeeId: containsText(w) }, { profile: { name: containsText(w) } }])] },
           orderBy: [{ profile: { name: "asc" } }],
-          take: 6,
+          take: 30,
           select: { id: true, employeeId: true, department: true, designation: true, profile: { select: { id: true, name: true, avatarUpdatedAt: true } } },
         })
       : Promise.resolve([]),
   ]);
+  const rows = best(foundStudents, (r) => [r.studentRoll, r.profile?.name], 8);
+  const staff = best(foundStaff, (r) => [r.employeeId, r.profile?.name], 6);
   const facultyResults = staff.length ? await facultyTargets(staff) : [];
   if (!rows.length) return { results: facultyResults };
 

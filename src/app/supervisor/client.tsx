@@ -24,7 +24,7 @@ import { useAppStore } from "@/stores/app-store";
 import { RequestCard } from "./request-card";
 import { GreetingHero, HeroBadge } from "@/components/dashboard/greeting-hero";
 
-export function SupervisorDashboardClient({ user }: { user: { name: string } }) {
+export function SupervisorDashboardClient({ user, guardSide = false }: { user: { name: string }; guardSide?: boolean }) {
   // Passes opens at once: its list is loaded quietly while this screen shows
   useWarmMentorRequests();
   const isReady = useStoreReady();
@@ -40,6 +40,7 @@ export function SupervisorDashboardClient({ user }: { user: { name: string } }) 
     { href: "/supervisor/students", icon: GraduationCap, title: "Students", text: "Student details, status and assignments" },
     { href: "/supervisor/faculty", icon: Users, title: "Faculty", text: "Faculty and HOD details" },
     { href: "/supervisor/activity", icon: History, title: "Activity", text: "Past passes and gate movements by date" },
+    ...(guardSide ? [{ href: "/supervisor/guards", icon: ShieldCheck, title: "Guards", text: "Duty plan, attendance and guard accounts" }] : []),
   ];
 
   // The greeting shows the full name (with any title, e.g. "Dr.")
@@ -57,7 +58,7 @@ export function SupervisorDashboardClient({ user }: { user: { name: string } }) 
           { href: "/supervisor/requests", label: "Requests", icon: ClipboardCheck, primary: true },
         ]}
       >
-        <HeroBadge icon={ShieldCheck} title="Security Supervisor" />
+        <HeroBadge icon={ShieldCheck} title={guardSide ? "Security Supervisor" : "Campus Supervisor"} />
       </GreetingHero>
 
       <div className="space-y-6">

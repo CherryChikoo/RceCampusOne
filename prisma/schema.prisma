@@ -524,8 +524,11 @@ enum Role {
   SECURITY
   DIRECTOR
   DEAN
-  /// View-only oversight of student and faculty passes and details
+  /// View-only oversight of student and faculty passes and details (shown as "Campus Supervisor")
   SECURITY_SUPERVISOR
+  /// Shown as "Security Supervisor": sees everything the Campus Supervisor sees, plus supervises the guards
+  /// (duty plan, attendance, guard accounts and PINs, register switches). Never makes entries or verifies.
+  GUARD_SUPERVISOR
   /// Checks and verifies the stock, labour and work-vehicle books
   ESTATE_MANAGER
   /// Checks the Siros stock bills (Civil Supervisor when the engineer is not there)

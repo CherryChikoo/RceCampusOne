@@ -41,7 +41,7 @@ import {
   billStateOf,
   type BillState,
 } from "@/lib/registers/definitions";
-import { PAYMENT_KIND, coolieSupplementPayments } from "@/lib/registers/coolie-pay";
+import { PAYMENT_EDIT_KIND, PAYMENT_KIND, coolieSupplementPayments } from "@/lib/registers/coolie-pay";
 import { notifyVehicleAction, type VehicleAction } from "@/lib/notifications/vehicle";
 import { GRACE_MIN, START_BUTTON_FROM, VEHICLE_BOOK, VEHICLE_KIND, vehicleEventsOf, vehicleState, type VehicleEvent, type VehicleSource, type VehicleState } from "@/lib/registers/work-vehicle";
 import {
@@ -100,7 +100,7 @@ import {
 const PAGE_SIZE = REGISTER_PAGE_SIZE;
 // Pass books, counts and options: gate staff only (the Estate Manager reads its 7 books through the
 // book lists, which check each book: list-entries.ts)
-const VIEW_ROLES = ["SECURITY", "ADMIN", "SECURITY_SUPERVISOR"] as const;
+const VIEW_ROLES = ["SECURITY", "ADMIN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR"] as const;
 const TOKEN_RE = /^[A-Za-z0-9-]{8,100}$/;
 
 // ──────────────────────────────────────────────────────────────
@@ -187,7 +187,8 @@ const ROLE_DESIGNATION: Record<string, string> = {
 /** Job titles of the other logins (Estate Manager, Supervisor…) when none is saved */
 const OTHER_ROLE_DESIGNATION: Record<string, string> = {
   ADMIN: "Admin",
-  SECURITY_SUPERVISOR: "Security Supervisor",
+  SECURITY_SUPERVISOR: "Campus Supervisor",
+  GUARD_SUPERVISOR: "Security Supervisor",
   ESTATE_MANAGER: "Estate Manager",
   CIVIL_ENGINEER: "Civil Engineer",
   CIVIL_SUPERVISOR: "Civil Supervisor",
@@ -1447,7 +1448,7 @@ export async function adminUpdateRegisterEntry(entryId: string, payload: RawPayl
  * original, so what was first written, who changed it and why all stay.
  */
 export async function addRegisterDetails(entryId: string, changes: Record<string, unknown>, reason: string, clientToken: string) {
-  const user = await requireRole("ADMIN", "SECURITY_SUPERVISOR", "ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR");
+  const user = await requireRole("ADMIN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR");
   if (typeof entryId !== "string" || !entryId) return { error: "Record not found" };
   if (typeof clientToken !== "string" || !TOKEN_RE.test(clientToken)) return { error: "Invalid form. Reload the page." };
   if (await savedByToken(clientToken)) return { success: true as const, duplicate: true };
@@ -2434,12 +2435,13 @@ export async function getFieldSuggestions(
   | { values: Record<string, string[]>; fills?: Record<string, Record<string, Record<string, string>>>; staff?: Record<string, { name: string; title: string }[]> }
   | { error: string }
 > {
-  const user = await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR");
-  // A merged view (Coolie Book, Gate Stock Register): what was typed in both of its books (those this login may see)
+  // Estate logins too: the Work for filter of a merged book (Coolie Book, Gate Stock Register) lists its typed values
+  const user = await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR");
+  // A merged view: what was typed in both of its books. Any book: only those this login may see.
   const view = isMergedKey(registerKey) ? registerKey : null;
   const def = view ? mergedDef(view) : await getEntryRegister(registerKey);
   const books = view ? bookKeysOf(view) : def ? [def.key] : [];
-  if (view) {
+  {
     const access = await getRegisterAccess(user);
     const allowed = books.filter((k) => access.canView(k));
     if (!allowed.length) return { error: "Unknown register" };
@@ -2528,7 +2530,7 @@ const VEHICLE_HIDE = "VEHICLE_HIDE";
 
 /** Who may hide a vehicle from the board and show it again: Head Security, Security Supervisor, Admin */
 async function canManageBoard(user: Awaited<ReturnType<typeof requireRole>>) {
-  if (user.role === "ADMIN" || user.role === "SECURITY_SUPERVISOR") return true;
+  if (user.role === "ADMIN" || user.role === "SECURITY_SUPERVISOR" || user.role === "GUARD_SUPERVISOR") return true;
   return user.role === "SECURITY" && (await getRegisterAccess(user)).isHeadSecurity;
 }
 
@@ -2821,6 +2823,47 @@ export async function verifyRegisterEntry(entryId: string) {
   return { success: true };
 }
 
+/**
+ * Estate home "Verify all": every record not verified yet (last 60 days, like the counts) in the
+ * books this login verifies. One verification row each (a record verified meanwhile is skipped).
+ */
+export async function verifyAllEstate(): Promise<{ success: true; count: number } | { error: string }> {
+  const user = await requireRole("ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR", "ADMIN");
+  const books = estateActBooks(user.role);
+  if (!books.length) return { success: true, count: 0 };
+  const since = new Date(Date.now() - VERIFY_DAYS * 86_400_000);
+  const entries = await prisma.registerEntry.findMany({
+    where: { register: { in: books }, kind: "ORIGINAL", entryDate: { gte: since }, supplements: { none: { kind: "VERIFICATION" } } },
+    select: { id: true, register: true, entryDate: true },
+    take: 2000,
+  });
+  if (!entries.length) return { success: true, count: 0 };
+  const reason = `Verified by ${OTHER_ROLE_DESIGNATION[user.role] ?? "Admin"} (Verify all)`;
+  try {
+    const res = await prisma.registerEntry.createMany({
+      data: entries.map((e) => ({
+        register: e.register,
+        kind: "VERIFICATION",
+        parentId: e.id,
+        entryDate: e.entryDate,
+        data: { verified: true, all: true },
+        reason,
+        // The same one-per-record token as a single Verify: never twice
+        clientToken: `verify-${e.id}`,
+        recordedById: user.profileId,
+        recordedByName: user.name,
+        recordedByRole: user.role,
+      })),
+      skipDuplicates: true,
+    });
+    notifyLive(...new Set(entries.map((e) => `reg:${e.register}`)), "estate");
+    return { success: true, count: res.count };
+  } catch (err: any) {
+    console.error("[verifyAllEstate] failed:", err?.message);
+    return { error: "Could not save. Please try again." };
+  }
+}
+
 /** Estate Manager home: entries not verified yet in each of the 7 books (last 60 days). */
 export async function getEstateCounts(): Promise<{ success: true; counts: Record<string, number>; books: string[]; /** Books this login only views (no "to verify") */ viewOnly: string[] } | { error: string }> {
   const user = await requireRole("ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR", "ADMIN");
@@ -2844,7 +2887,7 @@ export async function getEstateCounts(): Promise<{ success: true; counts: Record
 }
 
 export async function getVehicleOptions(registerKey: string): Promise<VehicleOptions | { error: string }> {
-  await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR");
+  await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR");
   const book = VEHICLE_BOOKS[registerKey];
   if (!book) return { error: "Unknown register" };
   const since = new Date(Date.now() - VEHICLE_LEARN_DAYS * 86_400_000);
@@ -3241,6 +3284,131 @@ export async function markCooliesPaid(entryId: string, indexes: unknown, input: 
   }
 }
 
+/**
+ * Estate home "Mark all coolies paid": every coolie not paid yet (last 60 days) in the coolie books
+ * this login pays, with one mode and remark and no amount (amounts are added later in each record).
+ * preview: only how many (for the confirm). Already-paid coolies are skipped (one row per coolie).
+ */
+export async function payAllCoolies(input: { mode?: unknown; remark?: unknown; preview?: boolean }): Promise<{ success: true; count: number; records: number } | { error: string }> {
+  const user = await requireRole(...COOLIE_PAY_ROLES);
+  const books = COOLIE_BOOKS.filter((k) => estateActBooks(user.role).includes(k));
+  if (!books.length) return { success: true, count: 0, records: 0 };
+  const since = istDateToInstant(istDateString(new Date(Date.now() - (COOLIE_ALL_DAYS - 1) * 86_400_000)));
+  const entries = await prisma.registerEntry.findMany({
+    where: { register: { in: books }, kind: "ORIGINAL", entryDate: { gte: since } },
+    orderBy: { entryDate: "desc" },
+    take: COOLIE_DAY_ENTRIES,
+    select: { id: true, register: true, data: true, entryDate: true, supplements: { select: { kind: true, data: true, createdAt: true } } },
+  });
+  const defs = new Map<string, EntryRegister | null>();
+  const todo: { entry: (typeof entries)[number]; def: EntryRegister; workers: Record<string, unknown>[]; indexes: number[] }[] = [];
+  for (const e of entries) {
+    if (!defs.has(e.register)) defs.set(e.register, (await getEntryRegister(e.register)) ?? null);
+    const def = defs.get(e.register);
+    if (!def) continue;
+    const current = effectiveData(def, (e.data ?? {}) as RegisterData, e.supplements);
+    const workers = Array.isArray(current.workers) ? (current.workers as Record<string, unknown>[]) : [];
+    const paid = coolieSupplementPayments(e.supplements);
+    // Not paid yet, and gone (Out or Left for the day): coolies still inside are skipped
+    const stillInside = (w: Record<string, unknown> | undefined) => w?.final !== true && (w?.outTime === null || w?.outTime === undefined || w?.outTime === "");
+    const indexes = workers.map((_, i) => i).filter((i) => !paid.has(i) && !stillInside(workers[i]));
+    if (indexes.length) todo.push({ entry: e, def, workers, indexes });
+  }
+  const count = todo.reduce((n, x) => n + x.indexes.length, 0);
+  if (input?.preview || count === 0) return { success: true, count, records: todo.length };
+  const mode = typeof input?.mode === "string" ? input.mode : "";
+  if (!(BILL_PAY_MODES as readonly string[]).includes(mode)) return { error: "Mode: choose how it was paid" };
+  const note = cleanRemark(input?.remark);
+  if (note.length > 300) return { error: "Remark: at most 300 characters" };
+  const who = await recorderSnapshot(user);
+  try {
+    const res = await prisma.registerEntry.createMany({
+      data: todo.flatMap(({ entry, def, workers, indexes }) =>
+        indexes.map((i) => ({
+          register: def.key,
+          kind: PAYMENT_KIND,
+          parentId: entry.id,
+          entryDate: entry.entryDate,
+          data: {
+            group: "workers",
+            index: i,
+            no: workers[i]?.no ?? null,
+            list: coolieListOfRow(def.key, workers[i]),
+            amount: null,
+            mode,
+            remark: note || null,
+            date: istDateString(entry.entryDate),
+            all: true,
+          } as Prisma.InputJsonValue,
+          reason: note ? `Coolie paid (Mark all paid) - ${note}` : "Coolie paid (Mark all paid)",
+          // The same once-per-coolie token as a single payment: never paid twice
+          clientToken: `pay-${entry.id}-${i}`,
+          ...who,
+        }))
+      ),
+      skipDuplicates: true,
+    });
+    notifyLive(...new Set(todo.map((x) => `reg:${x.def.key}`)), "estate");
+    return { success: true, count: res.count, records: todo.length };
+  } catch (err: any) {
+    console.error("[payAllCoolies] failed:", err?.message);
+    return { error: "Could not save. Please try again." };
+  }
+}
+
+/**
+ * Civil Engineer: add or change the amount of coolies already marked paid (e.g. after "Mark all
+ * paid"). The payment stays as it was; each change is its own row (who / when), the newest counts.
+ */
+export async function setCoolieAmount(entryId: string, indexes: unknown, input: { amount?: unknown; remark?: unknown }) {
+  const user = await requireRole(...COOLIE_PAY_ROLES);
+  if (typeof entryId !== "string" || !/^[0-9a-f-]{36}$/i.test(entryId)) return { error: "Record not found" };
+  const raw = typeof input?.amount === "string" ? input.amount.replace(/[,\s₹]/g, "") : input?.amount;
+  const amount = Number(raw);
+  if (raw === undefined || raw === null || raw === "" || !Number.isInteger(amount) || amount <= 0 || amount > 10_000_000) return { error: "Amount: enter a valid amount" };
+  const note = cleanRemark(input?.remark);
+  if (note.length > 300) return { error: "Remark: at most 300 characters" };
+  try {
+    const res = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"register-entry:" + entryId}))`;
+      const original = await tx.registerEntry.findFirst({
+        where: { id: entryId, kind: "ORIGINAL" },
+        select: { id: true, register: true, data: true, entryDate: true, supplements: { select: { kind: true, data: true, createdAt: true } } },
+      });
+      if (!original || !COOLIE_BOOKS.includes(original.register) || !checkerBooks(user.role).includes(original.register)) return { error: "Record not found" };
+      if (!canEstateAct(user.role, original.register)) return { error: CE_ONLY_ERROR };
+      const def = await getEntryRegister(original.register, tx);
+      if (!def) return { error: "Unknown register" };
+      const current = effectiveData(def, original.data as RegisterData, original.supplements);
+      const workers = Array.isArray(current.workers) ? (current.workers as Record<string, unknown>[]) : [];
+      const picked = cleanIndexes(indexes, workers.length);
+      if (!picked) return { error: "Choose the coolies first" };
+      const paid = coolieSupplementPayments(original.supplements);
+      if (picked.some((i) => !paid.has(i))) return { error: "Mark these coolies paid first" };
+      const who = await recorderSnapshot(user);
+      const stamp = Date.now();
+      await tx.registerEntry.createMany({
+        data: picked.map((i) => ({
+          register: def.key,
+          kind: PAYMENT_EDIT_KIND,
+          parentId: original.id,
+          entryDate: original.entryDate,
+          data: { group: "workers", index: i, amount, remark: note || null } as Prisma.InputJsonValue,
+          reason: note ? `Coolie amount ₹${amount} - ${note}` : `Coolie amount ₹${amount}`,
+          clientToken: `payedit-${original.id}-${i}-${stamp}`,
+          ...who,
+        })),
+      });
+      return { success: true as const, register: def.key };
+    });
+    if ("success" in res) revalidateRegisters(res.register);
+    return res;
+  } catch (err: any) {
+    console.error("[setCoolieAmount] failed:", err?.message);
+    return { error: "Could not save. Please try again." };
+  }
+}
+
 export type CoolieDayRow = {
   entryId: string;
   /** The entry's day (YYYY-MM-DD, IST) */
@@ -3263,6 +3431,19 @@ export type CoolieDayRow = {
   /** The record has been verified */
   verified: boolean;
 };
+export type CoolieGroup = {
+  entryId: string;
+  date: string;
+  book: string;
+  contractor: string | null;
+  workFor: string | null;
+  work: string | null;
+  phone: string | null;
+  inTime: string | null;
+  outTime: string | null;
+  open: boolean;
+  verified: boolean;
+};
 export type CoolieDay =
   | {
       success: true;
@@ -3271,6 +3452,8 @@ export type CoolieDay =
       /** Per book: coolies that day and how many are paid */
       books: Record<string, { total: number; paid: number }>;
       rows: CoolieDayRow[];
+      /** One per record (a contractor's group): what the group came for (the list shows groups) */
+      groups: CoolieGroup[];
       /** True when the day had more entries than were read */
       cut: boolean;
     }
@@ -3308,6 +3491,7 @@ export async function getCoolieDay(dateParam?: string): Promise<CoolieDay> {
   const cut = rows.length > COOLIE_DAY_ENTRIES;
   const summary: Record<string, { total: number; paid: number }> = Object.fromEntries(books.map((k) => [k, { total: 0, paid: 0 }]));
   const out: CoolieDayRow[] = [];
+  const groups: CoolieGroup[] = [];
   for (const r of rows.slice(0, COOLIE_DAY_ENTRIES)) {
     const def = REGISTER_BY_KEY[r.register as RegisterKey];
     if (!def || !isEntryRegister(def)) continue;
@@ -3317,6 +3501,19 @@ export async function getCoolieDay(dateParam?: string): Promise<CoolieDay> {
     const open = !!pendingActions(def, current).next;
     const verified = r.supplements.some((s) => s.kind === "VERIFICATION");
     const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+    groups.push({
+      entryId: r.id,
+      date: istDateString(r.entryDate),
+      book: r.register,
+      contractor: text(current.contractorName),
+      workFor: mergedValueOf(r.register, current) || null,
+      work: text(current.workDetails),
+      phone: text(current.phone),
+      inTime: text(current.contractorIn),
+      outTime: text(current.contractorOut),
+      open,
+      verified,
+    });
     workers.forEach((w, i) => {
       const p = payments.get(i);
       summary[r.register].total++;
@@ -3340,7 +3537,7 @@ export async function getCoolieDay(dateParam?: string): Promise<CoolieDay> {
       });
     });
   }
-  return { success: true, date: dateStr, books: summary, rows: out, cut };
+  return { success: true, date: dateStr, books: summary, rows: out, groups, cut };
 }
 
 export type CoolieReminders = { success: true; unpaid: number; unverified: number; /** The book with most unverified entries */ unverifiedBook: string | null } | { error: string };

@@ -98,7 +98,7 @@ function clearAdminCaches() {
   invalidateProfileCache();
 }
 
-const CACHE_CLEARING_ROLES: string[] = ["ADMIN", "SECURITY", "FACULTY_ADMIN", "WARDEN", "DEAN", "DIRECTOR", "SECURITY_SUPERVISOR", "ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR"];
+const CACHE_CLEARING_ROLES: string[] = ["ADMIN", "SECURITY", "FACULTY_ADMIN", "WARDEN", "DEAN", "DIRECTOR", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR"];
 
 export async function invalidateAdminCaches() {
   // Exported from a "use server" module, so it is callable from the browser:
@@ -237,7 +237,7 @@ export async function createUser(formData: FormData) {
         email: data.email,
         phone: data.phone || null,
         // Faculty-type accounts keep their designation on the faculty record; the rest here
-        ...(["WARDEN", "SECURITY", "SECURITY_SUPERVISOR", "ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR", "ADMIN"].includes(data.role)
+        ...(["WARDEN", "SECURITY", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR", "ADMIN"].includes(data.role)
           ? { designation: data.designation?.trim() || null }
           : {}),
       },
@@ -1961,13 +1961,15 @@ export async function resetUserPassword(profileId: string, newPassword: string) 
  * with their password. Gate-tablet devices are not touched.
  */
 export async function signOutUserEverywhere(profileId: string) {
-  const user = await requireRole("ADMIN");
+  const user = await requireRole("ADMIN", "GUARD_SUPERVISOR");
   if (typeof profileId !== "string" || !profileId) return { error: "User not found" };
   if (!checkRateLimit(`sign-out-all:${user.id}`, { maxAttempts: 30, windowMs: 15 * 60_000 }).allowed) {
     return { error: "Too many sign-outs in a short time. Please wait a few minutes." };
   }
-  const target = await prisma.profile.findUnique({ where: { id: profileId }, select: { userId: true, name: true } });
+  const target = await prisma.profile.findUnique({ where: { id: profileId }, select: { userId: true, name: true, role: true } });
   if (!target) return { error: "User not found" };
+  // The Security Supervisor may only sign a guard out (never another role)
+  if (user.role === "GUARD_SUPERVISOR" && target.role !== "SECURITY") return { error: "You can only sign a security guard out." };
   if (target.userId === user.userId) return { error: "You cannot sign yourself out of all devices here. Use Log out." };
   try {
     if (!(await signOutEverywhere(target.userId, { name: user.name, role: "Administrator" }))) {
@@ -2204,7 +2206,7 @@ export async function setGuardActiveByHead(staffId: string, active: boolean, rea
   if (!mgr) return { error: "Only Head Security or the Main Admin can do this" };
   if (typeof staffId !== "string" || !/^[0-9a-f-]{36}$/i.test(staffId)) return { error: "Staff member not found" };
   const staff = await prisma.securityStaff.findFirst({
-    where: { id: staffId, profile: { role: "SECURITY" }, ...(mgr.isAdmin ? {} : { gateId: mgr.gateId ?? "none" }) },
+    where: { id: staffId, profile: { role: "SECURITY" }, ...(mgr.allGates ? {} : { gateId: mgr.gateId ?? "none" }) },
     select: { isHead: true, profile: { select: { id: true, name: true, active: true, role: true, userId: true } } },
   });
   if (!staff) return { error: "Staff member not found" };

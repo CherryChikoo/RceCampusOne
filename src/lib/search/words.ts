@@ -8,10 +8,14 @@
 /** "  Lohit   Charan " -> ["lohit", "charan"] (at most 6 words, each at most 40 letters) */
 export function searchWords(query: unknown): string[] {
   if (typeof query !== "string") return [];
-  return query
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
+  // Initials: "K.S.S. Joseph" -> "k s s joseph" (matches "K S S Joseph" and "K.S.S Joseph").
+  // Two passes: neighbouring initials share a dot (no lookbehind: older tablet browsers lack it)
+  const INITIAL = /(^|[\s.])([a-z\u0C00-\u0C7F])\.(?=[a-z\u0C00-\u0C7F\s]|$)/g;
+  let text = query.trim().toLowerCase();
+  text = text.replace(INITIAL, "$1$2 ").replace(INITIAL, "$1$2 ");
+  return text
+    // Commas / semicolons separate words too ("Kumar, Ravi")
+    .split(/[\s,;]+/)
     .map((w) => (/^\+91\d{6,}/.test(w) ? w.slice(3) : w)) // "+919876543210" -> "9876543210"
     .filter((w) => w && w !== "+91")
     .slice(0, 6)

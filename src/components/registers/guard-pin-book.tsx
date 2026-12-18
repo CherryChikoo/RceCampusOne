@@ -6,7 +6,7 @@
  * PINs are never shown or kept here. Updates live on the reg:GUARD_PINS ping.
  */
 import { useState } from "react";
-import { ChevronRight, KeyRound, Loader2, Phone, UserCheck, UserX } from "lucide-react";
+import { ChevronRight, KeyRound, Loader2, MonitorOff, Phone, UserCheck, UserX } from "lucide-react";
 import { Modal } from "@/components/ui/primitives";
 import { actionErrorMessage } from "@/lib/deployment";
 import { setGuardActiveByHead } from "@/server/actions/admin";
@@ -19,6 +19,7 @@ import { callGate } from "@/lib/gate-call";
 import { cn } from "@/lib/utils";
 import { formatInstant } from "./format";
 import { FactList } from "./record-layout";
+import { SignOutEverywhereDialog } from "@/components/users/sign-out-everywhere";
 import { GateTabletPanel, SetPinButton } from "./gate-tablet-panel";
 import { matchesEveryWord } from "@/lib/search/words";
 
@@ -29,6 +30,7 @@ type Book =
 
 type Guard = {
   id: string;
+  profileId?: string;
   name: string;
   hasPin: boolean;
   active: boolean;
@@ -44,7 +46,8 @@ type Guard = {
   addedAt?: string;
 };
 
-export function GuardPinBook() {
+/** canSignOut: the Security Supervisor can sign a guard out of every device (from the guard's details) */
+export function GuardPinBook({ canSignOut = false }: { canSignOut?: boolean } = {}) {
   const t = useT();
   const { data, error, loading, reload } = useGateData<Book>("guard-pin-book", () => callGate("getGuardPinBook", [], 15_000) as Promise<Book>, LIVE);
   const problem = error ?? (data && "error" in data ? data.error : null);
@@ -67,7 +70,7 @@ export function GuardPinBook() {
   return (
     <div className="space-y-5">
       <GateTabletPanel />
-      {shown && <GuardDetails guard={shown} history={book?.history ?? []} onClose={() => setShown(null)} />}
+      {shown && <GuardDetails guard={shown} history={book?.history ?? []} onClose={() => setShown(null)} canSignOut={canSignOut} />}
       {loading && !book && !problem ? (
         <div className="flex justify-center py-8">
           <Loader2 className="h-7 w-7 animate-spin text-orange-500" />
@@ -345,8 +348,9 @@ function GuardSwitchButton({ staffId, name, active, onDone }: { staffId: string;
 }
 
 /** A guard tapped: everything about them (and their PIN changes) */
-function GuardDetails({ guard: g, history, onClose }: { guard: Guard; history: { id: string; guard: string; by: string; at: string; remark: string }[]; onClose: () => void }) {
+function GuardDetails({ guard: g, history, onClose, canSignOut }: { guard: Guard; history: { id: string; guard: string; by: string; at: string; remark: string }[]; onClose: () => void; canSignOut?: boolean }) {
   const t = useT();
+  const [signOutId, setSignOutId] = useState<string | null>(null);
   const pins = history.filter((h) => h.guard.trim().toLowerCase() === g.name.trim().toLowerCase());
   return (
     <Modal open onClose={onClose} title={g.name} className="max-w-xl">
@@ -395,6 +399,19 @@ function GuardDetails({ guard: g, history, onClose }: { guard: Guard; history: {
               ))}
             </ul>
           </div>
+        )}
+        {canSignOut && g.profileId && (
+          <>
+            <button
+              type="button"
+              onClick={() => setSignOutId(g.profileId ?? null)}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-zinc-700 bg-white text-base font-bold text-zinc-100 transition-colors hover:bg-zinc-950 active:scale-[0.99]"
+            >
+              <MonitorOff className="h-5 w-5" aria-hidden="true" />
+              {t("Sign out of every device")}
+            </button>
+            <SignOutEverywhereDialog profileId={signOutId} name={g.name} onClose={() => setSignOutId(null)} />
+          </>
         )}
       </div>
     </Modal>

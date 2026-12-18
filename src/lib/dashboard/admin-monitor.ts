@@ -76,7 +76,7 @@ export async function getAdminMonitorCounts(todayStart: Date, todayEnd: Date) {
     facultyOnly: profiles((g) => g.role === "FACULTY"),
     hods: profiles((g) => g.role === "FACULTY_ADMIN"),
     deansDirectors: profiles((g) => g.role === "DEAN" || g.role === "DIRECTOR"),
-    supervisors: profiles((g) => g.role === "SECURITY_SUPERVISOR"),
+    supervisors: profiles((g) => g.role === "SECURITY_SUPERVISOR" || g.role === "GUARD_SUPERVISOR"),
     disabledAccounts: profiles((g) => !g.active),
     /** The one login type all disabled accounts belong to (the Disabled card opens that tab), else ALL */
     disabledRole: (() => {

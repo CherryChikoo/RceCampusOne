@@ -20,7 +20,7 @@ export async function getPersonPassHistory(params: {
   status?: "ALL" | "APPROVED" | "PENDING" | "REJECTED";
   page?: number;
 }) {
-  await requireRole("ADMIN", "DIRECTOR", "DEAN", "SECURITY_SUPERVISOR");
+  await requireRole("ADMIN", "DIRECTOR", "DEAN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR");
   const person = params?.person;
   let owner: Prisma.PermissionWhereInput;
   if (person?.kind === "student" && typeof person.id === "string" && person.id) {

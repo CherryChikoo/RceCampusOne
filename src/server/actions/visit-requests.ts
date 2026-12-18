@@ -276,7 +276,7 @@ export async function rejectArrival(id: string, reason: string): Promise<{ succe
 
 /** Photo taken at check-in, for a Visitors Book visitor or Admission Book record made from one. */
 export async function getCheckInPhotoUrl(recordId: string): Promise<string | null> {
-  await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR");
+  await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR");
   if (typeof recordId !== "string" || !UUID_RE.test(recordId)) return null;
   const r = await prisma.visitRequest.findFirst({
     where: { OR: [{ registerEntryId: recordId }, { outsiderId: recordId }] },

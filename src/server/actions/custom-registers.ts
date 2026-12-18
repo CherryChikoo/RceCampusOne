@@ -90,7 +90,7 @@ export type CustomRegisterInput = z.input<typeof registerSchema>;
 /** Main Admin or a Security Supervisor (Head Security fills registers in, but doesn't design them) */
 async function requireBuilder(): Promise<AuthUser> {
   const user = await getAuthUser();
-  if (!user || (user.role !== "ADMIN" && user.role !== "SECURITY_SUPERVISOR")) {
+  if (!user || (user.role !== "ADMIN" && user.role !== "SECURITY_SUPERVISOR" && user.role !== "GUARD_SUPERVISOR")) {
     throw new Error("Only the Main Admin or a Security Supervisor can create or change registers.");
   }
   return user;

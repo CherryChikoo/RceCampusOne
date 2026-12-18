@@ -24,7 +24,8 @@ const ROLE_TITLE: Record<string, string> = {
   DIRECTOR: "Director",
   WARDEN: "Warden",
   ADMIN: "Administration",
-  SECURITY_SUPERVISOR: "Security Supervisor",
+  SECURITY_SUPERVISOR: "Campus Supervisor",
+  GUARD_SUPERVISOR: "Security Supervisor",
   ESTATE_MANAGER: "Estate Manager",
   CIVIL_ENGINEER: "Civil Engineer",
   CIVIL_SUPERVISOR: "Civil Supervisor",
@@ -34,7 +35,7 @@ export type VisitHostOption = { id: string; name: string; title: string; departm
 
 /** Faculty / staff a visitor can come to meet (Security's "Meeting" picker). */
 export async function getVisitHostOptions(): Promise<VisitHostOption[]> {
-  await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR");
+  await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR");
   const people = await prisma.profile.findMany({
     // Admin accounts are never picked to be met
     where: { active: true, role: { in: [...PICK_ROLES] } },

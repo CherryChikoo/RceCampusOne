@@ -96,7 +96,7 @@ export function SupervisorVehiclesView() {
             aria-selected={tab === key}
             onClick={() => setTab(key)}
             className={cn(
-              "flex h-14 items-center justify-center gap-2 rounded-2xl px-3 text-lg font-semibold transition-colors",
+              "flex h-14 min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-2 text-base font-semibold transition-colors min-[400px]:text-lg",
               tab === key ? GRADIENT : "text-zinc-400 hover:text-zinc-100"
             )}
           >
@@ -234,16 +234,23 @@ export function SupervisorVehiclesView() {
                     <div role="button" tabIndex={0} onClick={() => setOpenRecord(row)} onKeyDown={(e) => openOnKey(e, () => setOpenRecord(row))} className="flex w-full cursor-pointer items-center gap-3 p-4 text-left sm:px-5">
                       <VehicleThumb photo={row.photo} small />
                       <span className="min-w-0 flex-1">
-                        <span className="block break-words text-xl font-semibold leading-snug text-zinc-100">{name(row)}</span>
+                        <span className="block break-words text-lg font-semibold leading-snug text-zinc-100">{name(row)}</span>
                         <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                           <PayChip st={st} />
                         </span>
                       </span>
-                      <span className="shrink-0 text-right">
-                        <span className="block text-2xl font-semibold tabular-nums leading-tight text-zinc-100">{st.started ? dur(t, st.workMs) : "—"}</span>
-                        <span className="mt-0.5 block text-base font-medium tabular-nums text-zinc-500">{st.started ? `${clock(st.startedAt)} – ${clock(st.endAt ?? st.startedAt)}` : t("Not started")}</span>
-                      </span>
                       <ChevronRight className="h-6 w-6 shrink-0 text-orange-500" aria-hidden="true" />
+                    </div>
+                    {/* Worked | Time: two equal boxes across the card (nothing squeezed beside the name) */}
+                    <div className="-mt-1 grid grid-cols-2 gap-2 px-4 pb-4 sm:px-5">
+                      <span className="min-w-0 rounded-xl border border-zinc-700 bg-white px-3 py-2">
+                        <span className="block text-[12px] font-medium text-zinc-500">{t("Worked")}</span>
+                        <span className={cn("mt-0.5 block truncate text-lg font-semibold tabular-nums leading-tight", st.started ? "text-zinc-100" : "text-zinc-500")}>{st.started ? dur(t, st.workMs) : "—"}</span>
+                      </span>
+                      <span className="min-w-0 rounded-xl border border-zinc-700 bg-white px-3 py-2">
+                        <span className="block text-[12px] font-medium text-zinc-500">{t("Time")}</span>
+                        <span className={cn("mt-0.5 block truncate text-[15px] font-semibold tabular-nums leading-tight", st.started ? "text-zinc-100" : "text-zinc-500")}>{st.started ? `${clock(st.startedAt)} – ${clock(st.endAt ?? st.startedAt)}` : t("Not started")}</span>
+                      </span>
                     </div>
                     {/* What is left to do, set apart below a line */}
                     {hasActions && (
@@ -347,7 +354,7 @@ function PayChip({ st }: { st: VehicleState }) {
     ? [t("Photo due for hour {n}", { n: st.missing[0] }), "bg-red-500/10 text-red-600"]
     : [t("Not paid"), "bg-amber-500/15 text-amber-800"];
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[15px] font-semibold", tone)}>
+    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm font-semibold", tone)}>
       {st.paid && <BadgeCheck className="h-4 w-4" aria-hidden="true" />}
       {text}
     </span>

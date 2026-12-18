@@ -14,6 +14,7 @@ import { getRegisterAccess } from "./access";
 import { MAX_CODE_TRIES, canOverrideVisitExit } from "@/lib/visits/passes";
 import { getEntryRegister } from "./catalog";
 import { hasInsideChoice } from "./inside-choice";
+import { WORK_FOR_SEP } from "./work-for-groups";
 import { MERGED_VIEWS, WORK_FOR_MAX, bookKeysOf, isMergedKey, pendingActions, type EntryRegister, type MergedKey } from "./definitions";
 import { effectiveData, type RegisterData } from "./validate";
 import { istDateString, istDayRangeFromParam, parseDateParam, parsePageParam } from "@/lib/time/ist";
@@ -23,7 +24,7 @@ export const REGISTER_PAGE_SIZE = 10;
 const PAGE_SIZE = REGISTER_PAGE_SIZE;
 
 /** Roles that can open the registers */
-export const REGISTER_VIEW_ROLES = ["SECURITY", "ADMIN", "SECURITY_SUPERVISOR", "ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR"] as const;
+export const REGISTER_VIEW_ROLES = ["SECURITY", "ADMIN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR"] as const;
 
 /** IST day range for a "YYYY-MM-DD" filter; null for "all" (no date filter). */
 export function registerDayFilter(date?: string | null) {
@@ -122,8 +123,16 @@ export async function queryRegisterEntries(user: AuthUser, params: RegisterListP
   const found = await booksOfList(user, params?.register);
   if ("error" in found) return { error: found.error };
   const { def, merged, books } = found;
-  const workFor = merged && typeof params.workFor === "string" ? params.workFor.trim().slice(0, WORK_FOR_MAX) : "";
-  const workForFilter = workFor && workFor !== "all" ? workForWhere(merged!, workFor) : null;
+  // One value, or a group of spellings of the same place (joined by new lines): records with any of them
+  const workForValues =
+    merged && typeof params.workFor === "string"
+      ? [...new Set(params.workFor.split(WORK_FOR_SEP).map((v) => v.trim().slice(0, WORK_FOR_MAX)).filter((v) => v && v !== "all"))].slice(0, 40)
+      : [];
+  const workForFilter = !workForValues.length
+    ? null
+    : workForValues.length === 1
+    ? workForWhere(merged!, workForValues[0])
+    : { OR: workForValues.map((v) => workForWhere(merged!, v)) };
 
   const page = parsePageParam(String(params.page ?? 1));
   const range = registerDayFilter(params.date);
@@ -150,9 +159,9 @@ export async function queryRegisterEntries(user: AuthUser, params: RegisterListP
   const dateWhere: Prisma.RegisterEntryWhereInput | null = range ? { entryDate: { gte: range.start, lt: range.end } } : null;
   const qWhere: Prisma.RegisterEntryWhereInput | null = q
     ? everyWord(q, (w) => [
-        { searchText: { contains: w } },
+        { searchText: { contains: w, mode: "insensitive" as const } },
         { recordedByName: { contains: w, mode: "insensitive" as const } },
-        { supplements: { some: { kind: "CORRECTION" as const, searchText: { contains: w } } } },
+        { supplements: { some: { kind: "CORRECTION" as const, searchText: { contains: w, mode: "insensitive" as const } } } },
       ])
     : null;
   // One record by its id (opened from the Bills / Coolie payments lists): no day / search filters

@@ -10,7 +10,7 @@ export default async function SupervisorLayout({ children }: { children: React.R
   const cookieStore = await cookies();
   const isCollapsed = cookieStore.get("gatepass_sidebar_collapsed")?.value === "true";
 
-  const [user, roleTitle] = await Promise.all([requireRole("SECURITY_SUPERVISOR"), getMyRoleLine()]);
+  const [user, roleTitle] = await Promise.all([requireRole("SECURITY_SUPERVISOR", "GUARD_SUPERVISOR"), getMyRoleLine()]);
   // Under "Gate Pass": their designation / role (e.g. "Head of Department · CSE")
 
   return (

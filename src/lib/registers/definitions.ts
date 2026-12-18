@@ -1,3 +1,4 @@
+import { isSirosWords, workForWords } from "./work-for-groups";
 /**
  * The 19 Security registers.
  *
@@ -464,8 +465,8 @@ export function mergedKeyOfBook(book: string): MergedKey | null {
 export function cleanMergedValue(view: MergedKey, raw: unknown): { value: string } | { error: string } {
   const { values, typed } = view_(view);
   const v = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ") : "";
-  // "Siros" (the short name) is the same as "Siros Venture"
-  const alias = typed && /^siros( ?venture)?$/i.test(v) ? values[0] : null;
+  // "Siros" (the short name), or Siros written in Telugu ("శిరోష్"), is the same as "Siros Venture"
+  const alias = typed && (/^siros( ?venture)?$/i.test(v) || (view === "COOLIES" || view === "STOCK" ? isSirosWords(workForWords(v)) : false)) ? values[0] : null;
   const known = alias ?? values.find((x) => x.toLowerCase() === v.toLowerCase());
   if (known) return { value: known };
   if (!typed) return { error: `Choose ${values[0]} or ${values[1]}` };

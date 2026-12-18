@@ -62,7 +62,7 @@ function toPerson(r: { id: string; data: unknown }): SirosPerson | null {
 
 /** Everyone registered (coolies and contractors), by number. */
 export async function listSirosPeople() {
-  await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR", "ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR");
+  await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR");
   const rows = await prisma.registerEntry.findMany({
     where: { register: PEOPLE_KEY, kind: "ORIGINAL" },
     orderBy: { createdAt: "asc" },
@@ -75,7 +75,7 @@ export async function listSirosPeople() {
 
 /** Who is inside now (on Siros entries not yet marked Out): small, refreshed after each save / Out. */
 export async function getSirosInside() {
-  await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR", "ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR");
+  await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR");
   return { success: true, inside: await sirosInside() };
 }
 
@@ -206,7 +206,7 @@ export async function updateSirosPerson(input: { no: number; list?: string; name
 
 /** One coolie / contractor by number: photo, details, who registered them and when, and whether inside now. */
 export async function getSirosPersonDetails(no: number, _list?: string) {
-  await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR", "ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR");
+  await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "ESTATE_MANAGER", "CIVIL_ENGINEER", "CIVIL_SUPERVISOR");
   const n = Math.floor(Number(no));
   if (!Number.isFinite(n) || n < 1) return { error: "Not found" };
   const row = await prisma.registerEntry.findUnique({

@@ -1,5 +1,5 @@
 "use client";
-import { Collapse, LiteFold } from "@/components/ui/collapse";
+import { LiteFold, useLiteReveal } from "@/components/ui/collapse";
 import { Banner } from "@/components/ui/banner";
 import { actionErrorMessage } from "@/lib/deployment";
 
@@ -30,6 +30,24 @@ import { liftToTop, rememberScroll } from "@/lib/ui/scroll-top";
 /** A row's details: fade in on open, fade out on close */
 function RowReveal({ open, children }: { open: boolean; children: () => React.ReactNode }) {
   return <LiteFold open={open}>{children}</LiteFold>;
+}
+
+/**
+ * Table row details: drawn only while open, and only opacity / transform move (no height change,
+ * so the table is never re-laid-out frame by frame).
+ */
+function DetailRow({ open, colSpan, children }: { open: boolean; colSpan: number; children: () => React.ReactNode }) {
+  const { shown, cls } = useLiteReveal(open);
+  if (!shown) return null;
+  return (
+    <tr>
+      <td colSpan={colSpan} className="p-0">
+        <div className={`${cls} motion-reduce:animate-none`}>
+          <div className="rounded-b-2xl bg-zinc-950/70 px-5 pb-5 pt-2">{children()}</div>
+        </div>
+      </td>
+    </tr>
+  );
 }
 
 function TapRow({ head, details, lead }: { head: React.ReactNode; details: () => React.ReactNode; lead?: React.ReactNode }) {
@@ -109,6 +127,7 @@ import { useDebounced } from "@/hooks/use-paged-list";
 import { TableFade } from "@/components/ui/table-fade";
 import { DEPARTMENTS } from "@/lib/constants";
 import { Rows3, House, UserCheck, SlidersHorizontal, LogOut } from "lucide-react";
+import { RoleFilter } from "./role-filter";
 import { IconBadge } from "@/components/ui/icon-badge";
 
 interface Props {
@@ -359,7 +378,7 @@ export function UserManagementClient({
     setAssigning(false);
   }
 
-  const ROLES = ["STUDENT", "FACULTY", "FACULTY_ADMIN", "DIRECTOR", "DEAN", "WARDEN", "SECURITY", "SECURITY_SUPERVISOR", "ESTATE_MANAGER", ...(CIVIL_ENGINEER_LIVE ? ["CIVIL_ENGINEER"] : []), ...(CIVIL_SUPERVISOR_LIVE ? ["CIVIL_SUPERVISOR"] : []), "RECEPTION", "ADMIN"];
+  const ROLES = ["STUDENT", "FACULTY", "FACULTY_ADMIN", "DIRECTOR", "DEAN", "WARDEN", "SECURITY", "GUARD_SUPERVISOR", "SECURITY_SUPERVISOR", "ESTATE_MANAGER", ...(CIVIL_ENGINEER_LIVE ? ["CIVIL_ENGINEER"] : []), ...(CIVIL_SUPERVISOR_LIVE ? ["CIVIL_SUPERVISOR"] : []), "RECEPTION", "ADMIN"];
 
   // Saved / failed: a floating notice at the top (seen wherever the page is scrolled)
   useEffect(() => {
@@ -392,7 +411,7 @@ export function UserManagementClient({
   const pageIds: string[] = filteredUsers.filter(canTick).map((u: any) => u.id);
   const pageTicked = pageIds.filter((id) => selection.has(id)).length;
   const bulkGroupLabel = (() => {
-    const tabName: Record<string, string> = { FACULTY_ADMIN: "HODs", SECURITY_SUPERVISOR: "Security supervisors", ESTATE_MANAGER: "Estate managers", CIVIL_ENGINEER: "Civil engineers", CIVIL_SUPERVISOR: "Civil supervisors" };
+    const tabName: Record<string, string> = { FACULTY_ADMIN: "HODs", SECURITY_SUPERVISOR: "Campus supervisors", GUARD_SUPERVISOR: "Security supervisors", ESTATE_MANAGER: "Estate managers", CIVIL_ENGINEER: "Civil engineers", CIVIL_SUPERVISOR: "Civil supervisors" };
     const f = filters;
     const parts = [
       role === "ALL" ? "" : tabName[role] ?? `${role.charAt(0)}${role.slice(1).toLowerCase()}s`,
@@ -423,7 +442,7 @@ export function UserManagementClient({
 
   // ── Shared visual helpers (markup only) ─────────────────────
   const sectionLabelCls = "flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-zinc-500";
-  const tileLabelCls = "flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#b4412c]";
+  const tileLabelCls = "flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#b4412c]";
 
   function initials(name: string) {
     return name.split(" ").map((n: string) => n[0]).slice(0, 2).join("").toUpperCase();
@@ -547,29 +566,29 @@ export function UserManagementClient({
         <div className="space-y-4">
           {/* Detail tiles */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-            <div className="rounded-2xl border border-zinc-800 bg-white p-4 space-y-2 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+            <div className="rounded-2xl border border-zinc-800 bg-white p-4 space-y-1.5 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
               <span className={tileLabelCls}>
                 <GraduationCap className="h-3.5 w-3.5 text-orange-400" />
                 Academic Cohort
               </span>
-              <p className="text-base font-semibold text-zinc-100 break-words">
+              <p className="text-[15px] font-semibold leading-snug text-zinc-100 break-words">
                 {u.student?.department || "General Department"}
               </p>
-              <p className="text-sm font-medium text-zinc-400">
+              <p className="text-[13px] text-zinc-500">
                 {u.student?.year ? studyLabel(u.student.year, null) : "Year N/A"}
                 {u.student?.section ? ` • Section ${u.student.section}` : ""}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-zinc-800 bg-white p-4 space-y-2 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+            <div className="rounded-2xl border border-zinc-800 bg-white p-4 space-y-1.5 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
               <span className={tileLabelCls}>
                 <Building2 className="h-3.5 w-3.5 text-orange-400" />
                 Residency & Hostel
               </span>
-              <p className="text-base font-semibold text-zinc-100">
+              <p className="text-[15px] font-semibold leading-snug text-zinc-100">
                 {u.student?.studentType === "HOSTELLER" ? "Hosteller" : "Day Scholar"}
               </p>
-              <p className="text-sm font-medium text-zinc-400">
+              <p className="text-[13px] text-zinc-500">
                 {u.student?.studentType === "HOSTELLER" ? (
                   <>
                     {u.student?.hostelBlock ? `Block: ${u.student.hostelBlock}` : "Block not assigned"}
@@ -581,44 +600,40 @@ export function UserManagementClient({
               </p>
             </div>
 
-            <div className="rounded-2xl border border-zinc-800 bg-white p-4 space-y-2 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+            <div className="rounded-2xl border border-zinc-800 bg-white p-4 space-y-1.5 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
               <span className={tileLabelCls}>
                 <Users className="h-3.5 w-3.5 text-orange-400" />
                 Assigned Mentors
               </span>
-              <div className="space-y-1 text-[15px]">
-                <p className="text-zinc-300">
-                  <span className="text-zinc-400">Mentors: </span>
-                  {mentorNames(u.student) ? (
-                    <span className="font-medium text-zinc-100">{mentorNames(u.student)}</span>
-                  ) : (
-                    <span className="text-zinc-600 italic">Unassigned</span>
-                  )}
+              {/* The names as the value (the heading already says what they are); the warden under them */}
+              {mentorNames(u.student) ? (
+                <p className="text-[15px] font-semibold leading-snug text-zinc-100 break-words">{mentorNames(u.student)}</p>
+              ) : (
+                <p className="text-[15px] font-semibold leading-snug text-zinc-500">Not assigned</p>
+              )}
+              {u.student?.studentType === "HOSTELLER" && (
+                <p className="text-[13px] text-zinc-500 break-words">
+                  Warden: {u.student?.warden?.profile?.name || "Not assigned"}
                 </p>
-                {u.student?.studentType === "HOSTELLER" && (
-                  <p className="text-zinc-300">
-                    <span className="text-zinc-400">Warden: </span>
-                    {u.student?.warden?.profile?.name ? (
-                      <span className="font-medium text-zinc-100">{u.student.warden.profile.name}</span>
-                    ) : (
-                      <span className="text-zinc-600 italic">Unassigned</span>
-                    )}
-                  </p>
-                )}
-              </div>
+              )}
             </div>
 
-            <div className="rounded-2xl border border-zinc-800 bg-white p-4 space-y-2 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+            <div className="rounded-2xl border border-zinc-800 bg-white p-4 space-y-1.5 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
               <span className={tileLabelCls}>
                 <Shield className="h-3.5 w-3.5 text-orange-400" />
                 Campus & Account
               </span>
-              <div className="flex items-center gap-2 pt-0.5">
-                <Badge variant={u.active ? "success" : "danger"}>
-                  {u.active ? "Active" : "Disabled"}
-                </Badge>
-              </div>
+              {/* Same shape as the other tiles: the state as the value, when it was added under it */}
+              <p className={cn("flex items-center gap-2 text-[15px] font-semibold leading-snug", u.active ? "text-emerald-700" : "text-red-600")}>
+                <span className={cn("h-2 w-2 rounded-full", u.active ? "bg-emerald-500" : "bg-red-500")} aria-hidden="true" />
+                {u.active ? "Active" : "Disabled"}
+              </p>
               {!u.active && <DisabledNote profileId={u.id} info={u.disabledInfo} />}
+              {u.createdAt && (
+                <p className="text-[13px] text-zinc-500">
+                  Added {new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(u.createdAt))}
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -628,12 +643,12 @@ export function UserManagementClient({
     // Every staff role: the same detail tiles (some roles had nothing to show — only a border)
     const roleName: Record<string, string> = {
       FACULTY: "Faculty", FACULTY_ADMIN: "Head of Department", DIRECTOR: "Director", DEAN: "Dean", WARDEN: "Warden",
-      SECURITY: "Security", SECURITY_SUPERVISOR: "Security Supervisor", ESTATE_MANAGER: "Estate Manager",
+      SECURITY: "Security", SECURITY_SUPERVISOR: "Campus Supervisor", GUARD_SUPERVISOR: "Security Supervisor", ESTATE_MANAGER: "Estate Manager",
       CIVIL_ENGINEER: "Civil Engineer", CIVIL_SUPERVISOR: "Civil Supervisor", RECEPTION: "Reception", ADMIN: "Admin",
     };
     const designation = u.designation || u.faculty?.designation || roleName[u.role] || u.role;
     const joined = u.createdAt ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(u.createdAt)) : "—";
-    const tile = "rounded-2xl border border-zinc-800 bg-white p-4 space-y-2 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]";
+    const tile = "rounded-2xl border border-zinc-800 bg-white p-4 space-y-1.5 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]";
     return (
       <div className="space-y-3 min-w-0">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -642,31 +657,31 @@ export function UserManagementClient({
               <Briefcase className="h-3.5 w-3.5 text-orange-400" />
               Role
             </span>
-            <p className="text-base font-semibold text-zinc-100 break-words">{designation}</p>
-            <p className="text-sm font-medium text-zinc-400">{roleName[u.role] || u.role}</p>
+            <p className="text-[15px] font-semibold leading-snug text-zinc-100 break-words">{designation}</p>
+            {(roleName[u.role] || u.role) !== designation && <p className="text-[13px] text-zinc-500">{roleName[u.role] || u.role}</p>}
           </div>
           <div className={tile}>
             <span className={tileLabelCls}>
               <Mail className="h-3.5 w-3.5 text-orange-400" />
               Email
             </span>
-            <p className="text-base font-semibold text-zinc-100 break-all">{u.email || "—"}</p>
+            <p className="text-[15px] font-semibold leading-snug text-zinc-100 break-all">{u.email || "—"}</p>
           </div>
           <div className={tile}>
             <span className={tileLabelCls}>
               <Phone className="h-3.5 w-3.5 text-orange-400" />
               Phone
             </span>
-            <p className="text-base font-semibold text-zinc-100">{u.phone || "Not added"}</p>
+            <p className="text-[15px] font-semibold leading-snug text-zinc-100">{u.phone || "Not added"}</p>
           </div>
           <div className={tile}>
             <span className={tileLabelCls}>
               <CalendarDays className="h-3.5 w-3.5 text-orange-400" />
               Account
             </span>
-            <p className="text-base font-semibold text-zinc-100">{u.active ? "Active" : "Disabled"}</p>
+            <p className="text-[15px] font-semibold leading-snug text-zinc-100">{u.active ? "Active" : "Disabled"}</p>
             {!u.active && <DisabledNote profileId={u.id} info={u.disabledInfo} />}
-            <p className="text-sm font-medium text-zinc-400">Added {joined}</p>
+            <p className="text-[13px] text-zinc-500">Added {joined}</p>
           </div>
         </div>
           {(role === "FACULTY" || role === "FACULTY_ADMIN") && u.faculty && (
@@ -756,33 +771,13 @@ export function UserManagementClient({
               className="h-11 w-full rounded-full border border-zinc-800 bg-zinc-900 pl-10 pr-4 text-base [&::-webkit-search-cancel-button]:hidden sm:h-10 sm:text-sm text-zinc-100 placeholder:text-zinc-500 outline-none transition-colors hover:border-zinc-700 focus:border-orange-500/50 focus:ring-4 focus:ring-orange-500/10"
             />
           </div>
-          {/* Phone: one line to swipe; tablet and up: every type visible, wrapping */}
-          <div className="-mx-3 -my-1.5 flex min-w-0 gap-2 overflow-x-auto px-3 py-1.5 scrollbar-none sm:mx-0 sm:my-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:py-0" role="tablist" aria-label="Filter users by role">
-            {ROLES.map((tabRole) => {
-              // The tapped tab is the chosen one at once; its list (usually fetched on hover) fades in below
-              const warm = () =>
-                prefetchGateData(usersKey(tabRole, 1), () => callGate("getUsers", [1, USERS_PAGE_SIZE, tabRole], 30_000), []);
-              return (
-                <button
-                  key={tabRole}
-                  type="button"
-                  role="tab"
-                  aria-selected={role === tabRole}
-                  onPointerEnter={warm}
-                  onPointerDown={warm}
-                  onFocus={warm}
-                  onClick={() => handleRoleFilter(tabRole)}
-                  className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap capitalize transition-[background-color,border-color,color] duration-150 ${
-                    role === tabRole
-                      ? "border border-transparent bg-gradient-to-b bg-origin-border from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_10px_20px_-12px_rgba(207,62,37,0.7)]"
-                      : "border border-zinc-800 bg-white text-zinc-300 hover:border-orange-500/40 hover:text-orange-600"
-                  }`}
-                >
-                  {tabRole === "FACULTY" ? "Faculty" : tabRole === "FACULTY_ADMIN" ? "HOD" : tabRole === "SECURITY" ? "Security" : tabRole === "SECURITY_SUPERVISOR" ? "Security Supervisors" : tabRole === "ESTATE_MANAGER" ? "Estate Manager" : tabRole === "CIVIL_ENGINEER" ? "Civil Engineers" : tabRole === "CIVIL_SUPERVISOR" ? "Civil Supervisors" : tabRole === "RECEPTION" ? "Reception" : tabRole === "DIRECTOR" ? "Director" : tabRole === "DEAN" ? "Dean" : `${tabRole.toLowerCase()}s`}
-                </button>
-              );
-            })}
-          </div>
+          {/* Login types in groups: all visible on laptops; group → type on phones and tablets */}
+          <RoleFilter
+            roles={ROLES}
+            value={role}
+            onChange={handleRoleFilter}
+            onWarm={(tabRole) => prefetchGateData(usersKey(tabRole, 1), () => callGate("getUsers", [1, USERS_PAGE_SIZE, tabRole], 30_000), [])}
+          />
 
           {/* Phone: a Filters button (how many are on) and the count */}
           <div className="flex items-center gap-2 sm:hidden">
@@ -907,7 +902,7 @@ export function UserManagementClient({
                     <span className="mr-2.5 flex items-center">{renderPageTick(roleUsers.filter(canTick).map((u: any) => u.id))}</span>
                   )}
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-orange-400">
-                    {role === "FACULTY" ? "FACULTY" : role === "FACULTY_ADMIN" ? "HOD (HEAD OF DEPARTMENT)" : role === "SECURITY" ? "SECURITY" : role === "SECURITY_SUPERVISOR" ? "SECURITY SUPERVISOR" : role === "ESTATE_MANAGER" ? "ESTATE MANAGER" : role === "CIVIL_ENGINEER" ? "CIVIL ENGINEERS" : role === "CIVIL_SUPERVISOR" ? "CIVIL SUPERVISORS" : role === "RECEPTION" ? "RECEPTION" : role === "DIRECTOR" ? "DIRECTOR" : role === "DEAN" ? "DEAN" : `${role}S`}
+                    {role === "FACULTY" ? "FACULTY" : role === "FACULTY_ADMIN" ? "HOD (HEAD OF DEPARTMENT)" : role === "SECURITY" ? "SECURITY" : role === "SECURITY_SUPERVISOR" ? "CAMPUS SUPERVISOR" : role === "GUARD_SUPERVISOR" ? "SECURITY SUPERVISOR" : role === "ESTATE_MANAGER" ? "ESTATE MANAGER" : role === "CIVIL_ENGINEER" ? "CIVIL ENGINEERS" : role === "CIVIL_SUPERVISOR" ? "CIVIL SUPERVISORS" : role === "RECEPTION" ? "RECEPTION" : role === "DIRECTOR" ? "DIRECTOR" : role === "DEAN" ? "DEAN" : `${role}S`}
                   </h2>
                 </div>
 
@@ -1060,18 +1055,10 @@ export function UserManagementClient({
                               </td>
                             </tr>
 
-                            {/* Always here: the details slide open and closed smoothly */}
-                            <tr aria-hidden={!isExpanded}>
-                                <td colSpan={role === "STUDENT" ? 5 : 6} className="p-0">
-                                  <Collapse open={isExpanded} lite>
-                                    <div className="pb-3">
-                                  <div className="rounded-b-2xl bg-zinc-950/70 px-4 pb-5 pt-1 sm:px-5">
-                                    {renderExpanded(u, role)}
-                                  </div>
-                                    </div>
-                                  </Collapse>
-                                </td>
-                            </tr>
+                            {/* Built only while open; fades in and out (no height animation) */}
+                            <DetailRow open={isExpanded} colSpan={role === "STUDENT" ? 5 : 6}>
+                              {() => renderExpanded(u, role)}
+                            </DetailRow>
                           </React.Fragment>
                         );
                       })}

@@ -48,7 +48,7 @@ const attendanceDef = () => REGISTER_BY_KEY[ATTENDANCE as keyof typeof REGISTER_
  * Admin take attendance; the Supervisor views; other Security can't see it).
  */
 async function access() {
-  const user = await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR");
+  const user = await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR");
   const me =
     user.role === "SECURITY"
       ? await prisma.securityStaff.findUnique({
@@ -59,8 +59,8 @@ async function access() {
   const isHead = !!me?.isHead;
   return {
     user,
-    canView: user.role === "ADMIN" || user.role === "SECURITY_SUPERVISOR" || isHead,
-    canMark: user.role === "ADMIN" || isHead,
+    canView: user.role === "ADMIN" || user.role === "SECURITY_SUPERVISOR" || user.role === "GUARD_SUPERVISOR" || isHead,
+    canMark: user.role === "ADMIN" || user.role === "GUARD_SUPERVISOR" || isHead,
     who: {
       recordedById: user.profileId,
       recordedByName: user.name,

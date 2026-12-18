@@ -3,6 +3,8 @@
  * entry, saved by the Civil Engineer. Pure helpers, safe for the browser.
  */
 export const PAYMENT_KIND = "PAYMENT";
+/** A later change of a paid coolie's amount (the payment itself stays; the newest change counts) */
+export const PAYMENT_EDIT_KIND = "PAYMENT_EDIT";
 
 export type CooliePayment = {
   index: number;
@@ -13,6 +15,8 @@ export type CooliePayment = {
   date: string;
   by: string;
   at: string;
+  /** The amount was changed after paying (who changed it last) */
+  amountBy?: string;
 };
 
 type Supp = { kind: string; data: unknown; createdAt: Date | string; recordedByName?: string | null };
@@ -36,6 +40,17 @@ export function coolieSupplementPayments(supplements: Supp[]): Map<number, Cooli
       by: s.recordedByName ?? "",
       at: new Date(s.createdAt).toISOString(),
     });
+  }
+  // Amounts added / changed later ("Mark all paid" first, amounts afterwards): the newest change counts
+  const edits = supplements
+    .filter((s) => s.kind === PAYMENT_EDIT_KIND)
+    .sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
+  for (const s of edits) {
+    const d = (s.data ?? {}) as Record<string, unknown>;
+    const p = out.get(Number(d.index));
+    if (!p || d.group !== "workers" || typeof d.amount !== "number") continue;
+    p.amount = d.amount;
+    p.amountBy = s.recordedByName ?? "";
   }
   return out;
 }

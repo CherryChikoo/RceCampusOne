@@ -14,7 +14,7 @@ import { BILL_PAY_MODES } from "@/lib/registers/definitions";
 import { cn } from "@/lib/utils";
 import { registerMessage } from "./localize";
 
-export type CoolieForm = "out" | "in" | "final" | "pay" | null;
+export type CoolieForm = "out" | "in" | "final" | "pay" | "amount" | null;
 export type CoolieKind = Exclude<CoolieForm, null>;
 
 /** Whole numbers only: digits as typed, nothing else */
@@ -25,7 +25,7 @@ const GRADIENT = "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow
 const OUT_BTN = "bg-amber-700 text-white shadow-sm hover:bg-amber-800";
 const IN_BTN = "bg-emerald-700 text-white shadow-sm hover:bg-emerald-800";
 const FINAL_BTN = "bg-rose-700 text-white shadow-sm hover:bg-rose-800";
-const OUTLINE = "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50";
+const OUTLINE = "border border-zinc-700 bg-white text-zinc-200 hover:bg-zinc-950";
 const BOX = "field-box flex h-12 w-full rounded-2xl border-[1.5px] border-zinc-300 bg-zinc-50 px-4 text-base text-zinc-100 outline-none";
 
 /** "14:05" → "2:05 PM" */
@@ -82,7 +82,15 @@ function TripLine({ r, big }: { r: CoolieRowInfo; big: boolean }) {
 export function StatusPill({ r, big = false }: { r: Pick<CoolieRowInfo, "outTime" | "final">; big?: boolean }) {
   const t = useT();
   const size = big ? "px-3 py-1.5 text-base" : "px-2.5 py-1 text-[13px]";
-  if (r.final) return <span className={cn("inline-flex items-center whitespace-nowrap rounded-full bg-slate-700 font-semibold text-white", size)}>{t("Left for the day")}</span>;
+  if (r.final)
+    return big ? (
+      <span className={cn("inline-flex items-center whitespace-nowrap rounded-full bg-slate-700 font-semibold text-white", size)}>{t("Left for the day")}</span>
+    ) : (
+      <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-rose-600 font-semibold text-white shadow-[0_4px_10px_-6px_rgba(225,29,72,0.8)]", size)}>
+        <Power className="h-3.5 w-3.5" aria-hidden="true" />
+        {t("Left for the day")}
+      </span>
+    );
   if (r.outTime) return <span className={cn("inline-flex items-center gap-1.5 rounded-full bg-slate-500/10 font-semibold text-slate-700", size)}>{t("Out")}</span>;
   return (
     <span className={cn("inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 font-semibold text-amber-800", size)}>
@@ -130,7 +138,7 @@ export function CoolieRowCard({
   tick?: { checked: boolean; toggle: () => void };
   onOpen?: () => void;
   onPointerDown?: () => void;
-  actions: { out?: RowAction; in?: RowAction; final?: RowAction; pay?: RowAction };
+  actions: { out?: RowAction; in?: RowAction; final?: RowAction; pay?: RowAction; amount?: RowAction };
   /** Shown after the pills (e.g. the list's own chevron) */
   extra?: ReactNode;
   children?: ReactNode;
@@ -139,7 +147,8 @@ export function CoolieRowCard({
   const btn = cn("inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full font-semibold transition-transform active:scale-[0.97]", big ? "h-11 px-4 text-base" : "h-10 px-3.5 text-sm");
   const icon = big ? "h-5 w-5" : "h-4 w-4";
   const note = [r.outRemark, r.outBy].filter(Boolean).join(" · ");
-  const hasActions = (open && !!(actions.out || actions.in || actions.final)) || (!!actions.pay && !r.paid);
+  const hasActions = (open && !!(actions.out || actions.in || actions.final)) || (!!actions.pay && !r.paid) || (!!actions.amount && !!r.paid);
+  if (!big) return <OfficeRow r={r} open={open} tick={tick} onOpen={onOpen} onPointerDown={onPointerDown} actions={actions} extra={extra} note={note} hasActions={hasActions}>{children}</OfficeRow>;
   return (
     <li className={cn("bg-white", big ? "px-4 py-3" : "px-3 py-2.5 sm:px-4")}>
       {/* Who: tick, number, name and book — the date and the way into the record on the right */}
@@ -233,7 +242,178 @@ export function CoolieRowCard({
   );
 }
 
-const TITLES: Record<CoolieKind, string> = { out: "Mark Out", in: "Mark In", final: "Final Out", pay: "Mark paid" };
+/** Small soft buttons (office look): one tone per action; 44 px tall on touch screens, smaller with a mouse */
+const SOFT = "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold ring-1 ring-inset transition-[background-color,transform] active:scale-[0.97] [@media(pointer:fine)]:h-9";
+const SOFT_OUT = "bg-amber-50 text-amber-800 ring-amber-500/35 hover:bg-amber-100";
+const SOFT_IN = "bg-emerald-50 text-emerald-800 ring-emerald-500/35 hover:bg-emerald-100";
+const SOFT_FINAL = "bg-rose-50 text-rose-700 ring-rose-500/30 hover:bg-rose-100";
+const SOFT_PAY = "bg-orange-50 text-orange-700 ring-orange-500/40 hover:bg-orange-100";
+
+/**
+ * Office look (Civil Engineer / Estate Manager): one calm row per coolie.
+ * Laptops: tick · number · name · times · status · paid / buttons on one line.
+ * Phones and tablets: name and status on top, times and buttons under them.
+ */
+/** Phones: In, Out and Status side by side — small label on top, the value big under it */
+function FactStrip({ r }: { r: CoolieRowInfo }) {
+  const t = useT();
+  const label = "block text-[11px] font-semibold uppercase tracking-wide";
+  const time = (v: string | null) => (
+    <span className={cn("mt-0.5 block whitespace-nowrap text-sm font-bold tabular-nums min-[400px]:text-[15px]", v ? "text-zinc-100" : "text-zinc-500")}>{v ? clock12(v) : "—"}</span>
+  );
+  const status = r.final
+    ? { text: t("Left"), cls: "text-rose-700", dot: "bg-rose-600", box: "bg-rose-50" }
+    : r.outTime
+      ? { text: t("Out"), cls: "text-slate-700", dot: "bg-slate-500", box: "bg-white" }
+      : { text: t("Inside"), cls: "text-amber-800", dot: "bg-amber-500", box: "bg-amber-50" };
+  return (
+    <div className="grid grid-cols-[1fr_1fr_1.3fr] divide-x divide-zinc-800 overflow-hidden rounded-xl border border-zinc-800 bg-white">
+      <span className="min-w-0 px-2 py-2 min-[400px]:px-2.5">
+        <span className={cn(label, "text-emerald-700")}>{t("In")}</span>
+        {time(r.inTime)}
+      </span>
+      <span className="min-w-0 px-2 py-2 min-[400px]:px-2.5">
+        <span className={cn(label, "text-sky-700")}>{t("Out")}</span>
+        {time(r.outTime)}
+      </span>
+      <span className={cn("min-w-0 px-2.5 py-2", status.box)}>
+        <span className={cn(label, "text-zinc-500")}>{t("Status")}</span>
+        <span className={cn("mt-0.5 flex items-center gap-1.5 text-[13px] font-bold leading-tight", status.cls)}>
+          {r.final ? <Power className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <span className={cn("h-2 w-2 shrink-0 rounded-full", status.dot)} aria-hidden="true" />}
+          <span className="min-w-0 truncate whitespace-nowrap">{status.text}</span>
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function OfficeRow({
+  r,
+  open,
+  tick,
+  onOpen,
+  onPointerDown,
+  actions,
+  extra,
+  note,
+  hasActions,
+  children,
+}: {
+  r: CoolieRowInfo;
+  open: boolean;
+  tick?: { checked: boolean; toggle: () => void };
+  onOpen?: () => void;
+  onPointerDown?: () => void;
+  actions: { out?: RowAction; in?: RowAction; final?: RowAction; pay?: RowAction; amount?: RowAction };
+  extra?: ReactNode;
+  note: string;
+  hasActions: boolean;
+  children?: ReactNode;
+}) {
+  const t = useT();
+  const stop = (fn: () => void) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    fn();
+  };
+  const buttons = hasActions && (
+    <>
+      {open && actions.out && (
+        <button type="button" onClick={stop(actions.out.onClick)} className={cn(SOFT, SOFT_OUT)}>
+          <LogOut className="h-3.5 w-3.5" aria-hidden="true" /> {t("Mark Out")}
+        </button>
+      )}
+      {open && actions.in && (
+        <button type="button" onClick={stop(actions.in.onClick)} className={cn(SOFT, SOFT_IN)}>
+          <LogIn className="h-3.5 w-3.5" aria-hidden="true" /> {t("Mark In")}
+        </button>
+      )}
+      {open && actions.final && (
+        <button type="button" onClick={stop(actions.final.onClick)} className={cn(SOFT, SOFT_FINAL)}>
+          <Power className="h-3.5 w-3.5" aria-hidden="true" /> {t("Final Out")}
+        </button>
+      )}
+      {actions.pay && !r.paid && (
+        <button type="button" onClick={stop(actions.pay.onClick)} className={cn(SOFT, SOFT_PAY)}>
+          <Wallet className="h-3.5 w-3.5" aria-hidden="true" /> {t("Mark paid")}
+        </button>
+      )}
+      {/* Paid without an amount (e.g. Mark all paid): add it; with one: change it */}
+      {actions.amount && r.paid && (
+        <button type="button" onClick={stop(actions.amount.onClick)} className={cn(SOFT, r.paid.amount === null ? SOFT_PAY : "bg-white text-zinc-300 ring-zinc-700 hover:bg-zinc-950")}>
+          <Wallet className="h-3.5 w-3.5" aria-hidden="true" /> {r.paid.amount === null ? t("Add amount") : t("Change amount")}
+        </button>
+      )}
+    </>
+  );
+  return (
+    <li className={cn("px-3 py-3 transition-colors sm:px-4", tick?.checked ? "bg-orange-50/80" : "bg-white")}>
+      <div className="flex items-center gap-2.5 sm:gap-3">
+        {tick && (
+          // A 44 px tap area around the box
+          <label className="-mx-1.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center" onClick={(e) => e.stopPropagation()}>
+            <input type="checkbox" aria-label={`${t("Select")} — ${r.name}`} checked={tick.checked} onChange={tick.toggle} className="h-5 w-5 shrink-0 accent-orange-600" />
+          </label>
+        )}
+        <div onPointerDown={onPointerDown} onClick={onOpen} className={cn("flex min-w-0 flex-1 items-center gap-3", onOpen && "cursor-pointer")}>
+          <span className="icon-tile flex h-9 min-w-9 shrink-0 items-center justify-center rounded-xl px-1.5 text-sm font-bold tabular-nums">{r.no ?? "–"}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block break-words text-[15px] font-semibold leading-snug text-zinc-100">{r.name}</span>
+            {(r.gender || r.sub) && (
+              <span className="mt-0.5 block break-words text-[13px] text-zinc-500">{[r.gender ? t(r.gender) : "", r.sub ?? ""].filter(Boolean).join(" · ")}</span>
+            )}
+          </span>
+        </div>
+        {/* Laptops: everything on this one line */}
+        <span className="hidden shrink-0 lg:flex">
+          <TripLine r={r} big={false} />
+        </span>
+        <span className="hidden shrink-0 lg:flex">
+          <StatusPill r={r} />
+        </span>
+        {(r.paid || hasActions) && (
+          <span className="hidden shrink-0 items-center gap-2 lg:flex">
+            {r.paid && <PaidPill paid={r.paid} />}
+            {buttons}
+          </span>
+        )}
+        {extra && <div className="flex shrink-0 items-center gap-2">{extra}</div>}
+      </div>
+      {/* Phones and tablets: In | Out | Status as three clear labelled boxes, then paid and the buttons */}
+      <div className="mt-2.5 lg:hidden">
+        <FactStrip r={r} />
+        {r.trips.length > 0 && (
+          <p className="mt-1.5 px-1 text-[13px] text-zinc-500 tabular-nums">
+            {t("Earlier")}: {r.trips.map((x) => `${x.in ? clock12(x.in) : "—"} → ${x.out ? clock12(x.out) : "—"}`).join(", ")}
+          </p>
+        )}
+        {(r.paid || hasActions) && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 [&>button]:flex-1">
+            {r.paid && <PaidPill paid={r.paid} />}
+            {buttons}
+          </div>
+        )}
+      </div>
+      {(note || r.paid?.remark) && (
+        <div className="mt-2 space-y-0.5 px-1 text-[13px] text-zinc-500">
+          {note && (
+            <p className="break-words">
+              <span className="font-semibold">{t("Out")}:</span> {note}
+            </p>
+          )}
+          {r.paid?.remark && (
+            <p className="break-words">
+              <span className="font-semibold">{t("Paid")}:</span> {r.paid.remark}
+              {r.paid.by && <span> · {r.paid.by}</span>}
+            </p>
+          )}
+        </div>
+      )}
+      {children}
+    </li>
+  );
+}
+
+const TITLES: Record<CoolieKind, string> = { out: "Mark Out", in: "Mark In", final: "Final Out", pay: "Mark paid", amount: "Save amount" };
 
 /**
  * The form for one action on one or more coolies: remark (and for payments the
@@ -271,20 +451,22 @@ export function CoolieActionForm({
   const must = kind === "out" && remarkRequired;
   const submit = async () => {
     if (must && !remark.trim()) return setError("Remark: enter why they go out now");
+    if (kind === "amount" && !(Number(amount) > 0)) return setError("Amount: enter a valid amount");
     setBusy(true);
     setError(null);
     const err = await onSubmit({ amount, mode, remark: remark.trim() });
     setBusy(false);
     if (err) setError(err);
   };
-  const Icon = kind === "pay" ? CheckCircle2 : kind === "in" ? LogIn : kind === "final" ? Power : LogOut;
+  const Icon = kind === "pay" || kind === "amount" ? CheckCircle2 : kind === "in" ? LogIn : kind === "final" ? Power : LogOut;
   return (
     <div ref={boxRef} className="scroll-mb-6 space-y-4">
-      {kind === "pay" && (
+      {(kind === "pay" || kind === "amount") && (
         <>
           <label className="block space-y-1.5">
             <span className={label}>
-              {count > 1 ? t("Amount each (₹)") : t("Amount (₹)")} <span className="font-medium text-zinc-500">({t("optional")})</span>
+              {count > 1 ? t("Amount each (₹)") : t("Amount (₹)")}{" "}
+              {kind === "amount" ? <span className="text-orange-500">*</span> : <span className="font-medium text-zinc-500">({t("optional")})</span>}
             </span>
             <input
               type="text"
@@ -299,9 +481,10 @@ export function CoolieActionForm({
           {Number(amount) > 0 && count > 1 && (
             <p className="text-sm font-semibold text-orange-700">{t("Total ₹{amount}", { amount: Number(amount) * count })}</p>
           )}
+          {kind === "pay" && (
           <div className="space-y-1.5">
             <span className={label}>{t("Mode")}</span>
-            <div role="radiogroup" aria-label={t("Mode")} className="flex flex-wrap gap-1 rounded-3xl bg-zinc-100 p-1">
+            <div role="radiogroup" aria-label={t("Mode")} className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">
               {BILL_PAY_MODES.map((m) => (
                 <button
                   key={m}
@@ -310,9 +493,9 @@ export function CoolieActionForm({
                   aria-checked={mode === m}
                   onClick={() => setMode(m)}
                   className={cn(
-                    "flex-1 whitespace-nowrap rounded-full px-4 font-semibold transition-colors",
+                    "whitespace-nowrap rounded-xl px-3 font-semibold transition-colors",
                     big ? "h-12 text-base" : "h-11 text-[15px]",
-                    mode === m ? GRADIENT : "text-zinc-500 hover:bg-white"
+                    mode === m ? GRADIENT : "border border-zinc-800 bg-white text-zinc-300 hover:border-orange-500/40 hover:text-orange-700"
                   )}
                 >
                   {t(m)}
@@ -320,6 +503,7 @@ export function CoolieActionForm({
               ))}
             </div>
           </div>
+          )}
         </>
       )}
       <label className="block space-y-1.5">
@@ -384,7 +568,7 @@ export function CoolieBar({
   const t = useT();
   if (picked.length === 0) return null;
   const btn = cn("flex items-center justify-center gap-2 rounded-full font-semibold active:scale-[0.98]", big ? "h-14 text-lg" : "h-12 text-[15px]");
-  const any = (["out", "in", "final", "pay"] as CoolieKind[]).some((k) => on[k] && can[k]);
+  const any = (["out", "in", "final", "pay", "amount"] as CoolieKind[]).some((k) => on[k] && can[k]);
   const run = (k: CoolieKind): CoolieHandler => async (input) => {
     const err = await on[k]!(input);
     if (!err) {
@@ -394,7 +578,14 @@ export function CoolieBar({
     return err;
   };
   return (
-    <section className={cn("space-y-3 rounded-3xl bg-white p-4 shadow-card", big ? "border-[1.5px] border-orange-500/60" : "border border-orange-500/15")}>
+    <section
+      className={cn(
+        "space-y-3 rounded-3xl bg-white p-4 shadow-card",
+        big ? "border-[1.5px] border-orange-500/60" : "border border-orange-500/30",
+        // Office look: stays in view at the bottom while scrolling the coolies (not with a form open: it may be taller than the screen above a phone keyboard)
+        !big && form === null && "sticky bottom-0 z-20 shadow-[0_-12px_32px_-16px_rgba(16,24,40,0.35)]"
+      )}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={cn("font-semibold text-zinc-100", big ? "text-lg" : "text-base")}>{t("{n} selected", { n: picked.length })}</p>
         <button
@@ -429,6 +620,11 @@ export function CoolieBar({
           {on.pay && can.pay && (
             <button type="button" onClick={() => setForm("pay")} className={cn(btn, GRADIENT)}>
               <Wallet className="h-5 w-5" aria-hidden="true" /> {t("Mark selected paid")}
+            </button>
+          )}
+          {on.amount && can.amount && (
+            <button type="button" onClick={() => setForm("amount")} className={cn(btn, GRADIENT)}>
+              <Wallet className="h-5 w-5" aria-hidden="true" /> {t("Add / change amount")}
             </button>
           )}
           {!any && <p className="text-sm font-medium text-zinc-500 sm:col-span-2">{t("Nothing can be done for this mix of coolies (some are already out or paid).")}</p>}

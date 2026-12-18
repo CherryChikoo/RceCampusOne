@@ -26,6 +26,9 @@ import {
   addGroupRows,
   closeCoolieEntry,
   markCooliesPaid,
+  payAllCoolies,
+  setCoolieAmount,
+  verifyAllEstate,
   getCoolieDay,
   getCoolieReminders,
   getEstateReminders,
@@ -140,6 +143,9 @@ const GATE_FUNCTIONS = {
   addGroupRows,
   closeCoolieEntry,
   markCooliesPaid,
+  payAllCoolies,
+  setCoolieAmount,
+  verifyAllEstate,
   getCoolieDay,
   getCoolieReminders,
   getEstateReminders,
@@ -274,7 +280,14 @@ export async function POST(req: Request) {
     return NextResponse.json(result ?? null, { headers: NO_STORE });
   } catch (err: any) {
     // requireRole sends a signed-out / wrong-role user away with a redirect
-    if (String(err?.digest ?? err?.message ?? "").includes("NEXT_REDIRECT")) {
+    const redirectTo = String(err?.digest ?? err?.message ?? "");
+    if (redirectTo.includes("NEXT_REDIRECT")) {
+      // Signed in, but this login may not do it (sent to /unauthorized): a plain "no access" answer.
+      // Never 401 — that means "signed out" and would send a working login to the sign-in page.
+      if (redirectTo.includes("/unauthorized")) {
+        console.warn(`[gate] ${name}: not allowed for this login`);
+        return NextResponse.json({ error: "You do not have access to this." }, { status: 403, headers: NO_STORE });
+      }
       return NextResponse.json({ error: "Please sign in again." }, { status: 401, headers: NO_STORE });
     }
     console.error(`[gate] ${name} failed:`, err?.message);

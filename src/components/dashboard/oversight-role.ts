@@ -2,7 +2,7 @@
  * Roles that use the shared read-only oversight screens (student / faculty /
  * HOD directories and the campus activity log).
  */
-export type OversightRole = "DIRECTOR" | "DEAN" | "SECURITY_SUPERVISOR";
+export type OversightRole = "DIRECTOR" | "DEAN" | "SECURITY_SUPERVISOR" | "GUARD_SUPERVISOR";
 
 export function oversightRoleMeta(role: OversightRole) {
   switch (role) {
@@ -18,10 +18,16 @@ export function oversightRoleMeta(role: OversightRole) {
         title: "Dean Oversight",
         accent: "bg-sky-500/15 text-sky-400 border-sky-500/30",
       };
-    case "SECURITY_SUPERVISOR":
+    case "GUARD_SUPERVISOR":
       return {
         path: "supervisor",
         title: "Security Supervisor · View only",
+        accent: "bg-teal-500/15 text-teal-400 border-teal-500/30",
+      };
+    case "SECURITY_SUPERVISOR":
+      return {
+        path: "supervisor",
+        title: "Campus Supervisor · View only",
         accent: "bg-teal-500/15 text-teal-400 border-teal-500/30",
       };
   }

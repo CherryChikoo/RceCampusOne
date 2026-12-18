@@ -69,12 +69,13 @@ import { FacultyBookView, prefetchBookView,
 import { rememberSecurityTab } from "@/lib/security-tab";
 import { matchesEveryWord } from "@/lib/search/words";
 
-export type RegisterViewer = "SECURITY" | "ADMIN" | "SECURITY_SUPERVISOR" | "ESTATE_MANAGER";
+export type RegisterViewer = "SECURITY" | "ADMIN" | "SECURITY_SUPERVISOR" | "GUARD_SUPERVISOR" | "ESTATE_MANAGER";
 
 const BASE: Record<RegisterViewer, string> = {
   SECURITY: "/security",
   ADMIN: "/admin",
   SECURITY_SUPERVISOR: "/supervisor",
+  GUARD_SUPERVISOR: "/supervisor",
   ESTATE_MANAGER: "/estate",
 };
 
@@ -881,7 +882,7 @@ export function RegisterPage({
     // Duty plan for the coming days (Head Security)
     body = <SecurityDutyView />;
   } else if (def.key === "GUARD_PINS") {
-    body = <GuardPinBook />;
+    body = <GuardPinBook canSignOut={viewer === "GUARD_SUPERVISOR"} />;
   } else if (def.key === "SECURITY_ATTENDANCE") {
     // Monthly sheet like the paper register (marks + day remarks)
     body = <AttendanceSheetView />;
@@ -981,6 +982,7 @@ export function RegisterPage({
           canCoolieOut={estateActs || viewer === "ADMIN"}
           canCooliePay={(estateActs && (estateRole === "CIVIL_ENGINEER" || estateRole === "CIVIL_SUPERVISOR")) || viewer === "ADMIN"}
           insideOnly={listInside}
+          estateRole={viewer === "ESTATE_MANAGER" ? estateRole : undefined}
         />
         )}
       </>

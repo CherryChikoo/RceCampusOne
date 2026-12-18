@@ -81,12 +81,18 @@ export async function getGateDevice(): Promise<GateDevice | null> {
   }
 }
 
-/** Admin (any gate) or Head Security (own gate): who may enrol tablets and set PINs; null for other guards */
+/**
+ * Admin (any gate), Security Supervisor (any gate, guard accounts only) or Head Security (own gate):
+ * who may enrol tablets and set PINs; null for other guards.
+ * allGates: sees / manages the guards of every gate. supervisor: the Security Supervisor, who is not the
+ * Main Admin: no tablet enrolment, and a Head Security account stays the Admin's to switch off.
+ */
 export async function gateManager() {
   const user = await getAuthUser();
-  if (!user || (user.role !== "ADMIN" && user.role !== "SECURITY")) return null;
-  if (user.role === "ADMIN") return { user, isAdmin: true as const, gateId: null as string | null };
+  if (!user || (user.role !== "ADMIN" && user.role !== "SECURITY" && user.role !== "GUARD_SUPERVISOR")) return null;
+  if (user.role === "ADMIN") return { user, isAdmin: true as const, allGates: true as const, supervisor: false as const, gateId: null as string | null };
+  if (user.role === "GUARD_SUPERVISOR") return { user, isAdmin: false as const, allGates: true as const, supervisor: true as const, gateId: null as string | null };
   const me = await prisma.securityStaff.findUnique({ where: { profileId: user.profileId }, select: { isHead: true, gateId: true } });
   if (!me?.isHead) return null;
-  return { user, isAdmin: false as const, gateId: me.gateId };
+  return { user, isAdmin: false as const, allGates: false as const, supervisor: false as const, gateId: me.gateId };
 }

@@ -214,6 +214,8 @@ interface StatCardProps {
   className?: string;
   /** Tap the card to open that list (already filtered) */
   href?: string;
+  /** Phones: a small card (on by default, every login) — smaller tile and number, the title on up to two lines. false: the big card */
+  compact?: boolean;
 }
 
 /** A titled group of StatCards, so a dashboard's counts read in sections (Today, Gate, People…). */
@@ -274,6 +276,7 @@ export function StatCard({
   tone,
   className,
   href,
+  compact = true,
 }: StatCardProps) {
   const kind = tone ?? toneFromTitle(title);
   const look = CORAL;
@@ -286,6 +289,7 @@ export function StatCard({
       title={description}
       className={cn(
         "glass-card relative min-w-0 overflow-hidden rounded-3xl p-4 sm:p-5 flex flex-col gap-4 sm:gap-5",
+        compact && "max-sm:gap-2.5 max-sm:rounded-2xl max-sm:p-3",
         attention && "glass-card-hot",
         href && "h-full transition-[transform] duration-200 group-hover:-translate-y-0.5 group-active:scale-[0.99]",
         className
@@ -301,6 +305,7 @@ export function StatCard({
         className={cn(
           "stat-tile flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-2xl transition-opacity [&>svg]:h-[18px] [&>svg]:w-[18px] sm:[&>svg]:h-5 sm:[&>svg]:w-5",
           look.tile,
+          compact && "max-sm:h-8 max-sm:w-8 max-sm:rounded-xl max-sm:[&>svg]:h-4 max-sm:[&>svg]:w-4",
           // Zero: a soft tile (the active counts stand out)
           zero && "opacity-45 saturate-[0.85]"
         )}
@@ -312,12 +317,13 @@ export function StatCard({
         <p
           className={cn(
             "stat-number text-3xl sm:text-4xl md:text-[42px] leading-none font-normal tracking-tight tabular-nums truncate",
+            compact && "max-sm:text-2xl",
             zero ? "text-zinc-500" : attention ? look.number : "text-zinc-100"
           )}
         >
           {value}
         </p>
-        <p className="stat-title mt-2 text-sm sm:text-[15px] font-medium text-zinc-400 leading-snug truncate">{title}</p>
+        <p className={cn("stat-title mt-2 text-sm sm:text-[15px] font-medium text-zinc-400 leading-snug", compact ? "max-sm:mt-1 max-sm:line-clamp-2 max-sm:text-[12px] sm:truncate" : "truncate")}>{title}</p>
         {trend && (
           <p className={cn("mt-1.5 text-xs font-semibold truncate", trendUp ? "text-emerald-600" : "text-red-500")}>
             {trendUp ? "+" : "−"} {trend}

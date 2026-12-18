@@ -115,7 +115,7 @@ function studentsWhere(params: ExecStudentParams, scope: Prisma.StudentWhereInpu
 }
 
 export async function getExecutiveStudents(params: ExecStudentParams) {
-  const user = await requireRole("DIRECTOR", "DEAN", "SECURITY_SUPERVISOR", "ADMIN", "FACULTY_ADMIN", "FACULTY", "WARDEN");
+  const user = await requireRole("DIRECTOR", "DEAN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "ADMIN", "FACULTY_ADMIN", "FACULTY", "WARDEN");
   const scope = await studentScope(user);
 
   const pageSize = pageSizeOf(params?.pageSize, 15);
@@ -199,7 +199,7 @@ function facultyWhere(params: ExecFacultyParams): Prisma.ProfileWhereInput {
 }
 
 export async function getExecutiveFaculty(params: ExecFacultyParams) {
-  await requireRole("DIRECTOR", "DEAN", "SECURITY_SUPERVISOR", "ADMIN");
+  await requireRole("DIRECTOR", "DEAN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "ADMIN");
 
   const pageSize = pageSizeOf(params?.pageSize, 20);
   const page = pageOf(params?.page);
@@ -253,7 +253,7 @@ export async function getSupervisorRequests(params: {
   /** "ALL" | "STUDENTS" | "FACULTY" */
   who?: string;
 }) {
-  await requireRole("SECURITY_SUPERVISOR");
+  await requireRole("SECURITY_SUPERVISOR", "GUARD_SUPERVISOR");
 
   const pageSize = pageSizeOf(params?.pageSize, 20);
   const page = pageOf(params?.page);
@@ -316,7 +316,7 @@ export async function getSupervisorRequests(params: {
  * the browser (cached per day and page), so the page opens at once.
  */
 export async function getCampusActivity(dateParam?: string, params?: ActivityPageParams) {
-  await requireRole("DIRECTOR", "DEAN", "SECURITY_SUPERVISOR");
+  await requireRole("DIRECTOR", "DEAN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR");
   return loadActivityPage(typeof dateParam === "string" ? dateParam : undefined, params, { departments: null, studentMovements: true });
 }
 

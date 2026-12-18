@@ -211,6 +211,7 @@ export function getRoleDashboardPath(role: Role): string {
     case "DEAN":
       return "/dean";
     case "SECURITY_SUPERVISOR":
+    case "GUARD_SUPERVISOR":
       return "/supervisor";
     case "ESTATE_MANAGER":
     case "CIVIL_ENGINEER":

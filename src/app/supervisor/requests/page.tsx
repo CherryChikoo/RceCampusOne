@@ -8,7 +8,7 @@ export default async function PassesPage({
 }: {
   searchParams: Promise<{ view?: string; date?: string }>;
 }) {
-  const user = await requireRole("SECURITY_SUPERVISOR");
+  const user = await requireRole("SECURITY_SUPERVISOR", "GUARD_SUPERVISOR");
   const { view, date } = await searchParams;
   return <PassesSection role={user.role} today={istDateString()} initialView={view} initialDate={date} />;
 }

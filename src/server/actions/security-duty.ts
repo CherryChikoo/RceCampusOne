@@ -67,7 +67,7 @@ const RANK_ORDER = ["SUP", "H.G", "S.G"];
 
 /** Who is asking and what they may do (same rules as Staff Attendance). */
 async function dutyAccess() {
-  const user = await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR");
+  const user = await requireRole("SECURITY", "ADMIN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR");
   const me =
     user.role === "SECURITY"
       ? await prisma.securityStaff.findUnique({
@@ -77,8 +77,10 @@ async function dutyAccess() {
       : null;
   const isHead = !!me?.isHead;
   return {
-    canView: user.role === "ADMIN" || user.role === "SECURITY_SUPERVISOR" || isHead,
-    canPlan: user.role === "ADMIN" || isHead,
+    canView: user.role === "ADMIN" || user.role === "SECURITY_SUPERVISOR" || user.role === "GUARD_SUPERVISOR" || isHead,
+    // The Security Supervisor plans the duties and shifts, but never starts / ends a duty (canRecord)
+    canPlan: user.role === "ADMIN" || user.role === "GUARD_SUPERVISOR" || isHead,
+    canRecord: user.role === "ADMIN" || isHead,
     who: {
       recordedById: user.profileId,
       recordedByName: user.name,
@@ -98,7 +100,7 @@ export async function getSecurityDutyDay(date?: string) {
   const start = dayStart(day);
 
   // Who is asking and the three reads at the same time (one wait); nothing is returned unless allowed
-  const [{ canView, canPlan }, rows, staff, ranks, remark] = await Promise.all([
+  const [{ canView, canPlan, canRecord }, rows, staff, ranks, remark] = await Promise.all([
     dutyAccess(),
     prisma.registerEntry.findMany({
       where: { register: DUTY_KEY, kind: "ORIGINAL", entryDate: { gte: start, lt: new Date(start.getTime() + DAY_MS) } },
@@ -159,7 +161,7 @@ export async function getSecurityDutyDay(date?: string) {
     date: day,
     today,
     editable: canPlan && day >= today,
-    canAct: canPlan,
+    canAct: canRecord,
     duties,
     remark: remark
       ? { text: String((remark.data as { text?: string } | null)?.text ?? ""), by: remark.recordedByName ?? "", at: remark.createdAt.toISOString() }
@@ -298,14 +300,14 @@ export async function recordDutyAction(input: { id: string; action: string; phot
     if (reason.length > 300) return { error: "Keep the reason under 300 characters" };
   }
 
-  const [{ canPlan, who }, row] = await Promise.all([
+  const [{ canRecord, who }, row] = await Promise.all([
     dutyAccess(),
     prisma.registerEntry.findFirst({
       where: { id, register: DUTY_KEY, kind: "ORIGINAL" },
       select: { id: true, entryDate: true, supplements: tapSelect },
     }),
   ]);
-  if (!canPlan) return { error: "Only Head Security or the Main Admin can start or end a duty" };
+  if (!canRecord) return { error: "Only Head Security or the Main Admin can start or end a duty" };
   if (!row) return { error: "Duty not found" };
 
   const t = dutyTimes(row.supplements);

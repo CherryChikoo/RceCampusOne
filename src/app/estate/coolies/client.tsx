@@ -1,23 +1,20 @@
 "use client";
 
 import { Banner } from "@/components/ui/banner";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SearchBox, ToolbarDate, useKeepPrevious, scrollListIntoView } from "@/components/ui/search-box";
 import { useDebounced } from "@/hooks/use-paged-list";
 import { RecordPopup } from "@/components/registers/register-pages";
-import { Loader2, BadgeCheck, CheckCircle2, ChevronRight, Clock, LogIn, LogOut, Power, TriangleAlert, Users, Wallet, X, CalendarDays } from "lucide-react";
+import { Loader2, BadgeCheck, ChevronRight, Clock, Power, Users, Wallet, CalendarDays, LogIn, LogOut, ShieldAlert } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
-import { Modal, StatCard } from "@/components/ui/primitives";
+import { StatCard } from "@/components/ui/primitives";
 import { ReminderTile } from "@/components/ui/reminder-tile";
 import { ViewingDay } from "@/components/ui/viewing-day";
 import { PagerBar } from "@/components/ui/pager-bar";
-import { newClientToken } from "@/components/registers/format";
-import { CoolieActionForm, CoolieRowCard, type CoolieKind, type CoolieRowInfo } from "@/components/registers/coolie-actions";
-import { registerMessage } from "@/components/registers/localize";
-import { actionErrorMessage } from "@/lib/deployment";
-import { slugForKey } from "@/lib/registers/custom";
+import { clock12 } from "@/components/registers/coolie-actions";
+import { BookTag } from "@/components/registers/book-tag";
 import { COOLIE_BOOKS, canEstateAct, REGISTER_BY_KEY, type RegisterKey } from "@/lib/registers/definitions";
-import type { CoolieDay, CoolieDayRow, CoolieReminders } from "@/server/actions/registers";
+import type { CoolieDay, CoolieDayRow, CoolieGroup, CoolieReminders } from "@/server/actions/registers";
 import { useGateData } from "@/lib/gate-cache";
 import { callGate } from "@/lib/gate-call";
 import { useLiveTopics } from "@/lib/realtime/live";
@@ -26,13 +23,9 @@ import { matchesEveryWord } from "@/lib/search/words";
 
 // A save in either coolie book (Security's entry or Out, or a payment) refreshes the day
 const LIVE = COOLIE_BOOKS.map((k) => `reg:${k}`);
-const PAGE_SIZE = 30;
+const PAGE_SIZE = 20;
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
-type Dialog = { kind: CoolieKind; rows: CoolieDayRow[] };
-type Notice = { tone: "ok" | "warn"; text: string };
-const rowKey = (r: CoolieDayRow) => `${r.entryId}:${r.index}`;
-const GRADIENT = "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]";
 /** "2026-11-29" to "29 Nov" */
 const shortDay = (d: string) => {
   const dt = new Date(`${d}T00:00:00Z`);
@@ -68,15 +61,176 @@ export function CoolieReminderCards({ onShowUnpaid, onShowUnverified }: { onShow
 
 type Book = "ALL" | (typeof COOLIE_BOOKS)[number];
 type State = "ALL" | "UNPAID" | "PAID";
+/** One contractor's group (one record) with its coolies counted */
+type Group = CoolieGroup & { rows: CoolieDayRow[]; total: number; paid: number; inside: number; left: number };
+
+/**
+ * The book switch. The coral pill slides to the tapped book (only its position moves, on the
+ * graphics card), so it never jumps or stutters while the list below changes.
+ */
+function BookSwitch({ tabs, value, onChange }: { tabs: { key: Book; title: string }[]; value: Book; onChange: (b: Book) => void }) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const place = () => {
+      const btn = el.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (btn) setPill((p) => (p && p.x === btn.offsetLeft && p.w === btn.offsetWidth ? p : { x: btn.offsetLeft, w: btn.offsetWidth }));
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [value, tabs.length]);
+  return (
+    <div className="flex">
+      <div
+        ref={wrap}
+        role="tablist"
+        className="relative flex w-full gap-1 overflow-x-auto rounded-full border border-orange-500/15 bg-white p-1.5 shadow-[inset_0_1px_2px_rgba(16,24,40,0.06)] scrollbar-none md:w-auto"
+      >
+        {pill && (
+          <span
+            aria-hidden="true"
+            className="absolute left-0 top-1.5 h-11 rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_18px_-10px_rgba(210,52,32,0.7)] transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none"
+            style={{ width: pill.w, transform: `translateX(${pill.x}px)` }}
+          />
+        )}
+        {tabs.map((b) => {
+          const on = b.key === value;
+          return (
+            <button
+              key={b.key}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => onChange(b.key)}
+              className={cn(
+                "relative z-10 h-11 shrink-0 whitespace-nowrap rounded-full px-4 text-[15px] font-semibold transition-colors duration-200",
+                on ? "text-white" : "text-zinc-400 hover:text-zinc-100",
+                // Before the pill is measured (first paint): the chosen tab still looks chosen
+                on && !pill && "bg-gradient-to-b from-[#ff6a55] to-[#d23420]"
+              )}
+            >
+              {b.title}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** One group: contractor, what for, In / Out, and how many are inside, left and paid */
+function GroupCard({ g, showDate, needsVerify, onOpen }: { g: Group; showDate: boolean; needsVerify: boolean; onOpen: () => void }) {
+  const t = useT();
+  const allPaid = g.total > 0 && g.paid === g.total;
+  const pct = g.total ? Math.round((g.paid / g.total) * 100) : 0;
+  // "17 coolies" when it is all of them, else "5 of 17 coolies"
+  const countText = (n: number) => (n === g.total ? t("{n} coolies", { n }) : t("{count} of {n} coolies", { count: n, n: g.total }));
+  // Work for, when it says more than the book does (not "Siros Venture" / "General")
+  const workFor = g.workFor && g.workFor !== "General" && g.workFor !== "Siros Venture" ? g.workFor : null;
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="group block w-full rounded-3xl border border-zinc-700 bg-white p-4 text-left shadow-card transition-[border-color,transform] duration-150 hover:border-orange-500/35 active:scale-[0.995] sm:p-5"
+      >
+        <div className="flex items-start gap-3 sm:gap-4">
+          {/* How many coolies: the big number */}
+          <span className="icon-tile flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl leading-none">
+            <span className="text-xl font-bold tabular-nums">{g.total}</span>
+            <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide opacity-80">{t("coolies")}</span>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block break-words text-lg font-semibold leading-snug text-zinc-100">{g.contractor ?? t("Coolies")}</span>
+            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <BookTag book={g.book} />
+              {workFor && <span className="min-w-0 break-words text-[13px] font-medium text-zinc-400">{workFor}</span>}
+            </span>
+            {g.work && <span className="mt-1 line-clamp-2 break-words text-sm text-zinc-300">{g.work}</span>}
+          </span>
+          <span className="flex shrink-0 items-center gap-2">
+            {showDate && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-zinc-950 px-2.5 py-1 text-[13px] font-semibold tabular-nums text-zinc-300">
+                <CalendarDays className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
+                {shortDay(g.date)}
+              </span>
+            )}
+            <ChevronRight className="h-5 w-5 text-orange-500 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </span>
+        </div>
+
+        {/* In | Out | Who is where: three equal labelled boxes across the card */}
+        <div className="mt-3.5 grid grid-cols-3 divide-x divide-zinc-800 overflow-hidden rounded-xl border border-zinc-700 bg-white">
+          <span className="min-w-0 px-2.5 py-2">
+            <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
+              <LogIn className="h-3.5 w-3.5" aria-hidden="true" /> {t("In")}
+            </span>
+            <span className="mt-0.5 block whitespace-nowrap text-sm font-bold tabular-nums text-zinc-100 min-[400px]:text-[15px]">{g.inTime ? clock12(g.inTime) : "—"}</span>
+          </span>
+          <span className="min-w-0 px-2.5 py-2">
+            <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-sky-700">
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" /> {t("Out")}
+            </span>
+            <span className={cn("mt-0.5 block whitespace-nowrap text-sm font-bold tabular-nums min-[400px]:text-[15px]", g.outTime ? "text-zinc-100" : "text-zinc-500")}>{g.outTime ? clock12(g.outTime) : "—"}</span>
+          </span>
+          <span className={cn("min-w-0 px-2.5 py-2", g.inside > 0 ? "bg-amber-50" : g.left > 0 ? "bg-rose-50" : "")}>
+            <span className="block text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{t("Status")}</span>
+            {g.inside > 0 ? (
+              <span className="mt-0.5 flex items-center gap-1.5 text-[13px] font-bold leading-tight text-amber-800">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
+                <span className="min-w-0 break-words">{t("Inside")} · {g.inside}</span>
+              </span>
+            ) : g.left > 0 ? (
+              <span className="mt-0.5 flex items-center gap-1.5 text-[13px] font-bold leading-tight text-rose-700">
+                <Power className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {/* Short, on one line in the small box ("Left for the day" wrapped) */}
+                <span className="min-w-0 truncate whitespace-nowrap" title={t("Left for the day")}>{t("All left")}</span>
+              </span>
+            ) : (
+              <span className="mt-0.5 block text-[13px] font-bold text-zinc-500">—</span>
+            )}
+          </span>
+        </div>
+        {/* Some inside and some left: say both plainly under the boxes */}
+        {g.inside > 0 && g.left > 0 && (
+          <p className="mt-1.5 px-1 text-[13px] font-medium tabular-nums text-zinc-500">
+            {t("Left for the day")}: {countText(g.left)}
+          </p>
+        )}
+
+        {/* Footer: verify state on the left, paid so far on the right — one aligned line */}
+        <div className="mt-3 flex items-center gap-3 border-t border-zinc-800/70 pt-3">
+          {needsVerify && (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-dashed border-orange-500/60 bg-white px-2.5 py-1 text-[13px] font-semibold text-orange-700">
+              <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("Not verified")}
+            </span>
+          )}
+          <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-zinc-950">
+            <span className={cn("block h-full rounded-full", allPaid ? "bg-emerald-500" : "bg-gradient-to-r from-[#ff6a55] to-[#d23420]")} style={{ width: `${pct}%` }} />
+          </span>
+          <span className={cn("inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold tabular-nums", allPaid ? "text-emerald-700" : "text-zinc-300")}>
+            {allPaid ? <BadgeCheck className="h-4 w-4" aria-hidden="true" /> : <Wallet className="h-4 w-4 text-orange-500" aria-hidden="true" />}
+            {allPaid ? t("All paid") : t("{paid} of {n} paid", { paid: g.paid, n: g.total })}
+          </span>
+        </div>
+      </button>
+    </li>
+  );
+}
 
 export function CooliePaymentsView({ canPay, role, startUnverified }: { canPay: boolean; role?: string; startUnverified?: boolean }) {
-  // A tapped row opens its record right here (pop-up), not the whole book
+  // A tapped group opens its record right here (pop-up): the coolies are marked Out / paid there
   const [openRecord, setOpenRecord] = useState<{ key: string; id: string; date: string } | null>(null);
   const t = useT();
   const [date, setDate] = useState(() => (startUnverified ? "" : today()));
   const [book, setBook] = useState<Book>("ALL");
   const [state, setState] = useState<State>("ALL");
-  // "Review" on the not-verified reminder: only the coolies whose record is not verified yet (all dates)
+  // "Review" on the not-verified reminder: only the groups whose record is not verified yet (all dates)
   const [unverifiedOnly, setUnverifiedOnly] = useState(!!startUnverified);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -87,122 +241,88 @@ export function CooliePaymentsView({ canPay, role, startUnverified }: { canPay: 
   const kept = useKeepPrevious(data);
   const ok = kept.shown && "success" in kept.shown ? kept.shown : null;
   const listRef = useRef<HTMLDivElement>(null);
-  const canOut = canPay || role === "ESTATE_MANAGER" || role === "ADMIN";
-  // The Estate Manager only views the Siros rows (the Civil Engineer handles them)
-  const act = (r: CoolieDayRow) => canEstateAct(role ?? "", r.book);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [dialog, setDialog] = useState<Dialog | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (notice?.tone !== "ok") return;
-    const id = setTimeout(() => setNotice(null), 5000);
-    return () => clearTimeout(id);
-  }, [notice]);
-  const toggle = (r: CoolieDayRow) =>
-    setPicked((cur) => {
-      const next = new Set(cur);
-      const k = rowKey(r);
-      if (next.has(k)) next.delete(k);
-      else next.add(k);
-      return next;
+  const act = (bookKey: string) => canEstateAct(role ?? "", bookKey);
+  // The tapped tab / card moves at once; the list follows a moment later (no stutter on a long day)
+  const shownBook = useDeferredValue(book);
+  const shownState = useDeferredValue(state);
+
+  // Coolies under their group (one record each), counted once per data load
+  const groups = useMemo<Group[]>(() => {
+    if (!ok) return [];
+    const byId = new Map<string, CoolieDayRow[]>();
+    for (const r of ok.rows) {
+      const list = byId.get(r.entryId);
+      if (list) list.push(r);
+      else byId.set(r.entryId, [r]);
+    }
+    // Older answers (before groups were sent): built from the coolie rows
+    const base: CoolieGroup[] =
+      ok.groups ??
+      [...byId.values()].map((rs) => ({ entryId: rs[0].entryId, date: rs[0].date, book: rs[0].book, contractor: rs[0].contractor, workFor: null, work: null, phone: null, inTime: null, outTime: null, open: rs[0].open, verified: rs[0].verified }));
+    return base.map((g) => {
+      const rows = byId.get(g.entryId) ?? [];
+      return {
+        ...g,
+        rows,
+        total: rows.length,
+        paid: rows.filter((r) => r.paid).length,
+        inside: rows.filter((r) => !r.final && !r.outTime).length,
+        left: rows.filter((r) => r.final).length,
+      };
     });
-  const openDialog = (kind: CoolieKind, rows: CoolieDayRow[]) => {
-    if (rows.length === 0) return;
-    setDialog({ kind, rows });
-  };
+  }, [ok]);
+
+  const found = q
+    ? groups.filter(
+        (g) =>
+          matchesEveryWord(q, g.contractor, g.workFor, g.work, g.phone, REGISTER_BY_KEY[g.book as RegisterKey]?.title) ||
+          g.rows.some((r) => matchesEveryWord(q, r.no, r.name))
+      )
+    : groups;
+  const inBook = found.filter((g) => (shownBook === "ALL" || g.book === shownBook) && (!unverifiedOnly || (!g.verified && act(g.book))));
+  const coolies = inBook.reduce((n, g) => n + g.total, 0);
+  const paidCount = inBook.reduce((n, g) => n + g.paid, 0);
+  const shown = inBook.filter((g) => shownState === "ALL" || (shownState === "PAID" ? g.total > 0 && g.paid === g.total : g.paid < g.total));
+  const pageRows = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const goPage = (p: number) => {
     setPage(p);
     scrollListIntoView(listRef.current);
   };
-
-  const found = ok && q
-    ? ok.rows.filter((r) => matchesEveryWord(q, r.no, r.name, r.contractor, REGISTER_BY_KEY[r.book as RegisterKey]?.title))
-    : ok?.rows ?? [];
-  const inBook = found.filter((r) => (book === "ALL" || r.book === book) && (!unverifiedOnly || (!r.verified && act(r))));
-  const paidCount = inBook.filter((r) => r.paid).length;
-  const shown = inBook.filter((r) => state === "ALL" || (state === "PAID") === !!r.paid);
-  const pickedRows = useMemo(() => (ok ? ok.rows.filter((r) => picked.has(rowKey(r)) && canEstateAct(role ?? "", r.book)) : []), [ok, picked, role]);
-  const outable = pickedRows.filter((r) => r.open && !r.outTime && !r.final);
-  const inable = pickedRows.filter((r) => r.open && !!r.outTime && !r.final);
-  const finalable = pickedRows.filter((r) => r.open && !r.final);
-  const payable = pickedRows.filter((r) => !r.paid);
-  const allShownPicked = shown.every((r) => !act(r) || picked.has(rowKey(r)));
-  const pageRows = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-
-  async function save(input: { amount: string; mode: string; remark: string }): Promise<string | null> {
-    if (!dialog || busy) return null;
-    const { kind, rows } = dialog;
-    setBusy(true);
-    const groups = new Map<string, CoolieDayRow[]>();
-    for (const r of rows) groups.set(r.entryId, [...(groups.get(r.entryId) ?? []), r]);
-    const entries = [...groups.entries()];
-    const results = await Promise.all(
-      entries.map(async ([entryId, rs]): Promise<string | null> => {
-        const indexes = rs.map((r) => r.index);
-        try {
-          const res: any =
-            kind === "out" || kind === "final"
-              ? await callGate("markCoolieOut", [entryId, indexes, input.remark, newClientToken(), kind === "final"])
-              : kind === "in"
-              ? await callGate("markCoolieIn", [entryId, indexes, input.remark, newClientToken()])
-              : await callGate("markCooliesPaid", [entryId, indexes, { amount: input.amount, mode: input.mode, remark: input.remark }]);
-          return res?.error ? registerMessage(t, res.error) : null;
-        } catch (err) {
-          return actionErrorMessage(err, t("Could not save. Please try again."));
-        }
-      })
-    );
-    setBusy(false);
-    const done = new Set<string>();
-    let saved = 0;
-    let reason = "";
-    results.forEach((err, i) => {
-      if (err) reason = reason || err;
-      else {
-        saved += entries[i][1].length;
-        entries[i][1].forEach((r) => done.add(rowKey(r)));
-      }
-    });
-    void reload();
-    if (saved === 0) return reason;
-    setPicked((cur) => new Set([...cur].filter((k) => !done.has(k))));
-    setDialog(null);
-    const failed = rows.length - saved;
-    setNotice(
-      failed === 0
-        ? { tone: "ok", text: t("Saved for {n} coolies", { n: saved }) }
-        : { tone: "warn", text: t("{ok} of {n} saved; {bad} failed: {reason}", { ok: saved, n: rows.length, bad: failed, reason }) }
-    );
-    return null;
-  }
 
   const bookTabs: { key: Book; title: string }[] = [
     { key: "ALL", title: t("All books") },
     ...COOLIE_BOOKS.map((k) => ({ key: k as Book, title: t(REGISTER_BY_KEY[k as RegisterKey].title) })),
   ];
   const stateCards: { key: State; title: string; value: number | string; icon: React.ReactNode; tone: "info" | "waiting" | "done" }[] = [
-    { key: "ALL", title: t("Coolies"), value: ok ? inBook.length : 0, icon: <Users />, tone: "info" },
-    { key: "UNPAID", title: t("Not paid"), value: ok ? inBook.length - paidCount : 0, icon: <Wallet />, tone: "waiting" },
+    { key: "ALL", title: t("Coolies"), value: ok ? coolies : 0, icon: <Users />, tone: "info" },
+    { key: "UNPAID", title: t("Not paid"), value: ok ? coolies - paidCount : 0, icon: <Wallet />, tone: "waiting" },
     { key: "PAID", title: t("Paid"), value: ok ? paidCount : 0, icon: <BadgeCheck />, tone: "done" },
   ];
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-5 sm:space-y-6">
       {openRecord && (
-        <RecordPopup registerKey={openRecord.key} id={openRecord.id} date={openRecord.date} estateRole={role} onClose={() => setOpenRecord(null)} />
+        <RecordPopup
+          registerKey={openRecord.key}
+          id={openRecord.id}
+          date={openRecord.date}
+          estateRole={role}
+          onClose={() => {
+            setOpenRecord(null);
+            void reload();
+          }}
+        />
       )}
-      {/* Title, then one bar: the books as a segmented switch and the day picker on the right */}
       <h1 className="text-2xl font-light tracking-tight text-zinc-100 sm:text-3xl">{t("Coolie payments")}</h1>
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={t("Search coolies…")} />
-        <ToolbarDate allowAll value={date} max={today()} onChange={(v) => { setDate(v); setPage(1); setPicked(new Set()); }} />
+        <ToolbarDate allowAll value={date} max={today()} onChange={(v) => { setDate(v); setPage(1); }} />
       </div>
       {/* Which days are shown, and the way back to today */}
-      {!unverifiedOnly && <ViewingDay gap="pt-5 sm:pt-6" date={date} today={today()} onToday={() => { setDate(today()); setState("ALL"); setUnverifiedOnly(false); setPage(1); setPicked(new Set()); }} />}
+      {!unverifiedOnly && <ViewingDay gap="pt-5 sm:pt-6" date={date} today={today()} onToday={() => { setDate(today()); setState("ALL"); setUnverifiedOnly(false); setPage(1); }} />}
       <CoolieReminderCards
-        onShowUnpaid={canPay ? () => { setDate(""); setState("UNPAID"); setUnverifiedOnly(false); setBook("ALL"); setPage(1); setPicked(new Set()); } : undefined}
-        onShowUnverified={() => { setDate(""); setState("ALL"); setUnverifiedOnly(true); setBook("ALL"); setPage(1); setPicked(new Set()); }}
+        onShowUnpaid={canPay ? () => { setDate(""); setState("UNPAID"); setUnverifiedOnly(false); setBook("ALL"); setPage(1); } : undefined}
+        onShowUnverified={() => { setDate(""); setState("ALL"); setUnverifiedOnly(true); setBook("ALL"); setPage(1); }}
       />
       {/* Showing only the not-verified ones: said plainly, one tap to show all again */}
       {unverifiedOnly && (
@@ -213,42 +333,16 @@ export function CooliePaymentsView({ canPay, role, startUnverified }: { canPay: 
           </p>
           <button
             type="button"
-            onClick={() => { setDate(today()); setState("ALL"); setUnverifiedOnly(false); setPage(1); setPicked(new Set()); }}
+            onClick={() => { setDate(today()); setState("ALL"); setUnverifiedOnly(false); setPage(1); }}
             className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] px-5 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-12px_rgba(210,52,32,0.7)] transition-[filter,transform] hover:brightness-105 active:scale-[0.98]"
           >
             <CalendarDays className="h-4 w-4" aria-hidden="true" /> {t("Back to today")}
           </button>
         </div>
       )}
-      <div className="flex">
-      <div role="tablist" className="flex w-full gap-1 overflow-x-auto rounded-full border border-orange-500/15 bg-white p-1.5 shadow-[inset_0_1px_2px_rgba(16,24,40,0.06)] scrollbar-none md:w-auto">
-        {bookTabs.map((b) => {
-          const on = b.key === book;
-          return (
-            <button
-              key={b.key}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              onClick={() => {
-                setBook(b.key);
-                setPage(1);
-              }}
-              className={cn(
-                "h-11 shrink-0 whitespace-nowrap rounded-full px-4 text-[15px] font-semibold transition-[background-color,color]",
-                on
-                  ? "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_18px_-10px_rgba(210,52,32,0.7)]"
-                  : "text-zinc-400 hover:bg-orange-500/5 hover:text-zinc-100"
-              )}
-            >
-              {b.title}
-            </button>
-          );
-        })}
-      </div>
-      </div>
+      <BookSwitch tabs={bookTabs} value={book} onChange={(b) => { setBook(b); setPage(1); }} />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4" role="tablist">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4" role="tablist">
         {stateCards.map((c) => {
           const on = c.key === state;
           return (
@@ -261,9 +355,9 @@ export function CooliePaymentsView({ canPay, role, startUnverified }: { canPay: 
                 setState(c.key);
                 setPage(1);
               }}
-              className={cn("min-w-0 rounded-3xl text-left transition-transform active:scale-[0.98]", on && "ring-2 ring-orange-500 ring-offset-2 ring-offset-transparent")}
+              className={cn("min-w-0 rounded-2xl text-left transition-transform active:scale-[0.98] sm:rounded-3xl", on && "ring-2 ring-orange-500/70 shadow-[0_10px_24px_-16px_rgba(232,73,46,0.6)]")}
             >
-              <StatCard title={c.title} value={c.value} icon={c.icon} tone={c.tone} />
+              <StatCard className="h-full" title={c.title} value={c.value} icon={c.icon} tone={c.tone} />
             </button>
           );
         })}
@@ -276,135 +370,33 @@ export function CooliePaymentsView({ canPay, role, startUnverified }: { canPay: 
       {ok && !date && <p className="px-1 text-[13px] text-zinc-500">{t("All dates: the last 60 days, newest first (up to 300 entries).")}</p>}
 
       <div ref={listRef} className="relative scroll-mt-4 space-y-5 sm:space-y-6" aria-busy={kept.stale}>
-      {/* Refreshing: a small floating sign (it never pushes the list down) */}
-      {kept.stale && (
-        <span className="absolute -top-3 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-card">
-          <Loader2 className="h-4 w-4 animate-spin text-orange-500" aria-label={t("Loading…")} />
-        </span>
-      )}
-      {ok && shown.length === 0 && <p className="glass-card rounded-3xl px-5 py-8 text-center text-base font-medium text-zinc-400">{t("No coolies here.")}</p>}
-
-      {pageRows.length > 0 && (
-        <div className="space-y-3 pb-28">
-          {pageRows.map((r) => {
-            const def = REGISTER_BY_KEY[r.book as RegisterKey];
-            const info: CoolieRowInfo = {
-              no: r.no,
-              name: r.name,
-              sub: [r.contractor, def ? t(def.title) : null].filter(Boolean).join(" · ") || null,
-              inTime: r.inTime,
-              outTime: r.outTime,
-              final: r.final,
-              trips: r.trips,
-              paid: r.paid ? { amount: r.paid.amount, title: [r.paid.mode ? t(r.paid.mode) : "", r.paid.by].filter(Boolean).join(" · "), by: r.paid.by } : null,
-            };
-            const k = rowKey(r);
-            return (
-              <ul key={k} className={cn("overflow-hidden rounded-3xl border border-orange-500/15 bg-white shadow-card", picked.has(k) && "ring-2 ring-orange-500")}>
-                <CoolieRowCard
-                  r={info}
-                  open={r.open}
-                  tick={act(r) ? { checked: picked.has(k), toggle: () => toggle(r) } : undefined}
-                  onOpen={() => setOpenRecord({ key: r.book, id: r.entryId, date: r.date })}
-                  actions={{
-                    out: canOut && act(r) && !r.outTime && !r.final ? { onClick: () => openDialog("out", [r]) } : undefined,
-                    in: canOut && act(r) && !!r.outTime && !r.final ? { onClick: () => openDialog("in", [r]) } : undefined,
-                    final: canOut && act(r) && !r.final ? { onClick: () => openDialog("final", [r]) } : undefined,
-                    pay: canPay && act(r) ? { onClick: () => openDialog("pay", [r]) } : undefined,
-                  }}
-                  extra={
-                    <>
-                      {!date && <span className="inline-flex items-center gap-1 rounded-full bg-zinc-950 px-2.5 py-1 text-[13px] font-semibold tabular-nums text-zinc-300"><CalendarDays className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />{shortDay(r.date)}</span>}
-                      <ChevronRight className="h-4 w-4 text-orange-500" aria-hidden="true" />
-                    </>
-                  }
-                />
-              </ul>
-            );
-          })}
-        </div>
-      )}
-
-      {ok && <PagerBar page={page} pageSize={PAGE_SIZE} total={shown.length} onPageChange={goPage} itemLabel={t("coolies")} />}
-      </div>
-      <p className="px-1 text-xs text-zinc-500">
-        {canPay
-          ? t("Tick coolies to mark them Out or paid.")
-          : canOut && shown.some(act)
-            ? t("Tick coolies to mark them Out. The Civil Engineer marks them paid.")
-            : t("The Civil Engineer marks coolies paid in the record.")}
-      </p>
-
-      {notice && (
-        <div role="status" className={cn("fixed inset-x-4 top-4 z-50 mx-auto flex max-w-md items-start gap-3 rounded-2xl border bg-white p-4 shadow-card", notice.tone === "ok" ? "border-emerald-500/40" : "border-amber-500/50")}>
-          {notice.tone === "ok" ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" /> : <TriangleAlert className="h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />}
-          <p className="min-w-0 flex-1 break-words text-[15px] font-semibold text-zinc-100">{notice.text}</p>
-          <button type="button" aria-label={t("Clear")} onClick={() => setNotice(null)} className="-m-2.5 flex h-11 w-11 shrink-0 items-center justify-center text-zinc-400"><X className="h-5 w-5" aria-hidden="true" /></button>
-        </div>
-      )}
-
-      {pickedRows.length > 0 && (
-        <div className="sticky bottom-4 z-30 flex flex-wrap items-center gap-2 rounded-3xl border border-orange-500/30 bg-white p-3 shadow-card">
-          <p className="px-2 text-base font-bold text-zinc-100">{t("{n} selected", { n: pickedRows.length })}</p>
-          <button
-            type="button"
-            disabled={!shown.some(act) || allShownPicked}
-            onClick={() => setPicked((cur) => new Set([...cur, ...shown.filter(act).map(rowKey)]))}
-            className="h-11 rounded-full border border-zinc-300 bg-white px-4 text-[15px] font-semibold text-zinc-200 disabled:opacity-50"
-          >
-            {t("Select all")}
-          </button>
-          <span className="flex-1" />
-          {canOut && outable.length > 0 && (
-            <button type="button" onClick={() => openDialog("out", outable)} className="inline-flex h-11 items-center gap-1.5 rounded-full border border-sky-500/40 bg-sky-50 px-4 text-[15px] font-semibold text-sky-700 active:scale-[0.97]">
-              <LogOut className="h-4 w-4" aria-hidden="true" /> {t("Mark selected Out")}
-            </button>
-          )}
-          {canOut && inable.length > 0 && (
-            <button type="button" onClick={() => openDialog("in", inable)} className="inline-flex h-11 items-center gap-1.5 rounded-full border border-orange-500/40 bg-orange-50 px-4 text-[15px] font-semibold text-orange-700 active:scale-[0.97]">
-              <LogIn className="h-4 w-4" aria-hidden="true" /> {t("Mark selected In")}
-            </button>
-          )}
-          {canOut && finalable.length > 0 && (
-            <button type="button" onClick={() => openDialog("final", finalable)} className="inline-flex h-11 items-center gap-1.5 rounded-full bg-slate-700 px-4 text-[15px] font-semibold text-white active:scale-[0.97]">
-              <Power className="h-4 w-4" aria-hidden="true" /> {t("Final Out selected")}
-            </button>
-          )}
-          {canPay && payable.length > 0 && (
-            <button type="button" onClick={() => openDialog("pay", payable)} className={cn("inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold active:scale-[0.97]", GRADIENT)}>
-              <Wallet className="h-4 w-4" aria-hidden="true" /> {t("Mark selected paid")}
-            </button>
-          )}
-          <button type="button" onClick={() => setPicked(new Set())} className="inline-flex h-11 items-center gap-1 px-3 text-[15px] font-semibold text-zinc-500 hover:text-zinc-100">
-            <X className="h-4 w-4" aria-hidden="true" /> {t("Clear")}
-          </button>
-        </div>
-      )}
-
-      <Modal
-        open={!!dialog}
-        onClose={() => !busy && setDialog(null)}
-        className="md:max-w-2xl"
-        title={dialog ? t(dialog.kind === "pay" ? "Mark paid" : dialog.kind === "in" ? "Mark In" : dialog.kind === "final" ? "Final Out" : "Mark Out") : ""}
-      >
-        {dialog && (
-          <div className="space-y-4">
-            <ul className="max-h-48 space-y-1 overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-3 text-[15px] font-semibold text-zinc-100">
-              {dialog.rows.map((r) => (
-                <li key={rowKey(r)} className="break-words">{[r.no, r.name].filter(Boolean).join(" · ")}</li>
-              ))}
-            </ul>
-            <CoolieActionForm
-              key={`${dialog.kind}-${dialog.rows.length}`}
-              kind={dialog.kind}
-              count={dialog.rows.length}
-              remarkRequired
-              onSubmit={save}
-              onCancel={() => setDialog(null)}
-            />
-          </div>
+        {/* Refreshing: a small floating sign (it never pushes the list down) */}
+        {kept.stale && (
+          <span className="absolute -top-3 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-card">
+            <Loader2 className="h-4 w-4 animate-spin text-orange-500" aria-label={t("Loading…")} />
+          </span>
         )}
-      </Modal>
+        {ok && shown.length === 0 && <p className="glass-card rounded-3xl px-5 py-8 text-center text-base font-medium text-zinc-400">{t("No coolies here.")}</p>}
+
+        {pageRows.length > 0 && (
+          <ul className="grid grid-cols-1 gap-3 sm:gap-4 xl:grid-cols-2">
+            {pageRows.map((g) => (
+              <GroupCard
+                key={g.entryId}
+                g={g}
+                showDate={!date}
+                needsVerify={!g.verified && act(g.book)}
+                onOpen={() => setOpenRecord({ key: g.book, id: g.entryId, date: g.date })}
+              />
+            ))}
+          </ul>
+        )}
+
+        {ok && <PagerBar page={page} pageSize={PAGE_SIZE} total={shown.length} onPageChange={goPage} itemLabel={t("groups")} />}
+      </div>
+      <p className="px-1 pb-6 text-xs text-zinc-500">
+        {canPay ? t("Open a group to mark its coolies Out or paid.") : t("The Civil Engineer marks coolies paid in the record.")}
+      </p>
     </div>
   );
 }

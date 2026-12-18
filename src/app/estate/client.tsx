@@ -3,18 +3,20 @@
 import { Banner } from "@/components/ui/banner";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, BookOpen, CheckCircle2, ChevronRight, Clock, Eye, Truck, X } from "lucide-react";
+import { Bell, BookOpen, CheckCircle2, ChevronRight, Clock, Eye, HardHat, Package, Truck, X, type LucideIcon } from "lucide-react";
 import { GreetingHero } from "@/components/dashboard/greeting-hero";
 import { useT } from "@/components/providers/language-provider";
 import { REGISTER_ICON } from "@/components/registers/register-pages";
 import { slugForKey } from "@/lib/registers/custom";
-import { BILL_BOOKS, COOLIE_BOOKS, ESTATE_BOOKS, REGISTER_BY_KEY, type RegisterKey } from "@/lib/registers/definitions";
-import { prefetchGateData, useGateData } from "@/lib/gate-cache";
+import { BILL_BOOKS, COOLIE_BOOKS, ESTATE_BOOKS, MERGED_VIEWS, REGISTER_BY_KEY, mergedKeyOfBook, type MergedKey, type RegisterKey } from "@/lib/registers/definitions";
+import { prefetchGateData, seedGateData, useGateData } from "@/lib/gate-cache";
+import { ESTATE_REMINDER_TOPICS } from "@/lib/estate-reminders";
 import { VEHICLE_BOOK } from "@/lib/registers/work-vehicle";
 import { callGate } from "@/lib/gate-call";
 import { useLiveTopics } from "@/lib/realtime/live";
 import { cn } from "@/lib/utils";
 import { CoolieReminderCards } from "@/app/estate/coolies/client";
+import { EstateBulkActions } from "./bulk-actions";
 import type { VehicleBoard } from "@/server/actions/registers";
 
 type Counts = { success?: true; counts?: Record<string, number>; books?: string[]; viewOnly?: string[]; error?: string };
@@ -28,14 +30,24 @@ const VEHICLES_KEY = "estate-vehicles|1|||";
 const fetchVehicles = () => callGate("getVehicleBoard", [1, "", "", false], 15_000) as Promise<VehicleBoard>;
 
 /** Estate home: the Civil Supervisor gets two big sections; the Estate Manager and Civil Engineer their office home */
-export function EstateHome({ name, role }: { name: string; role?: string }) {
-  return role === "CIVIL_SUPERVISOR" ? <SupervisorHome name={name} /> : <OfficeHome name={name} />;
+export function EstateHome({ name, role, initial }: { name: string; role?: string; initial?: { counts: unknown; reminders: unknown; at: number } }) {
+  // The server already loaded the counts and reminders: keep them so the first screen is filled at once
+  useState(() => {
+    if (!initial) return 0;
+    if (initial.counts && !(initial.counts as Counts).error) seedGateData(COUNTS_KEY, initial.counts, initial.at, LIVE);
+    if (initial.reminders && "success" in (initial.reminders as object)) seedGateData("estate-reminders", initial.reminders, initial.at, ESTATE_REMINDER_TOPICS);
+    return 0;
+  });
+  const first = initial?.counts && !(initial.counts as Counts).error ? (initial.counts as Counts) : undefined;
+  return role === "CIVIL_SUPERVISOR" ? <SupervisorHome name={name} /> : <OfficeHome name={name} role={role} first={first} />;
 }
 
-function OfficeHome({ name }: { name: string }) {
+function OfficeHome({ name, role, first }: { name: string; role?: string; first?: Counts }) {
   const t = useT();
   const hasSections = true;
-  const { data, error } = useGateData<Counts>(COUNTS_KEY, fetchCounts, LIVE);
+  const live = useGateData<Counts>(COUNTS_KEY, fetchCounts, LIVE);
+  const data = live.data ?? first;
+  const error = live.error;
   // Keeps the live connection open on this screen (the counts refresh by themselves)
   useLiveTopics(LIVE, () => {});
   const counts = data?.counts ?? {};
@@ -85,11 +97,14 @@ function OfficeHome({ name }: { name: string }) {
               {t("{count} to verify", { count: total })}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-4 py-1.5 text-sm font-semibold text-emerald-700">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#34d399] to-[#059669] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-12px_rgba(5,150,105,0.7)] px-4 py-1.5 text-sm font-semibold">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {t("All verified")}
             </span>
           ))}
       </div>
+
+      {/* Verify every waiting record / mark every coolie paid, at once (asks first, with the counts) */}
+      {data?.counts && <EstateBulkActions counts={counts} books={books.filter((k) => !viewOnly.includes(k))} canPay={role === "CIVIL_ENGINEER" || role === "CIVIL_SUPERVISOR"} />}
 
       {hasSections && <CoolieReminderCards />}
 
@@ -119,23 +134,51 @@ function OfficeHome({ name }: { name: string }) {
 }
 
 /** One card per book: icon, name, and how many are waiting (like the portal's count cards) */
-export function EstateBookGrid({ data }: { data: Counts | undefined }) {
-  const t = useT();
+const MERGED_ICON: Record<MergedKey, LucideIcon> = { COOLIES: HardHat, STOCK: Package, LABOUR: HardHat };
+
+/**
+ * The tiles: each pair of merged books (Coolie Book, Gate Stock Register, Daily Labour & Labour
+ * Contract Book) as ONE tile, the same as Security sees them — the records inside are filtered by
+ * Work for / Labour type. Its count is both books' "to verify" (only the books this login acts on).
+ */
+function estateTiles(data: Counts | undefined) {
   const counts = data?.counts ?? {};
   const books = data?.books ?? [];
   const viewOnly = data?.viewOnly ?? [];
+  const out: { key: string; title: string; href: string; Icon?: LucideIcon; n: number; view: boolean }[] = [];
+  const done = new Set<string>();
+  for (const key of books) {
+    const merged = mergedKeyOfBook(key);
+    if (merged) {
+      if (done.has(merged)) continue;
+      done.add(merged);
+      const pair = MERGED_VIEWS[merged].books.filter((k) => books.includes(k));
+      out.push({
+        key: merged,
+        title: MERGED_VIEWS[merged].title,
+        href: `/estate/registers/${merged.toLowerCase()}`,
+        Icon: MERGED_ICON[merged],
+        n: pair.reduce((sum, k) => sum + (viewOnly.includes(k) ? 0 : counts[k] ?? 0), 0),
+        view: pair.every((k) => viewOnly.includes(k)),
+      });
+      continue;
+    }
+    const def = REGISTER_BY_KEY[key as RegisterKey];
+    if (!def) continue;
+    out.push({ key, title: def.title, href: `/estate/registers/${slugForKey(key)}`, Icon: REGISTER_ICON[key as RegisterKey], n: counts[key] ?? 0, view: viewOnly.includes(key) });
+  }
+  return out;
+}
+
+export function EstateBookGrid({ data }: { data: Counts | undefined }) {
+  const t = useT();
   return (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-      {books.map((key) => {
-        const def = REGISTER_BY_KEY[key as RegisterKey];
-        if (!def) return null;
-        const Icon = REGISTER_ICON[key as RegisterKey];
-        const n = counts[key] ?? 0;
-        const view = viewOnly.includes(key);
+      {estateTiles(data).map(({ key, title, href, Icon, n, view }) => {
         return (
           <li key={key} className="min-w-0">
             <Link
-              href={`/estate/registers/${slugForKey(key)}`}
+              href={href}
               prefetch={true}
               className={cn(
                 "glass-card group flex h-full min-w-0 flex-col gap-4 rounded-3xl p-5 transition-transform duration-200 active:scale-[0.98]",
@@ -161,14 +204,14 @@ export function EstateBookGrid({ data }: { data: Counts | undefined }) {
                       </span>
                     </span>
                   ) : (
-                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-2xl border-[1.5px] border-emerald-500/40 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-2xl border border-emerald-500/40 bg-gradient-to-b from-white to-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 shadow-[inset_0_1px_0_#fff,0_8px_18px_-12px_rgba(5,150,105,0.55)]">
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {t("All verified")}
                     </span>
                   ))}
               </span>
               {/* The book's name, with the arrow at the end */}
               <span className="mt-auto flex items-center gap-3">
-                <span className="min-w-0 flex-1 break-words text-base font-semibold leading-snug text-zinc-100">{t(def.title)}</span>
+                <span className="min-w-0 flex-1 break-words text-base font-semibold leading-snug text-zinc-100">{t(title)}</span>
                 <ChevronRight className="h-5 w-5 shrink-0 text-orange-500 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
               </span>
             </Link>
@@ -235,7 +278,7 @@ function SupervisorHome({ name }: { name: string }) {
           (toVerify > 0 ? (
             <span className="inline-flex items-center rounded-full bg-amber-500/15 px-4 py-1.5 text-base font-semibold text-amber-800">{t("{count} to verify", { count: toVerify })}</span>
           ) : (
-            <span className="inline-flex items-center rounded-full bg-zinc-950 px-4 py-1.5 text-base font-semibold text-zinc-300">{t("All verified")}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#34d399] to-[#059669] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-12px_rgba(5,150,105,0.7)] px-4 py-1.5 text-base font-semibold"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {t("All verified")}</span>
           ))}
       </div>
       <EstateBookGrid data={counts.data} />
