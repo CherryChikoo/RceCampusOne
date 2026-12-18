@@ -43,7 +43,7 @@ function DetailRow({ open, colSpan, children }: { open: boolean; colSpan: number
     <tr>
       <td colSpan={colSpan} className="p-0">
         <div className={`${cls} motion-reduce:animate-none`}>
-          <div className="rounded-b-2xl bg-zinc-950/70 px-5 pb-5 pt-2">{children()}</div>
+          <div className="mb-3 rounded-b-2xl bg-zinc-950/70 px-5 pb-5 pt-2 shadow-[0_10px_22px_-18px_rgba(16,24,40,0.45)]">{children()}</div>
         </div>
       </td>
     </tr>
@@ -223,7 +223,10 @@ export function UserManagementClient({
   const [loadingDetails, setLoadingDetails] = useState<string | null>(null);
   const [assigning, setAssigning] = useState(false);
   const [editingUser, setEditingUser] = useState<any>(null);
-  const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
+  // Open rows: up to two at once (opening a third closes the oldest), to compare two people
+  const [expandedIds, setExpandedIds] = useState<string[]>([]);
+  const toggleExpanded = (id: string) =>
+    setExpandedIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id].slice(-2)));
   const [navigatingUserId, setNavigatingUserId] = useState<string | null>(null);
   const [isNavigatingId, startIdTransition] = useTransition();
 
@@ -552,7 +555,7 @@ export function UserManagementClient({
             label={isExpanded ? "Collapse details" : "View full details"}
             icon={<ChevronDown className={`transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`} />}
             active={isExpanded}
-            onClick={() => setExpandedUserId(isExpanded ? null : u.id)}
+            onClick={() => toggleExpanded(u.id)}
           />
         )}
       </RowActions>
@@ -984,13 +987,15 @@ export function UserManagementClient({
                       </tr>
                     </thead>
                     <tbody>
-                      {roleUsers.map((u) => {
-                        const isExpanded = expandedUserId === u.id;
+                      {roleUsers.map((u, ui) => {
+                        const isExpanded = expandedIds.includes(u.id);
 
                         return (
                           <React.Fragment key={u.id}>
+                            {/* An open record stands apart: a small gap above it too */}
+                            {isExpanded && ui > 0 && <tr aria-hidden="true" className="h-3" />}
                             <tr
-                              onClick={() => setExpandedUserId(isExpanded ? null : u.id)}
+                              onClick={() => toggleExpanded(u.id)}
                               className={`${dt.trClickable} select-none ${
                                 isExpanded
                                   ? "[&>td]:bg-zinc-950/70 [&>td]:border-b-0 [&>td:first-child]:rounded-bl-none [&>td:last-child]:rounded-br-none"

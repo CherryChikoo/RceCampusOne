@@ -34,7 +34,8 @@ const LIVE = [`reg:${VEHICLE_BOOK}`];
 /** The portal's input box (grey, coral focus ring) */
 const FIELD = "field-box flex h-12 w-full rounded-2xl border px-4 text-base text-zinc-100 outline-none";
 export const GRADIENT = "bg-gradient-to-b from-[#ff6a55] to-[#d23420] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-12px_rgba(210,52,32,0.7)] transition-[filter,transform] hover:brightness-105 active:scale-[0.98]";
-export const clock = (ms: number) => new Date(ms).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
+const CLOCK_FMT = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
+export const clock = (ms: number) => CLOCK_FMT.format(new Date(ms));
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 export function dur(t: Translate, ms: number) {

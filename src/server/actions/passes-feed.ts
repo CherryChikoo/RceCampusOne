@@ -47,7 +47,7 @@ type PassType = "ALL" | "OUT" | "IN" | "HOSTEL" | "SCAN";
 const RESULTS = { APPROVED: "APPROVED", OUT: "EXITED", BACK: "COMPLETED", REJECTED: "REJECTED", CANCELLED: "CANCELLED", EXPIRED: "EXPIRED" } as const;
 type Result = keyof typeof RESULTS;
 const PAGE_SIZE = 20;
-const ROLES = ["FACULTY", "FACULTY_ADMIN", "WARDEN", "DEAN", "DIRECTOR", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "ADMIN"] as const;
+const ROLES = ["FACULTY", "FACULTY_ADMIN", "WARDEN", "DEAN", "DIRECTOR", "SECURITY_SUPERVISOR", "ADMIN"] as const;
 
 /** Whose passes this login may look back on (History), and whether it can see faculty at all */
 type Scope = { students: Prisma.StudentWhereInput | null; faculty: Prisma.FacultyWhereInput | null };
@@ -154,7 +154,7 @@ const MOVEMENT_SELECT = {
 
 export async function getPassesFeed(params?: PassesFeedParams) {
   const user = await requireRole(...ROLES);
-  const viewOnly = user.role === "DIRECTOR" || user.role === "SECURITY_SUPERVISOR" || user.role === "GUARD_SUPERVISOR" || user.role === "ADMIN";
+  const viewOnly = user.role === "DIRECTOR" || user.role === "SECURITY_SUPERVISOR" || user.role === "ADMIN";
   const view = params?.view === "HISTORY" ? "HISTORY" : "DECIDE";
   const page = pageOf(params?.page);
   const q = textOf(params?.q);

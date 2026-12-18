@@ -42,7 +42,7 @@ export type VipStage = "COMING" | "INSIDE" | "MET";
 
 /** Directors, Deans and Admin can always add VIP guests; Admin can allow other staff logins */
 export const VIP_ALWAYS_ROLES = ["DIRECTOR", "DEAN", "ADMIN"] as const;
-export const VIP_GRANTABLE_ROLES = ["FACULTY", "FACULTY_ADMIN", "WARDEN", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR"] as const;
+export const VIP_GRANTABLE_ROLES = ["FACULTY", "FACULTY_ADMIN", "WARDEN", "SECURITY_SUPERVISOR"] as const;
 
 /** Where each login's VIP guests page is */
 export const VIP_PAGE: Record<string, string> = {
@@ -53,7 +53,6 @@ export const VIP_PAGE: Record<string, string> = {
   FACULTY_ADMIN: "/faculty-admin/vip-guests",
   WARDEN: "/warden/vip-guests",
   SECURITY_SUPERVISOR: "/supervisor/vip-guests",
-  GUARD_SUPERVISOR: "/supervisor/vip-guests",
 };
 
 /** Live topic: the guards' VIP register refreshes when this is pinged */

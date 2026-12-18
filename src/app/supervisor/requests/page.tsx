@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/helpers";
 import { PassesSection } from "@/components/requests/passes-section";
 import { istDateString } from "@/lib/time/ist";
@@ -9,6 +10,8 @@ export default async function PassesPage({
   searchParams: Promise<{ view?: string; date?: string }>;
 }) {
   const user = await requireRole("SECURITY_SUPERVISOR", "GUARD_SUPERVISOR");
+  // Security Supervisor: only the guards' side (registers, guards) — never passes, students or faculty
+  if (user.role === "GUARD_SUPERVISOR") redirect("/supervisor/registers");
   const { view, date } = await searchParams;
   return <PassesSection role={user.role} today={istDateString()} initialView={view} initialDate={date} />;
 }

@@ -1,8 +1,10 @@
+import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/helpers";
 import { ExecutiveStudentsClient } from "@/components/dashboard/executive-students-client";
 
 export default async function SupervisorStudentsPage() {
   const user = await requireRole("SECURITY_SUPERVISOR", "GUARD_SUPERVISOR");
-  const guardSide = user.role === "GUARD_SUPERVISOR";
-  return <ExecutiveStudentsClient role={guardSide ? "GUARD_SUPERVISOR" : "SECURITY_SUPERVISOR"} roleTitle={guardSide ? "Security Supervisor" : "Campus Supervisor"} />;
+  // Security Supervisor: only the guards' side (registers, guards) — never passes, students or faculty
+  if (user.role === "GUARD_SUPERVISOR") redirect("/supervisor/registers");
+  return <ExecutiveStudentsClient role="SECURITY_SUPERVISOR" roleTitle="Campus Supervisor" />;
 }

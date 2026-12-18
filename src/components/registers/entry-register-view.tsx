@@ -3927,7 +3927,8 @@ type TripSide = { dir: "IN" | "OUT"; label: string; time: string | null };
 type Trip = { first: TripSide; second: TripSide | null; pending: string | null; startedAt: number | null };
 
 /** The day (India time) a step was saved: "2026-11-06" */
-const istDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+const IST_DAY_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
+const istDay = (iso: string) => IST_DAY_FMT.format(new Date(iso));
 
 /**
  * A record's In → Out (or Out → In): both times, and how long between them.

@@ -63,7 +63,8 @@ export async function GET(req: Request) {
       DIRECTOR: () => preloadDirector(user.profileId, light),
       DEAN: () => preloadDean(user.profileId, light),
       SECURITY_SUPERVISOR: () => preloadSupervisor(),
-      GUARD_SUPERVISOR: () => preloadSupervisor(),
+      // Security Supervisor: only registers and guards (those screens load their own data)
+      GUARD_SUPERVISOR: async () => ({}),
       // Estate Manager: its screens load their own data (books to verify)
       ESTATE_MANAGER: async () => ({}),
       CIVIL_ENGINEER: async () => ({}),

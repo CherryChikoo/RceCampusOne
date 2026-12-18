@@ -1024,9 +1024,9 @@ export const supervisorNavItems: NavItem[] = [
   { label: "Settings", href: "/supervisor/settings", icon: <SettingsIcon className="h-5 w-5" /> },
 ];
 
-/** Security Supervisor: the same screens, plus Guards (duty plan, attendance, guard accounts) */
+/** Security Supervisor: only the guards' side — the gate registers (view) and Guards (duty plan, attendance, guard accounts) */
 export const guardSupervisorNavItems: NavItem[] = [
-  ...supervisorNavItems.slice(0, 5),
+  { label: "Registers", href: "/supervisor/registers", icon: <BookOpen className="h-5 w-5" /> },
   { label: "Guards", href: "/supervisor/guards", icon: <ShieldCheck className="h-5 w-5" /> },
-  ...supervisorNavItems.slice(5),
+  { label: "Settings", href: "/supervisor/settings", icon: <SettingsIcon className="h-5 w-5" /> },
 ];

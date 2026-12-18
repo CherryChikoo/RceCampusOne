@@ -32,10 +32,10 @@ const ROLE_LABEL: Record<string, string> = {
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
-const PARENT_VIEWERS: string[] = ["ADMIN", "DEAN", "DIRECTOR", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "FACULTY", "FACULTY_ADMIN", "WARDEN"];
+const PARENT_VIEWERS: string[] = ["ADMIN", "DEAN", "DIRECTOR", "SECURITY_SUPERVISOR", "FACULTY", "FACULTY_ADMIN", "WARDEN"];
 
 export async function getPassFullDetails(permissionId: string) {
-  const user = await requireRole("ADMIN", "DEAN", "DIRECTOR", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "SECURITY", "FACULTY", "FACULTY_ADMIN", "WARDEN");
+  const user = await requireRole("ADMIN", "DEAN", "DIRECTOR", "SECURITY_SUPERVISOR", "SECURITY", "FACULTY", "FACULTY_ADMIN", "WARDEN");
   if (typeof permissionId !== "string" || !permissionId) return { error: "Pass not found" };
 
   const p = await prisma.permission.findUnique({
@@ -82,7 +82,7 @@ export async function getPassFullDetails(permissionId: string) {
   // These run together: the access check, the approvers' names and the gate
   // photos (all signed in one Storage request). Nothing is returned before
   // the access check passes.
-  const wide = ["ADMIN", "DEAN", "DIRECTOR", "SECURITY_SUPERVISOR", "GUARD_SUPERVISOR", "SECURITY"].includes(user.role);
+  const wide = ["ADMIN", "DEAN", "DIRECTOR", "SECURITY_SUPERVISOR", "SECURITY"].includes(user.role);
   const accessCheck = (async () => {
     if (wide) return true;
     if (p.student?.profileId === user.profileId || p.faculty?.profileId === user.profileId) return true;

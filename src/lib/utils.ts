@@ -9,41 +9,31 @@ export function cn(...inputs: ClassValue[]) {
 // server-rendered and browser-rendered text identical (no hydration mismatch).
 const TIME_ZONE = "Asia/Kolkata";
 
+// One formatter each, made once: toLocale*String builds a new formatter on every call,
+// which is slow when a list formats hundreds of dates (measured: the record pop-up)
+const DATE_FMT = new Intl.DateTimeFormat("en-IN", { year: "numeric", month: "short", day: "numeric", timeZone: TIME_ZONE });
+const DATE_TIME_FMT = new Intl.DateTimeFormat("en-IN", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
+const TIME_FMT = new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
+
 /**
  * Format a date for display
  */
 export function formatDate(date: Date | string): string {
-  return new Date(date).toLocaleDateString("en-IN", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    timeZone: TIME_ZONE,
-  });
+  return DATE_FMT.format(new Date(date));
 }
 
 /**
  * Format date with time
  */
 export function formatDateTime(date: Date | string): string {
-  return new Date(date).toLocaleString("en-IN", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: TIME_ZONE,
-  });
+  return DATE_TIME_FMT.format(new Date(date));
 }
 
 /**
  * Format time only
  */
 export function formatTime(date: Date | string): string {
-  return new Date(date).toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: TIME_ZONE,
-  });
+  return TIME_FMT.format(new Date(date));
 }
 
 /**
