@@ -1067,10 +1067,10 @@ function PermissionFormView({
           {(() => {
             const d =
               requestType === "ENTRY"
-                ? { Icon: LogIn, name: "Entry pass", line: "Coming into campus", sub: "Checked at the gate when you arrive", tag: "IN", nudge: -0.5, wash: "from-emerald-500/[0.13] via-emerald-400/[0.05]", chip: "from-[#34d399] via-[#16a34a] to-[#15803d] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(21,128,61,0.65)]", tagCls: "from-emerald-500 to-emerald-700", mark: "text-emerald-600/[0.07]", text: "text-emerald-700" }
+                ? { Icon: LogIn, name: "Entry pass", line: "Coming into campus", sub: "Checked at the gate when you arrive", tag: "IN", wash: "from-emerald-500/[0.13] via-emerald-400/[0.05]", chip: "from-[#34d399] via-[#16a34a] to-[#15803d] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(21,128,61,0.65)]", tagCls: "from-emerald-500 to-emerald-700", mark: "text-emerald-600/[0.07]", text: "text-emerald-700" }
                 : requestType === "HOSTEL"
-                ? { Icon: BedDouble, name: "Hostel pass", line: "College to hostel", sub: "Checked at the gate", tag: "HOSTEL", nudge: 0, wash: "from-sky-500/[0.13] via-sky-400/[0.05]", chip: "from-[#7dd3fc] via-[#0ea5e9] to-[#0369a1] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(3,105,161,0.65)]", tagCls: "from-sky-500 to-sky-700", mark: "text-sky-600/[0.07]", text: "text-sky-700" }
-                : { Icon: LogOut, name: "Exit pass", line: "Going out of campus", sub: "Checked at the gate as you leave", tag: "OUT", nudge: 1.1, wash: "from-orange-500/[0.14] via-orange-400/[0.05]", chip: "from-[#ff8a75] via-[#ff5a43] to-[#d23420] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(224,68,42,0.7)]", tagCls: "from-[#ff6a55] to-[#d23420]", mark: "text-orange-600/[0.07]", text: "text-[#c2410c]" };
+                ? { Icon: BedDouble, name: "Hostel pass", line: "College to hostel", sub: "Checked at the gate", tag: "HOSTEL", wash: "from-sky-500/[0.13] via-sky-400/[0.05]", chip: "from-[#7dd3fc] via-[#0ea5e9] to-[#0369a1] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(3,105,161,0.65)]", tagCls: "from-sky-500 to-sky-700", mark: "text-sky-600/[0.07]", text: "text-sky-700" }
+                : { Icon: LogOut, name: "Exit pass", line: "Going out of campus", sub: "Checked at the gate as you leave", tag: "OUT", wash: "from-orange-500/[0.14] via-orange-400/[0.05]", chip: "from-[#ff8a75] via-[#ff5a43] to-[#d23420] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(224,68,42,0.7)]", tagCls: "from-[#ff6a55] to-[#d23420]", mark: "text-orange-600/[0.07]", text: "text-[#c2410c]" };
             return (
               <div className="relative -mx-4 -mt-4 mb-4 overflow-hidden rounded-t-3xl px-4 pb-6 pt-5 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
                 {/* The colour wash fades away at the bottom, so the header melts into the form (no line, no edge) */}
@@ -1084,10 +1084,10 @@ function PermissionFormView({
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="text-xl font-semibold leading-tight tracking-tight text-zinc-100">{d.name}</span>
-                      {/* Text box trimmed to the capitals, so the padding is truly equal above and below; the last
-                          letter's spacing is taken back, and each word gets a small optical nudge (letters carry uneven side
-                          space), so it is centred side to side too */}
-                      <span data-pass-tag className={`inline-block rounded-full bg-gradient-to-b px-2 py-[5px] text-[10px] font-bold leading-none tracking-[0.14em] text-white [text-box:trim-both_cap_alphabetic] ${d.tagCls}`}><span className="relative -mr-[0.14em]" style={{ left: d.nudge }}>{d.tag}</span></span>
+                      {/* Text box trimmed to the capitals, so the padding is truly equal above and below; the left side gets
+                          extra padding equal to the letter spacing (the last letter carries it on the right), so it is
+                          centred side to side at every screen scale (measured at 1x–3x) */}
+                      <span data-pass-tag className={`inline-block rounded-full bg-gradient-to-b py-[5px] pl-[calc(0.5rem+0.14em)] pr-2 text-[10px] font-bold leading-none tracking-[0.14em] text-white [text-box:trim-both_cap_alphabetic] ${d.tagCls}`}>{d.tag}</span>
                     </p>
                     <p className={`mt-1 text-sm font-semibold leading-snug ${d.text}`}>{d.line}</p>
                     <p className="text-[13px] leading-snug text-zinc-500">{d.sub}</p>
