@@ -5,7 +5,7 @@ import { usePassWatch, QR_LIVE_CHECK_MS } from "@/hooks/use-pass-watch";
 import { nextQrToken, qrRotateMs, rememberOfflineQr } from "@/lib/qr/offline-qr";
 import { holdPassScreen } from "@/lib/signed-out";
 import { DateField } from "@/components/ui/date-field";
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -875,20 +875,24 @@ function PermissionFormView({
 
   // Always opens on "Going out"; the student switches if they need another pass
   const [requestType, setRequestType] = useState<"EXIT" | "ENTRY" | "HOSTEL">("EXIT");
-  // Switching Going out ⇄ Coming in: the form slides in from the side of the chosen button, so it
-  // is plain that it is now a different pass (the graphics card animates it; nothing is rebuilt)
-  const formCardRef = useRef<HTMLDivElement>(null);
+  // Switching Going out ⇄ Coming in: the form's header slides in from the side of the chosen button and
+  // its colour wash fades in, so it is plain that it is now a different pass. Only the small header
+  // moves (sliding the whole tall form card was heavy on phones); the graphics card does it.
+  const headRef = useRef<HTMLDivElement>(null);
+  const washRef = useRef<HTMLDivElement>(null);
   const lastType = useRef(requestType);
   useEffect(() => {
     if (lastType.current === requestType) return;
     const fromRight = lastType.current === "EXIT";
     lastType.current = requestType;
-    const el = formCardRef.current;
+    const el = headRef.current;
     if (!el || typeof el.animate !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
     el.animate(
-      [{ opacity: 0.2, transform: `translateX(${fromRight ? 18 : -18}px)` }, { opacity: 1, transform: "none" }],
-      { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+      [{ opacity: 0, transform: `translate3d(${fromRight ? 24 : -24}px,0,0)` }, { opacity: 1, transform: "none" }],
+      { duration: 340, easing: ease }
     );
+    washRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: ease });
   }, [requestType]);
   // Hostellers' exit requests are outing passes (date range + parent contact)
   const isOuting = isHosteller && requestType === "EXIT";
@@ -1012,80 +1016,18 @@ function PermissionFormView({
         </h1>
       </div>
 
-      {/* Which way are you going? */}
-      <div
-        role="radiogroup"
-        aria-label="Which way are you going?"
-        className="relative isolate grid grid-cols-2 gap-1.5 rounded-full border border-orange-500/15 bg-white p-1.5 shadow-[inset_0_1px_2px_rgba(16,24,40,0.06),0_10px_24px_-20px_rgba(207,62,37,0.5)]"
-      >
-        {/* The red-orange pill slides under the chosen side (transform only: smooth, no layout work) */}
-        <span
-          aria-hidden="true"
-          className={`pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 -z-10 w-[calc((100%-18px)/2)] rounded-full bg-gradient-to-b transition-[transform,background-color,box-shadow] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none ${
-            requestType === "ENTRY"
-              ? "from-[#22c55e] to-[#15803d] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-10px_rgba(21,128,61,0.7)]"
-              : requestType === "HOSTEL"
-              ? "from-[#38bdf8] to-[#0369a1] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-10px_rgba(3,105,161,0.7)]"
-              : "from-[#ff6a55] to-[#d23420] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-10px_rgba(224,68,42,0.7)]"
-          }`}
-          style={{ transform: requestType === "EXIT" ? "translate3d(0,0,0)" : "translate3d(calc(100% + 6px),0,0)" }}
-        />
-        {(
-          [
-            {
-              type: "EXIT" as const,
-              icon: LogOut,
-              tone: "text-orange-400",
-              title: "Going out",
-              hint: "Leave campus",
-            },
-            // Hostellers come back on their outing pass's QR (no entry request);
-            // instead they get the college → hostel pass
-            ...(isHosteller
-              ? [
-                  {
-                    type: "HOSTEL" as const,
-                    icon: BedDouble,
-                    tone: "text-sky-400",
-                    title: "To hostel",
-                    hint: "From college",
-                  },
-                ]
-              : [
-                  {
-                    type: "ENTRY" as const,
-                    icon: LogIn,
-                    tone: "text-emerald-400",
-                    title: "Coming in",
-                    hint: "Enter campus",
-                  },
-                ]),
-          ]
-        ).map((opt) => {
-          const selected = requestType === opt.type;
-          const Icon = opt.icon;
-          return (
-            <button
-              key={opt.type}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => {
-                setRequestType(opt.type);
-                if (opt.type === "HOSTEL") setFieldErrors({});
-              }}
-              className={`flex min-w-0 items-center justify-center gap-2 rounded-full px-2 sm:px-4 py-2 text-center transition-colors duration-300 ${
-                selected ? "text-white" : "text-zinc-500 hover:text-zinc-200"
-              }`}
-            >
-              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors duration-300 ${selected ? "bg-white/20 text-white ring-1 ring-white/30" : "bg-orange-500/10 text-orange-500 ring-1 ring-transparent"}`}>
-                <Icon className="h-4 w-4" />
-              </span>
-              <span className="truncate text-[14px] sm:text-[15px] font-semibold leading-tight">{opt.title}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Which way are you going? The switch moves at once on its own; the form follows in the
+          background (a transition), so the tap never waits for the whole form to redraw */}
+      <PassTypeSwitch
+        value={requestType}
+        hosteller={isHosteller}
+        onChange={(t) =>
+          startTransition(() => {
+            setRequestType(t);
+            if (t === "HOSTEL") setFieldErrors({});
+          })
+        }
+      />
 
       {/* Expiry Alert Banner */}
       {showExpiryAlert && (
@@ -1117,7 +1059,7 @@ function PermissionFormView({
       )}
 
       {/* Request form: the same numbered, boxed parts as the Edit details window */}
-      <div ref={formCardRef}>
+      <div>
       <Card>
         <CardContent className="p-4 sm:p-6">
           {/* The form's own header: which pass it makes, in the pass's colour — a soft wash across the top
@@ -1125,29 +1067,29 @@ function PermissionFormView({
           {(() => {
             const d =
               requestType === "ENTRY"
-                ? { Icon: LogIn, name: "Entry pass", line: "Coming into campus", sub: "Checked at the gate when you arrive", tag: "IN", wash: "from-emerald-500/[0.13] via-emerald-400/[0.05]", chip: "from-[#34d399] via-[#16a34a] to-[#15803d] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(21,128,61,0.65)]", tagCls: "from-emerald-500 to-emerald-700", mark: "text-emerald-600/[0.07]", rule: "via-emerald-500/40", text: "text-emerald-700" }
+                ? { Icon: LogIn, name: "Entry pass", line: "Coming into campus", sub: "Checked at the gate when you arrive", tag: "IN", wash: "from-emerald-500/[0.13] via-emerald-400/[0.05]", chip: "from-[#34d399] via-[#16a34a] to-[#15803d] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(21,128,61,0.65)]", tagCls: "from-emerald-500 to-emerald-700", mark: "text-emerald-600/[0.07]", text: "text-emerald-700" }
                 : requestType === "HOSTEL"
-                ? { Icon: BedDouble, name: "Hostel pass", line: "College to hostel", sub: "Checked at the gate", tag: "HOSTEL", wash: "from-sky-500/[0.13] via-sky-400/[0.05]", chip: "from-[#7dd3fc] via-[#0ea5e9] to-[#0369a1] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(3,105,161,0.65)]", tagCls: "from-sky-500 to-sky-700", mark: "text-sky-600/[0.07]", rule: "via-sky-500/40", text: "text-sky-700" }
-                : { Icon: LogOut, name: "Exit pass", line: "Going out of campus", sub: "Checked at the gate as you leave", tag: "OUT", wash: "from-orange-500/[0.14] via-orange-400/[0.05]", chip: "from-[#ff8a75] via-[#ff5a43] to-[#d23420] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(224,68,42,0.7)]", tagCls: "from-[#ff6a55] to-[#d23420]", mark: "text-orange-600/[0.07]", rule: "via-orange-500/40", text: "text-[#c2410c]" };
+                ? { Icon: BedDouble, name: "Hostel pass", line: "College to hostel", sub: "Checked at the gate", tag: "HOSTEL", wash: "from-sky-500/[0.13] via-sky-400/[0.05]", chip: "from-[#7dd3fc] via-[#0ea5e9] to-[#0369a1] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(3,105,161,0.65)]", tagCls: "from-sky-500 to-sky-700", mark: "text-sky-600/[0.07]", text: "text-sky-700" }
+                : { Icon: LogOut, name: "Exit pass", line: "Going out of campus", sub: "Checked at the gate as you leave", tag: "OUT", wash: "from-orange-500/[0.14] via-orange-400/[0.05]", chip: "from-[#ff8a75] via-[#ff5a43] to-[#d23420] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(224,68,42,0.7)]", tagCls: "from-[#ff6a55] to-[#d23420]", mark: "text-orange-600/[0.07]", text: "text-[#c2410c]" };
             return (
-              <div className={`relative -mx-4 -mt-4 mb-5 overflow-hidden rounded-t-3xl bg-gradient-to-br to-transparent px-4 pb-5 pt-5 transition-colors duration-500 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6 ${d.wash}`}>
+              <div className="relative -mx-4 -mt-4 mb-4 overflow-hidden rounded-t-3xl px-4 pb-6 pt-5 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
+                {/* The colour wash fades away at the bottom, so the header melts into the form (no line, no edge) */}
+                <div ref={washRef} aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-gradient-to-br to-transparent [mask-image:linear-gradient(to_bottom,black_45%,transparent)] ${d.wash}`} />
                 {/* Faint big icon on the right: the pass's mark, like a watermark on a ticket */}
                 <d.Icon aria-hidden="true" className={`pointer-events-none absolute -right-3 -top-3 h-28 w-28 rotate-[-12deg] ${d.mark}`} strokeWidth={1.5} />
-                <div key={requestType} className="relative flex min-w-0 items-center gap-4 animate-[fadeIn_0.3s_ease-out_both]">
+                <div ref={headRef} className="relative flex min-w-0 items-center gap-4">
                   <span className={`relative flex h-14 w-14 shrink-0 items-center justify-center rounded-[1.1rem] bg-gradient-to-br text-white ring-4 ring-white/70 ${d.chip}`}>
                     <d.Icon className="h-6 w-6" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="text-xl font-semibold leading-tight tracking-tight text-zinc-100">{d.name}</span>
-                      <span className={`rounded-full bg-gradient-to-b px-2.5 py-0.5 text-[10px] font-bold tracking-[0.14em] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] ${d.tagCls}`}>{d.tag}</span>
+                      <span className={`inline-flex h-[18px] items-center rounded-full bg-gradient-to-b pl-[calc(0.5rem+0.14em)] pr-2 text-[10px] font-bold leading-none tracking-[0.14em] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] ${d.tagCls}`}>{d.tag}</span>
                     </p>
                     <p className={`mt-1 text-sm font-semibold leading-snug ${d.text}`}>{d.line}</p>
                     <p className="text-[13px] leading-snug text-zinc-500">{d.sub}</p>
                   </div>
                 </div>
-                {/* Where the header ends: a fine line in the pass's colour, fading at both ends */}
-                <div aria-hidden="true" className={`absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent to-transparent ${d.rule}`} />
               </div>
             );
           })()}
@@ -1478,5 +1420,93 @@ function ValidityCountdown({ expiresAt, status }: { expiresAt: string | Date | n
             {isExpired ? "Pass Expired" : timeLeft || "Calculating validity..."}
           </span>
         </div>
+  );
+}
+
+// The Going out ⇄ Coming in (or To hostel) switch. It keeps its own "shown" side so the pill slides
+// on the very frame of the tap; the parent's form updates afterwards in a transition.
+type PassType = "EXIT" | "ENTRY" | "HOSTEL";
+function PassTypeSwitch({ value, hosteller, onChange }: { value: PassType; hosteller: boolean; onChange: (t: PassType) => void }) {
+  const [shown, setShown] = useState<PassType>(value);
+  const [prev, setPrev] = useState(value);
+  if (prev !== value) {
+    setPrev(value);
+    setShown(value);
+  }
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Which way are you going?"
+      className="relative isolate grid grid-cols-2 gap-1.5 rounded-full border border-orange-500/15 bg-white p-1.5 shadow-[inset_0_1px_2px_rgba(16,24,40,0.06),0_10px_24px_-20px_rgba(207,62,37,0.5)]"
+    >
+      {/* The red-orange pill slides under the chosen side (transform only: smooth, no layout work) */}
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 -z-10 w-[calc((100%-18px)/2)] rounded-full bg-gradient-to-b transition-transform duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none ${
+          shown === "ENTRY"
+            ? "from-[#22c55e] to-[#15803d] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-10px_rgba(21,128,61,0.7)]"
+            : shown === "HOSTEL"
+            ? "from-[#38bdf8] to-[#0369a1] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-10px_rgba(3,105,161,0.7)]"
+            : "from-[#ff6a55] to-[#d23420] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-10px_rgba(224,68,42,0.7)]"
+        }`}
+        style={{ transform: shown === "EXIT" ? "translate3d(0,0,0)" : "translate3d(calc(100% + 6px),0,0)" }}
+      />
+      {(
+        [
+          {
+            type: "EXIT" as const,
+            icon: LogOut,
+            tone: "text-orange-400",
+            title: "Going out",
+            hint: "Leave campus",
+          },
+          // Hostellers come back on their outing pass's QR (no entry request);
+          // instead they get the college → hostel pass
+          ...(hosteller
+            ? [
+                {
+                  type: "HOSTEL" as const,
+                  icon: BedDouble,
+                  tone: "text-sky-400",
+                  title: "To hostel",
+                  hint: "From college",
+                },
+              ]
+            : [
+                {
+                  type: "ENTRY" as const,
+                  icon: LogIn,
+                  tone: "text-emerald-400",
+                  title: "Coming in",
+                  hint: "Enter campus",
+                },
+              ]),
+        ]
+      ).map((opt) => {
+        const selected = shown === opt.type;
+        const Icon = opt.icon;
+        return (
+          <button
+            key={opt.type}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => {
+              if (opt.type === shown) return;
+              setShown(opt.type);
+              onChange(opt.type);
+            }}
+            className={`flex min-w-0 items-center justify-center gap-2 rounded-full px-2 sm:px-4 py-2 text-center transition-colors duration-300 ${
+              selected ? "text-white" : "text-zinc-500 hover:text-zinc-200"
+            }`}
+          >
+            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors duration-300 ${selected ? "bg-white/20 text-white ring-1 ring-white/30" : "bg-orange-500/10 text-orange-500 ring-1 ring-transparent"}`}>
+              <Icon className="h-4 w-4" />
+            </span>
+            <span className="truncate text-[14px] sm:text-[15px] font-semibold leading-tight">{opt.title}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
