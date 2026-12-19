@@ -1120,23 +1120,34 @@ function PermissionFormView({
       <div ref={formCardRef}>
       <Card>
         <CardContent className="p-4 sm:p-6">
-          {/* Which pass this form makes: a slim band in the pass's colour (part of the form, not another box) */}
+          {/* The form's own header: which pass it makes, in the pass's colour — a soft wash across the top
+              of the card (edge to edge, not a box inside it), a glowing icon and a faint watermark */}
           {(() => {
             const d =
               requestType === "ENTRY"
-                ? { Icon: LogIn, name: "Entry pass", when: "checked when you arrive", band: "border-emerald-500/25 bg-emerald-50/70 text-emerald-800", chip: "from-[#22c55e] to-[#15803d]" }
+                ? { Icon: LogIn, name: "Entry pass", line: "Coming into campus", sub: "Checked at the gate when you arrive", tag: "IN", wash: "from-emerald-500/[0.13] via-emerald-400/[0.05]", chip: "from-[#34d399] via-[#16a34a] to-[#15803d] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(21,128,61,0.65)]", tagCls: "from-emerald-500 to-emerald-700", mark: "text-emerald-600/[0.07]", rule: "via-emerald-500/40", text: "text-emerald-700" }
                 : requestType === "HOSTEL"
-                ? { Icon: BedDouble, name: "Hostel pass", when: "college → hostel", band: "border-sky-500/25 bg-sky-50/70 text-sky-800", chip: "from-[#38bdf8] to-[#0369a1]" }
-                : { Icon: LogOut, name: "Exit pass", when: "checked as you leave", band: "border-orange-500/25 bg-orange-50/70 text-orange-800", chip: "from-[#ff6a55] to-[#d23420]" };
+                ? { Icon: BedDouble, name: "Hostel pass", line: "College to hostel", sub: "Checked at the gate", tag: "HOSTEL", wash: "from-sky-500/[0.13] via-sky-400/[0.05]", chip: "from-[#7dd3fc] via-[#0ea5e9] to-[#0369a1] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(3,105,161,0.65)]", tagCls: "from-sky-500 to-sky-700", mark: "text-sky-600/[0.07]", rule: "via-sky-500/40", text: "text-sky-700" }
+                : { Icon: LogOut, name: "Exit pass", line: "Going out of campus", sub: "Checked at the gate as you leave", tag: "OUT", wash: "from-orange-500/[0.14] via-orange-400/[0.05]", chip: "from-[#ff8a75] via-[#ff5a43] to-[#d23420] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(224,68,42,0.7)]", tagCls: "from-[#ff6a55] to-[#d23420]", mark: "text-orange-600/[0.07]", rule: "via-orange-500/40", text: "text-[#c2410c]" };
             return (
-              <div key={requestType} className={`mb-4 flex min-w-0 items-center gap-2.5 rounded-2xl border px-3 py-2 transition-colors duration-300 animate-[fadeIn_0.25s_ease-out_both] ${d.band}`}>
-                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] ${d.chip}`}>
-                  <d.Icon className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <p className="min-w-0 leading-tight">
-                  <span className="block text-sm font-bold uppercase tracking-[0.06em]">{d.name}</span>
-                  <span className="block text-xs font-medium text-zinc-500">{d.when.charAt(0).toUpperCase() + d.when.slice(1)}</span>
-                </p>
+              <div className={`relative -mx-4 -mt-4 mb-5 overflow-hidden rounded-t-3xl bg-gradient-to-br to-transparent px-4 pb-5 pt-5 transition-colors duration-500 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6 ${d.wash}`}>
+                {/* Faint big icon on the right: the pass's mark, like a watermark on a ticket */}
+                <d.Icon aria-hidden="true" className={`pointer-events-none absolute -right-3 -top-3 h-28 w-28 rotate-[-12deg] ${d.mark}`} strokeWidth={1.5} />
+                <div key={requestType} className="relative flex min-w-0 items-center gap-4 animate-[fadeIn_0.3s_ease-out_both]">
+                  <span className={`relative flex h-14 w-14 shrink-0 items-center justify-center rounded-[1.1rem] bg-gradient-to-br text-white ring-4 ring-white/70 ${d.chip}`}>
+                    <d.Icon className="h-6 w-6" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span className="text-xl font-semibold leading-tight tracking-tight text-zinc-100">{d.name}</span>
+                      <span className={`rounded-full bg-gradient-to-b px-2.5 py-0.5 text-[10px] font-bold tracking-[0.14em] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] ${d.tagCls}`}>{d.tag}</span>
+                    </p>
+                    <p className={`mt-1 text-sm font-semibold leading-snug ${d.text}`}>{d.line}</p>
+                    <p className="text-[13px] leading-snug text-zinc-500">{d.sub}</p>
+                  </div>
+                </div>
+                {/* Where the header ends: a fine line in the pass's colour, fading at both ends */}
+                <div aria-hidden="true" className={`absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent to-transparent ${d.rule}`} />
               </div>
             );
           })()}
