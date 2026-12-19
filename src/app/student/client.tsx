@@ -1087,27 +1087,6 @@ function PermissionFormView({
         })}
       </div>
 
-      {/* Which pass this is, in plain words (changes colour and text with the switch above) */}
-      {(() => {
-        const d =
-          requestType === "ENTRY"
-            ? { Icon: LogIn, title: "Coming in pass", line: "You are coming INTO campus. Security checks this pass when you arrive at the gate.", box: "border-emerald-500/30 bg-gradient-to-br from-emerald-50 to-white", tile: "from-[#22c55e] to-[#15803d]", text: "text-emerald-800" }
-            : requestType === "HOSTEL"
-            ? { Icon: BedDouble, title: "College → hostel pass", line: "You are going from college to your hostel. Security checks this pass at the gate.", box: "border-sky-500/30 bg-gradient-to-br from-sky-50 to-white", tile: "from-[#38bdf8] to-[#0369a1]", text: "text-sky-800" }
-            : { Icon: LogOut, title: "Going out pass", line: "You are going OUT of campus. Security checks this pass when you leave the gate.", box: "border-orange-500/30 bg-gradient-to-br from-orange-50 to-white", tile: "from-[#ff6a55] to-[#d23420]", text: "text-orange-800" };
-        return (
-          <div key={requestType} className={`flex items-center gap-3 rounded-2xl border px-4 py-3 shadow-[0_10px_24px_-20px_rgba(16,24,40,0.45)] animate-[fadeIn_0.28s_ease-out_both] ${d.box}`}>
-            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] ${d.tile}`}>
-              <d.Icon className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className={`text-base font-bold leading-tight ${d.text}`}>{d.title}</p>
-              <p className="mt-0.5 text-sm leading-snug text-zinc-400">{d.line}</p>
-            </div>
-          </div>
-        );
-      })()}
-
       {/* Expiry Alert Banner */}
       {showExpiryAlert && (
         <div className="relative rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-50 to-white px-4 py-3.5 shadow-[0_10px_24px_-18px_rgba(217,119,6,0.5)] animate-[fadeIn_0.28s_ease-out_both]">
@@ -1124,7 +1103,7 @@ function PermissionFormView({
             <span>Gate Pass Expired</span>
           </div>
           <p className="mt-1.5 pl-[1.875rem] pr-2 text-sm leading-relaxed text-zinc-400">
-            Your previous approved gate pass for <span className="font-medium text-zinc-100">&ldquo;{latestPermission.purpose}&rdquo;</span> expired because it was not scanned at the gate within the valid time window. You must submit a new request.
+            Your <span className="font-semibold text-zinc-100">&ldquo;{latestPermission.purpose}&rdquo;</span> pass was not scanned at the gate in time. Send a new request below.
           </p>
         </div>
       )}
@@ -1141,6 +1120,26 @@ function PermissionFormView({
       <div ref={formCardRef}>
       <Card>
         <CardContent className="p-4 sm:p-6">
+          {/* Which pass this form makes: a slim band in the pass's colour (part of the form, not another box) */}
+          {(() => {
+            const d =
+              requestType === "ENTRY"
+                ? { Icon: LogIn, name: "Entry pass", when: "checked when you arrive", band: "border-emerald-500/25 bg-emerald-50/70 text-emerald-800", chip: "from-[#22c55e] to-[#15803d]" }
+                : requestType === "HOSTEL"
+                ? { Icon: BedDouble, name: "Hostel pass", when: "college → hostel", band: "border-sky-500/25 bg-sky-50/70 text-sky-800", chip: "from-[#38bdf8] to-[#0369a1]" }
+                : { Icon: LogOut, name: "Exit pass", when: "checked as you leave", band: "border-orange-500/25 bg-orange-50/70 text-orange-800", chip: "from-[#ff6a55] to-[#d23420]" };
+            return (
+              <div key={requestType} className={`mb-4 flex min-w-0 items-center gap-2.5 rounded-2xl border px-3 py-2 transition-colors duration-300 animate-[fadeIn_0.25s_ease-out_both] ${d.band}`}>
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] ${d.chip}`}>
+                  <d.Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <p className="min-w-0 leading-tight">
+                  <span className="block text-sm font-bold uppercase tracking-[0.06em]">{d.name}</span>
+                  <span className="block text-xs font-medium text-zinc-500">{d.when.charAt(0).toUpperCase() + d.when.slice(1)}</span>
+                </p>
+              </div>
+            );
+          })()}
           <form ref={formRef} onSubmit={handleSubmit} className="form-metal space-y-4">
             <input type="hidden" name="type" value={requestType} />
 
