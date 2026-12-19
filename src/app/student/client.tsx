@@ -875,6 +875,21 @@ function PermissionFormView({
 
   // Always opens on "Going out"; the student switches if they need another pass
   const [requestType, setRequestType] = useState<"EXIT" | "ENTRY" | "HOSTEL">("EXIT");
+  // Switching Going out ⇄ Coming in: the form slides in from the side of the chosen button, so it
+  // is plain that it is now a different pass (the graphics card animates it; nothing is rebuilt)
+  const formCardRef = useRef<HTMLDivElement>(null);
+  const lastType = useRef(requestType);
+  useEffect(() => {
+    if (lastType.current === requestType) return;
+    const fromRight = lastType.current === "EXIT";
+    lastType.current = requestType;
+    const el = formCardRef.current;
+    if (!el || typeof el.animate !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.animate(
+      [{ opacity: 0.2, transform: `translateX(${fromRight ? 18 : -18}px)` }, { opacity: 1, transform: "none" }],
+      { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+  }, [requestType]);
   // Hostellers' exit requests are outing passes (date range + parent contact)
   const isOuting = isHosteller && requestType === "EXIT";
   const studentName = useAppStore((s) => s.user?.name) ?? "";
@@ -1006,7 +1021,13 @@ function PermissionFormView({
         {/* The red-orange pill slides under the chosen side (transform only: smooth, no layout work) */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 -z-10 w-[calc((100%-18px)/2)] rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-10px_rgba(224,68,42,0.7)] transition-transform duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none"
+          className={`pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 -z-10 w-[calc((100%-18px)/2)] rounded-full bg-gradient-to-b transition-[transform,background-color,box-shadow] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none ${
+            requestType === "ENTRY"
+              ? "from-[#22c55e] to-[#15803d] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-10px_rgba(21,128,61,0.7)]"
+              : requestType === "HOSTEL"
+              ? "from-[#38bdf8] to-[#0369a1] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-10px_rgba(3,105,161,0.7)]"
+              : "from-[#ff6a55] to-[#d23420] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_20px_-10px_rgba(224,68,42,0.7)]"
+          }`}
           style={{ transform: requestType === "EXIT" ? "translate3d(0,0,0)" : "translate3d(calc(100% + 6px),0,0)" }}
         />
         {(
@@ -1066,22 +1087,43 @@ function PermissionFormView({
         })}
       </div>
 
+      {/* Which pass this is, in plain words (changes colour and text with the switch above) */}
+      {(() => {
+        const d =
+          requestType === "ENTRY"
+            ? { Icon: LogIn, title: "Coming in pass", line: "You are coming INTO campus. Security checks this pass when you arrive at the gate.", box: "border-emerald-500/30 bg-gradient-to-br from-emerald-50 to-white", tile: "from-[#22c55e] to-[#15803d]", text: "text-emerald-800" }
+            : requestType === "HOSTEL"
+            ? { Icon: BedDouble, title: "College → hostel pass", line: "You are going from college to your hostel. Security checks this pass at the gate.", box: "border-sky-500/30 bg-gradient-to-br from-sky-50 to-white", tile: "from-[#38bdf8] to-[#0369a1]", text: "text-sky-800" }
+            : { Icon: LogOut, title: "Going out pass", line: "You are going OUT of campus. Security checks this pass when you leave the gate.", box: "border-orange-500/30 bg-gradient-to-br from-orange-50 to-white", tile: "from-[#ff6a55] to-[#d23420]", text: "text-orange-800" };
+        return (
+          <div key={requestType} className={`flex items-center gap-3 rounded-2xl border px-4 py-3 shadow-[0_10px_24px_-20px_rgba(16,24,40,0.45)] animate-[fadeIn_0.28s_ease-out_both] ${d.box}`}>
+            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] ${d.tile}`}>
+              <d.Icon className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className={`text-base font-bold leading-tight ${d.text}`}>{d.title}</p>
+              <p className="mt-0.5 text-sm leading-snug text-zinc-400">{d.line}</p>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Expiry Alert Banner */}
       {showExpiryAlert && (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-amber-500/30 bg-white px-4 py-3 text-sm font-semibold text-amber-800 shadow-[0_10px_24px_-18px_rgba(217,119,6,0.5)]">
+        <div className="relative rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-50 to-white px-4 py-3.5 shadow-[0_10px_24px_-18px_rgba(217,119,6,0.5)] animate-[fadeIn_0.28s_ease-out_both]">
           <button
             type="button"
             aria-label="Dismiss"
             onClick={closeExpiryAlert}
-            className="absolute top-2 right-2 flex h-10 w-10 items-center justify-center rounded-full text-amber-400/70 hover:text-amber-400 hover:bg-amber-500/10 transition-colors"
+            className="absolute right-2 top-2 flex h-10 w-10 items-center justify-center rounded-full text-amber-700/70 transition-colors hover:bg-amber-500/10 hover:text-amber-800"
           >
             <X className="h-4 w-4" />
           </button>
-          <div className="flex items-center gap-2.5 pr-10 text-amber-400 font-medium text-sm">
+          <div className="flex items-center gap-2.5 pr-10 text-base font-bold text-amber-800">
             <Clock className="h-5 w-5 flex-shrink-0" />
             <span>Gate Pass Expired</span>
           </div>
-          <p className="mt-2 text-xs text-zinc-300 pl-7 pr-2 leading-relaxed">
+          <p className="mt-1.5 pl-[1.875rem] pr-2 text-sm leading-relaxed text-zinc-400">
             Your previous approved gate pass for <span className="font-medium text-zinc-100">&ldquo;{latestPermission.purpose}&rdquo;</span> expired because it was not scanned at the gate within the valid time window. You must submit a new request.
           </p>
         </div>
@@ -1096,6 +1138,7 @@ function PermissionFormView({
       )}
 
       {/* Request form: the same numbered, boxed parts as the Edit details window */}
+      <div ref={formCardRef}>
       <Card>
         <CardContent className="p-4 sm:p-6">
           <form ref={formRef} onSubmit={handleSubmit} className="form-metal space-y-4">
@@ -1200,13 +1243,14 @@ function PermissionFormView({
               ) : (
                 <>
                   <Send className="h-4 w-4" />
-                  Send request
+                  {requestType === "ENTRY" ? "Send coming-in request" : requestType === "HOSTEL" ? "Send hostel pass request" : "Send going-out request"}
                 </>
               )}
             </Button>
           </form>
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

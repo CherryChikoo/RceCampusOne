@@ -291,6 +291,13 @@ html.security-text .glass:not(.loading-pill) {
   content-visibility: auto;
   contain-intrinsic-size: auto 112px;
 }
+/* A record's coolie rows (often 20+): rows below the screen are laid out and drawn only when
+   scrolled near, so opening a big record no longer lays out every row at once (the phone stutter).
+   (Rows hold no shadows or pop-ups, which this would clip.) */
+.lazy-rows > * {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 132px;
+}
 
 /* People who asked their phone for less motion: no animations */
 @media (prefers-reduced-motion: reduce) {
@@ -1023,38 +1030,12 @@ html.popup-open [data-page-scroll] *::after {
 }
 
 /*
- * Phones and tablets (touch screens): calm, cheap motion only.
- * While a screen opens or a list changes the phone is busy drawing it; fades, rings and
- * height slides on top of that work are what stutter. So on touch screens:
- * - content appears at once where it will stay (no fade-in of pages, lists or cards),
- * - live "ping" dots stay still (no repaint on every frame, forever),
- * - the reminder icon ring is off,
- * - folds open and close at once (animating height re-lays out the whole page per frame),
- * - glows that loop are still.
- * Kept: taps (press-down scale), the menu slide, the book switch pill, toasts — all on the
- * graphics card (transform / opacity only).
+ * Phones and tablets: every page fade, list fade, step slide, fold and live dot runs as on a
+ * laptop (they only move / fade — the graphics card does them). Only the looping glow (a shadow
+ * repainted every frame, forever) stays still on touch screens.
  */
-@media (max-width: 1023px), (pointer: coarse) {
-  .page-enter,
-  .animate-fade-in,
-  .soft-swap,
-  .animate-slide-in,
-  .animate-scale-in,
-  .animate-pulse-glow,
-  .step-enter-next,
-  .step-enter-back,
-  [class*="animate-[fadeIn"],
-  [class*="animate-[collapseLite_"] {
+@media (pointer: coarse) {
+  .animate-pulse-glow {
     animation: none !important;
-  }
-  .animate-ping {
-    animation: none !important;
-    opacity: 0 !important;
-  }
-  .reminder-pulse::before {
-    animation: none !important;
-  }
-  [class*="transition-[grid-template-rows"] {
-    transition: none !important;
   }
 }

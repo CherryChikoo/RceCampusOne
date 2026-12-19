@@ -354,7 +354,8 @@ export function RegistersHub({
 
   return (
     <div className={isSecurity ? "mx-auto max-w-3xl space-y-5" : "mx-auto max-w-7xl space-y-5"}>
-      <div className="flex items-end justify-between gap-3">
+      {/* Phones: the title on its own line, the buttons in a row under it (side by side they squeezed the title to one letter per line) */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           {!isSecurity && <BackButton href={base} label={t("Back to Dashboard")} />}
           <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-zinc-100 flex flex-wrap items-center gap-2">
@@ -362,19 +363,26 @@ export function RegistersHub({
           </h1>
         </div>
         {canBuild && (
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center sm:justify-end">
             {/* Which registers Security sees: its own view, right here */}
             <button
               type="button"
               onClick={() => showAccessView(!accessView)}
               aria-pressed={accessView}
               className={cn(
-                "inline-flex h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold shadow-card transition-[background-color,border-color,color] active:scale-[0.98]",
+                "inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold leading-tight shadow-card transition-[background-color,border-color,color,transform] active:scale-[0.98]",
                 accessView ? "border-orange-500/40 bg-orange-50 text-orange-700" : "border-zinc-800 bg-white text-zinc-100 hover:border-orange-500/40"
               )}
             >
-              {accessView ? <ArrowLeft className="h-4 w-4" /> : <EyeOff className="h-4 w-4 text-orange-500" />}
-              {accessView ? t("All registers") : t("Show / hide for Security")}
+              {accessView ? <ArrowLeft className="h-4 w-4 shrink-0" /> : <EyeOff className="h-4 w-4 shrink-0 text-orange-500" />}
+              <span className="min-w-0 text-center">
+                {accessView ? t("All registers") : (
+                  <>
+                    <span className="sm:hidden">{t("Show / hide")}</span>
+                    <span className="hidden sm:inline">{t("Show / hide for Security")}</span>
+                  </>
+                )}
+              </span>
             </button>
             {/* Make a new register or change one: a pop-up */}
             <button
@@ -382,7 +390,7 @@ export function RegistersHub({
               onPointerEnter={() => void loadRegisterBuilder()}
               onPointerDown={() => void loadRegisterBuilder()}
               onClick={() => setManaging(true)}
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] px-5 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_10px_20px_-12px_rgba(207,62,37,0.7)] transition-[filter,transform] hover:brightness-105 active:scale-[0.98]"
+              className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#ff6a55] to-[#d23420] px-5 py-2 text-sm font-semibold leading-tight text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_10px_20px_-12px_rgba(207,62,37,0.7)] transition-[filter,transform] hover:brightness-105 active:scale-[0.98]"
             >
               <Plus className="h-4 w-4" />
               <span className="hidden sm:inline">{t("Create & manage registers")}</span>

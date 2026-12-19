@@ -241,6 +241,15 @@ export function EntryRegisterView({
   const [loading, setLoading] = useState(false);
   // Bumped when a new date / filter's list replaces the one on screen: the new list fades in
   const [swapNo, setSwapNo] = useState(0);
+  // A new day / page / filter: the list fades in softly (the graphics card animates it; the list
+  // itself is not rebuilt, which is what made phones stutter before)
+  const swapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = swapRef.current;
+    if (!swapNo || !el || typeof el.animate !== "function") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.animate([{ opacity: 0.35, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+  }, [swapNo]);
   const [staff, setStaff] = useState<StaffOption[]>([]);
   const [selected, setSelected] = useState<Entry | null>(null);
   // Security's tablets keep the big bold cards; office logins get the calm compact one
@@ -1004,6 +1013,7 @@ export function EntryRegisterView({
       )}
 
       <LoadingPill active={loading} />
+      <div ref={swapRef} className="min-w-0">
       {insideOnly ? (
         // Inside now: one card per person, the main action on the right (tablets) or under (phones)
         data && data.entries.length > 0 ? (
@@ -1390,6 +1400,7 @@ export function EntryRegisterView({
         )}
       </Card>
       )}
+      </div>
 
       {data && <PagerBar page={filters.page} pageSize={data.pageSize} total={data.total} onPageChange={filters.setPage} itemLabel={t("records")} />}
 
@@ -2640,7 +2651,7 @@ function ValuesGrid({
             {rows.length === 0 ? (
               <p className="text-sm text-zinc-500">{t("None")}</p>
             ) : isCoolieBook(def.key) && g.key === "workers" ? (
-              <ul className={cn("divide-y overflow-hidden rounded-3xl border bg-white shadow-card", securityView ? "border-orange-500/15" : "border-zinc-700", securityView ? "divide-zinc-200/70" : "divide-zinc-800/70")}>
+              <ul className={cn("lazy-rows divide-y overflow-hidden rounded-3xl border bg-white shadow-card", securityView ? "border-orange-500/15" : "border-zinc-700", securityView ? "divide-zinc-200/70" : "divide-zinc-800/70")}>
                 {rows.map((row, i) => {
                   const paid = coolie?.payments.get(i);
                   const final = row.final === true;

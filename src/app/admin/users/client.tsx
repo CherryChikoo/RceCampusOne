@@ -53,7 +53,7 @@ function DetailRow({ open, colSpan, children }: { open: boolean; colSpan: number
 function TapRow({ head, details, lead }: { head: React.ReactNode; details: () => React.ReactNode; lead?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <li className={cn(open && "bg-orange-500/[0.03]")}>
+    <li className={cn("transition-[margin,border-radius,box-shadow,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]", open && "relative z-[1] mx-2 my-2.5 rounded-2xl border border-orange-500/25 bg-white shadow-[0_14px_30px_-20px_rgba(207,62,37,0.45)]")}>
       <div className="flex items-center">
         {lead && <div className="flex shrink-0 items-center pl-4 sm:pl-5">{lead}</div>}
         <button
@@ -568,8 +568,8 @@ export function UserManagementClient({
       return (
         <div className="space-y-4">
           {/* Detail tiles */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-            <div className="rounded-2xl border border-zinc-800 bg-white p-4 space-y-1.5 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
+            <div className="col-span-2 sm:col-span-1 rounded-2xl border border-zinc-800 bg-white p-3.5 sm:p-4 space-y-1.5 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
               <span className={tileLabelCls}>
                 <GraduationCap className="h-3.5 w-3.5 text-orange-400" />
                 Academic Cohort
@@ -583,7 +583,7 @@ export function UserManagementClient({
               </p>
             </div>
 
-            <div className="rounded-2xl border border-zinc-800 bg-white p-4 space-y-1.5 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+            <div className="rounded-2xl border border-zinc-800 bg-white p-3.5 sm:p-4 space-y-1.5 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
               <span className={tileLabelCls}>
                 <Building2 className="h-3.5 w-3.5 text-orange-400" />
                 Residency & Hostel
@@ -603,7 +603,7 @@ export function UserManagementClient({
               </p>
             </div>
 
-            <div className="rounded-2xl border border-zinc-800 bg-white p-4 space-y-1.5 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+            <div className="col-span-2 sm:col-span-1 order-last sm:order-none xl:order-none rounded-2xl border border-zinc-800 bg-white p-3.5 sm:p-4 space-y-1.5 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
               <span className={tileLabelCls}>
                 <Users className="h-3.5 w-3.5 text-orange-400" />
                 Assigned Mentors
@@ -621,7 +621,7 @@ export function UserManagementClient({
               )}
             </div>
 
-            <div className="rounded-2xl border border-zinc-800 bg-white p-4 space-y-1.5 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+            <div className="rounded-2xl border border-zinc-800 bg-white p-3.5 sm:p-4 space-y-1.5 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
               <span className={tileLabelCls}>
                 <Shield className="h-3.5 w-3.5 text-orange-400" />
                 Campus & Account
@@ -651,11 +651,12 @@ export function UserManagementClient({
     };
     const designation = u.designation || u.faculty?.designation || roleName[u.role] || u.role;
     const joined = u.createdAt ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(u.createdAt)) : "—";
-    const tile = "rounded-2xl border border-zinc-800 bg-white p-4 space-y-1.5 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]";
+    const tile = "rounded-2xl border border-zinc-800 bg-white p-3.5 sm:p-4 space-y-1.5 min-w-0 shadow-[0_1px_2px_rgba(16,24,40,0.04)]";
+    const wide = "col-span-2 sm:col-span-1";
     return (
       <div className="space-y-3 min-w-0">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div className={tile}>
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
+          <div className={cn(tile, wide)}>
             <span className={tileLabelCls}>
               <Briefcase className="h-3.5 w-3.5 text-orange-400" />
               Role
@@ -663,7 +664,7 @@ export function UserManagementClient({
             <p className="text-[15px] font-semibold leading-snug text-zinc-100 break-words">{designation}</p>
             {(roleName[u.role] || u.role) !== designation && <p className="text-[13px] text-zinc-500">{roleName[u.role] || u.role}</p>}
           </div>
-          <div className={tile}>
+          <div className={cn(tile, wide)}>
             <span className={tileLabelCls}>
               <Mail className="h-3.5 w-3.5 text-orange-400" />
               Email
@@ -943,15 +944,23 @@ export function UserManagementClient({
                           </>
                         }
                         details={() => (
-                          <div className="space-y-3 px-4 pb-4 sm:px-5">
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl bg-zinc-950 px-4 py-3 text-xs font-medium text-zinc-300">
-                              <span className="inline-flex min-w-0 items-center gap-1.5"><Mail className="h-3.5 w-3.5 shrink-0 text-orange-500" aria-hidden="true" /><span className="truncate">{u.email}</span></span>
-                              {u.phone && <span className="inline-flex items-center gap-1.5 tabular-nums"><Phone className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" />{u.phone}</span>}
-                            </div>
+                          <div className="space-y-3 border-t border-orange-500/15 px-3 pb-3.5 pt-3 sm:px-4">
+                            {role === "STUDENT" && (
+                              <div className="flex flex-wrap gap-2">
+                                <a href={`mailto:${u.email}`} className="inline-flex min-h-10 min-w-0 max-w-full items-center gap-2 rounded-full border border-zinc-800 bg-white px-3.5 text-[13px] font-semibold text-zinc-200 shadow-[0_1px_2px_rgba(16,24,40,0.05)] active:scale-[0.98]">
+                                  <Mail className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" /><span className="truncate">{u.email}</span>
+                                </a>
+                                {u.phone && (
+                                  <a href={`tel:${u.phone}`} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-zinc-800 bg-white px-3.5 text-[13px] font-semibold tabular-nums text-zinc-200 shadow-[0_1px_2px_rgba(16,24,40,0.05)] active:scale-[0.98]">
+                                    <Phone className="h-4 w-4 text-orange-500" aria-hidden="true" />{u.phone}
+                                  </a>
+                                )}
+                              </div>
+                            )}
                             {role !== "STUDENT" && <div className="text-xs">{renderAssignment(u, role)}</div>}
-                            {u.role !== "ADMIN" && <div className="rounded-2xl bg-zinc-950 p-4">{renderExpanded(u, role)}</div>}
+                            {u.role !== "ADMIN" && renderExpanded(u, role)}
                             {u.role !== "ADMIN" ? (
-                              <div className="flex justify-end">{renderActions(u)}</div>
+                              <div className="flex justify-end border-t border-zinc-800/70 pt-3">{renderActions(u)}</div>
                             ) : (
                               u.email !== user.email && <div className="flex justify-end">{renderAdminActions(u)}</div>
                             )}
