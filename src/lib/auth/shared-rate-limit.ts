@@ -89,6 +89,11 @@ export async function checkSharedRateLimit(key: string, config: RateLimitConfig)
   }
 }
 
+/** A successful sign-in: its counted tries are forgiven (repeated sign-in / sign-out is never blocked). Never waited for. */
+export function forgiveSharedHits(key: string): void {
+  prisma.$executeRawUnsafe(`DELETE FROM "rate_limit_hits" WHERE "key" = $1`, key.slice(0, 300)).catch(() => {});
+}
+
 /** True when any of these limits is used up (every one is counted, one query each, in parallel). */
 export async function overSharedLimit(checks: [string, RateLimitConfig][]): Promise<boolean> {
   const results = await Promise.all(checks.map(([key, config]) => checkSharedRateLimit(key, config)));

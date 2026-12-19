@@ -34,8 +34,8 @@ function reloadRequests() {
 }
 /** Approver's screen open: a safety refresh this often while live… */
 const APPROVER_SAFETY_MS = 10 * 60_000;
-/** …and this often while the live connection is down */
-const APPROVER_DOWN_MS = 60_000;
+/** …and this often while the live connection is down (every approver's full reload each minute weighed on the server) */
+const APPROVER_DOWN_MS = 2 * 60_000;
 
 export function StoreHydrator({ user }: { user: StoreUser }) {
   const initialize = useAppStore((s) => s.initialize);
@@ -48,6 +48,15 @@ export function StoreHydrator({ user }: { user: StoreUser }) {
   // pass holders (students, faculty…) for "pass:<id>" — approved, rejected or
   // scanned shows at once instead of on the next 5-minute refresh.
   const approverLive = useOwnLive((changed) => {
+    // Reconnected (only "*"): every open screen catches up — at a random moment within 2 s, so a live
+    // blip does not make every signed-in person reload in the same instant
+    if (changed.length === 1 && changed[0] === "*") {
+      setTimeout(() => {
+        if (isApprover) void reloadRequests();
+        else void useAppStore.getState().refresh(true);
+      }, Math.random() * 2_000);
+      return;
+    }
     if (isApprover && (changed.includes("requests") || changed.includes("*"))) {
       void reloadRequests();
       return;

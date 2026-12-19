@@ -3138,4 +3138,5 @@ export const te: Record<string, string> = {
   "All left": "అందరూ వెళ్లారు",
   "Coolies still inside are not marked: only those who have gone out or left for the day.": "ఇంకా లోపల ఉన్న కూలీలను గుర్తించరు: బయటకు వెళ్లినవారు లేదా రోజుకు వెళ్లిపోయినవారు మాత్రమే.",
   "Already registered: use another.": "ఇప్పటికే నమోదైంది: వేరేది ఇవ్వండి.",
+  "Sign-in is busy right now. Try again in a moment.": "సైన్ ఇన్ ఇప్పుడు బిజీగా ఉంది. కొద్దిసేపటి తర్వాత మళ్ళీ ప్రయత్నించండి.",
 };

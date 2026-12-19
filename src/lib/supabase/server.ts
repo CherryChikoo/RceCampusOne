@@ -1,9 +1,20 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
-/** Supabase Auth calls (e.g. renewing an expired session) give up after 8 s instead of hanging */
-const timedFetch: typeof fetch = (input, init) =>
-  fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(8_000) });
+/**
+ * All of one request's Supabase Auth calls share one 8 s budget. The library retries a slow
+ * renewal for up to 30 s (8 s per try): a request (live-updates token, sign-in…) could wait that
+ * long. After the budget every further try fails at once.
+ */
+const AUTH_BUDGET_MS = 8_000;
+function budgetFetch(): typeof fetch {
+  const deadline = Date.now() + AUTH_BUDGET_MS;
+  return (input, init) => {
+    const left = deadline - Date.now();
+    if (left <= 0) return Promise.reject(new Error("Supabase Auth timed out"));
+    return fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(left) });
+  };
+}
 
 /** keepCookies: a failed renewal never removes the login cookies (Security: only Log out signs out) */
 export async function createServerSupabaseClient({ keepCookies = false }: { keepCookies?: boolean } = {}) {
@@ -13,7 +24,7 @@ export async function createServerSupabaseClient({ keepCookies = false }: { keep
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
-      global: { fetch: timedFetch },
+      global: { fetch: budgetFetch() },
       cookies: {
         getAll() {
           return cookieStore.getAll();

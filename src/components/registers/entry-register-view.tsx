@@ -310,15 +310,15 @@ export function EntryRegisterView({
       appliedNo.current = askedAt;
     };
     // A slow or dropped connection (weak mobile data when the gate is crowded): tried
-    // again by itself twice before anything is shown as an error
+    // again by itself once before anything is shown as an error (three tries could spin ~50 s)
     const tries = async <T,>(get: () => Promise<T>): Promise<T> => {
       for (let i = 0; ; i++) {
         try {
           return await get();
         } catch (err) {
           const passing = /Taking too long|No internet|Could not load|Something went wrong/.test((err as Error)?.message ?? "");
-          if (i >= 2 || !passing || no !== loadNo.current) throw err;
-          await new Promise((r) => setTimeout(r, i === 0 ? 1000 : 3000));
+          if (i >= 1 || !passing || no !== loadNo.current) throw err;
+          await new Promise((r) => setTimeout(r, 1000));
         }
       }
     };

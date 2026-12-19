@@ -67,10 +67,14 @@ export function loadGateData<T>(key: string, fetcher: () => Promise<T>, topics: 
   const startedAt = Date.now();
   // A request that never answers would hold this key forever (every screen joining a dead load):
   // after 45 s it counts as failed, so the screen shows its error / retries
+  let giveUp: ReturnType<typeof setTimeout> | undefined;
   const req = Promise.race([
     fetcher(),
-    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("The request took too long. Please try again.")), 45_000)),
+    new Promise<never>((_, reject) => {
+      giveUp = setTimeout(() => reject(new Error("The request took too long. Please try again.")), 45_000);
+    }),
   ])
+    .finally(() => clearTimeout(giveUp))
     .then((data) => {
       // An error answer ({ error }) is not kept: the next open asks again
       // An empty answer (null) is not kept either: a screen waiting on it would stay on its loading state
@@ -205,6 +209,13 @@ export function useGateData<T>(key: string | null, fetcher: () => Promise<T>, to
     setError(null);
     const same = ranKey.current === key;
     ranKey.current = key;
+    // Someone else's change (a live ping) with a copy already on screen: refreshed quietly within
+    // ~1 s, at a random moment — one guard's save used to make every open screen of every user ask
+    // the server in the same instant. The person's own saves refresh at once (forced elsewhere).
+    if (same && key && store.has(key)) {
+      const t = setTimeout(() => void run(false, true), Math.random() * 1_000);
+      return () => clearTimeout(t);
+    }
     void run(false, same);
     // `hasEntry`: a copy dropped while this screen is open (cleared elsewhere) is loaded again, not left on the loading state
   }, [run, key, changedNo, hasEntry]);

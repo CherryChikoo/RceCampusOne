@@ -166,7 +166,7 @@ export function NotificationBell({ showTest = true, listenOnly = false }: { show
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/notifications", { cache: "no-store", credentials: "include" });
+      const res = await fetch("/api/notifications", { cache: "no-store", credentials: "include", signal: AbortSignal.timeout(15_000) });
       if (!res.ok) return;
       const data = (await res.json()) as { items: Note[]; unread: number };
       const list = data.items ?? [];

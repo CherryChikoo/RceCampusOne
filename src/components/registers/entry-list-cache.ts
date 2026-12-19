@@ -30,7 +30,8 @@ const MAX_SHOW_AGE_MS = 10 * 60_000;
 const MAX_TRUSTED_AGE_MS = 60_000;
 /** Without live updates: fetched again when older than this */
 const MAX_UNTRUSTED_AGE_MS = 15_000;
-const REQUEST_TIMEOUT_MS = 15_000;
+// A list answers in well under a second; 10 s means something is wrong (shown, with Try again)
+const REQUEST_TIMEOUT_MS = 10_000;
 
 const cache = new Map<string, Hit>();
 const inFlight = new Map<string, { req: Promise<EntryListData>; at: number }>();

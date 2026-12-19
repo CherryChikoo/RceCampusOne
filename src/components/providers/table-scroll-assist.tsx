@@ -123,6 +123,13 @@ export function TableScrollAssist() {
         leaveTimer.current = null;
         return;
       }
+      // Still inside the table already helped: no layout reads at all
+      const cur = activeRef.current;
+      if (cur && e.target instanceof Node && cur.contains(e.target)) {
+        if (leaveTimer.current) clearTimeout(leaveTimer.current);
+        leaveTimer.current = null;
+        return;
+      }
       const el = wideTableOf(e.target);
       if (el) activate(el);
       else if (activeRef.current && !leaveTimer.current) leaveTimer.current = setTimeout(() => activate(null), 250);

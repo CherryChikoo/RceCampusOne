@@ -6,7 +6,7 @@ import { after } from "next/server";
 import { LOGGED_OUT_COOKIE } from "@/lib/supabase/middleware";
 import { AUTH_PROFILE_SELECT, getRoleDashboardPath, rememberProfile } from "@/lib/auth/helpers";
 import { checkRateLimit, resetRateLimit } from "@/lib/auth/rate-limiter";
-import { checkSharedRateLimit } from "@/lib/auth/shared-rate-limit";
+import { checkSharedRateLimit, forgiveSharedHits } from "@/lib/auth/shared-rate-limit";
 import { logger } from "@/lib/logger";
 import { LIMITS } from "@/lib/constants";
 import { createClient } from "@supabase/supabase-js";
@@ -77,6 +77,8 @@ export async function signIn(input: { email?: unknown; password?: unknown }): Pr
       logger.warn('Login failed', { error: error.message });
       // Could not reach the sign-in server (slow network, timeout): the password may be right
       const status = (error as { status?: number }).status;
+      // Supabase Auth busy (many sign-ins at once): not a wrong password
+      if (status === 429) return { error: "Sign-in is busy right now. Try again in a moment." };
       if (error.name === "AuthRetryableFetchError" || status === 0 || (typeof status === "number" && status >= 500)) {
         return { error: "Could not sign in. Check your connection and try again." };
       }
@@ -84,6 +86,7 @@ export async function signIn(input: { email?: unknown; password?: unknown }): Pr
     }
 
     resetRateLimit(`login:${ip}:${email}`);
+    forgiveSharedHits(`login-shared:${ip}:${email}`);
     // A sign-in right after a sign-out: the "just signed out" marker no longer applies
     try {
       (await cookies()).delete(LOGGED_OUT_COOKIE);

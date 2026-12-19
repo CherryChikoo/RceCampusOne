@@ -12,7 +12,7 @@ import { timeoutSignal } from "@/lib/timeout-signal";
 import { CampusOneLogo } from "@/components/ui/campus-one-logo";
 
 /** Signed in but the dashboard has not opened after this long: open it as a full page */
-const SIGNED_IN_FALLBACK_MS = 5_000;
+const SIGNED_IN_FALLBACK_MS = 12_000;
 
 type SignInResult = { error: string } | { redirectUrl: string };
 

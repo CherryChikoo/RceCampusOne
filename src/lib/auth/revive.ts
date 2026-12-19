@@ -45,6 +45,8 @@ export async function mintSessionFor(email: string): Promise<boolean> {
   try {
     const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
       auth: { autoRefreshToken: false, persistSession: false },
+      // Never hangs a guard's sign-in or list on a slow Supabase reply
+      global: { fetch: (input, init) => fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(6_000) }) },
     });
     const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
     const tokenHash = data?.properties?.hashed_token;

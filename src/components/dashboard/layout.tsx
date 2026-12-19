@@ -332,13 +332,10 @@ export function DashboardLayout({
   // Security and the Civil Supervisor: simple screens, the bottom bar is their navigation on every size
   const simpleBar = role === "SECURITY" || role === "CIVIL_SUPERVISOR";
   const isMobileNavRole = role === "STUDENT" || simpleBar;
-  // Staff sections whose page reads the browser store are pre-loaded in full (the
-  // page, not just its loading screen), so a tap opens them at once. Pages that
-  // load their own data on the server (see HEAVY_PAGE) are left
-  // to load when tapped: pre-loading them all at once competed with the
-  // dashboard's own data for database connections and slowed everything down.
-  const fullPrefetch = (href: string) =>
-    role !== "STUDENT" && !HEAVY_PAGE.test(href) ? true : undefined;
+  // Sections: only their page frame is pre-loaded (Next's default); the full page loads when the
+  // pointer rests on a section (warmNav) or on tap. Pre-loading every section in full made ~10 full
+  // server renders on EVERY page open of every staff member: with many people signed in the server
+  // was busy with pages nobody opened, and real pages and lists waited.
   // Security works from the bottom bar only (no sidebar / ☰ menu); Settings is the gear in the top bar
   const hasSidebar = navItems.length > 0 && !simpleBar;
   // Security's phone bar: 4 sections + the centre Scan button (Settings stays in the ☰ menu)
@@ -554,7 +551,6 @@ export function DashboardLayout({
                 <Link
                   href={item.href}
                   data-nav-href={item.href}
-                  prefetch={fullPrefetch(item.href)}
                   // Sections below the fold (never seen, so never pre-loaded) start loading the moment
                   // the pointer reaches them or a finger touches them
                   // Starts loading when the pointer rests on it (not while scrolling past), or on a tap / keyboard focus
@@ -840,8 +836,6 @@ export function DashboardLayout({
               <Link
                 key={item.href}
                 href={item.href}
-                // The whole page, not just its loading screen (see fullPrefetch)
-                prefetch={fullPrefetch(item.href)}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "relative flex min-w-0 flex-col items-center justify-center w-full h-full gap-0.5 px-0.5 transition-colors",
@@ -954,7 +948,6 @@ export const wardenNavItems: NavItem[] = [
  * Passes (and the old Activity paths, which redirect to it) and My Visitors open at
  * once and load in the browser, so they are pre-loaded like the rest.
  */
-const HEAVY_PAGE = /\/settings(\/|$)/;
 
 export const securityNavItems: NavItem[] = [
   // Home is the registers list; on phones "Scan QR" is the raised centre button

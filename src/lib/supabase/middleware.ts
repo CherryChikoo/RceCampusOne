@@ -2,9 +2,20 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { jwtVerify, createRemoteJWKSet, decodeProtectedHeader } from "jose";
 
-/** Supabase Auth calls (e.g. renewing an expired session) give up after 8 s instead of hanging */
-const timedFetch: typeof fetch = (input, init) =>
-  fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(8_000) });
+/**
+ * A session renewal gets RENEW_DEADLINE_MS in all. The Supabase library retries a slow renewal
+ * again and again for up to 30 s (each try waiting 8 s): every page / list / sign-in request waited
+ * behind it (the 20-50 s sign-in and frozen registers). Now each renewal has one deadline: tries
+ * after it fail at once, and the request goes on with the signed token (graceNet below).
+ */
+const RENEW_DEADLINE_MS = 4_000;
+function deadlineFetch(deadline: number): typeof fetch {
+  return (input, init) => {
+    const left = deadline - Date.now();
+    if (left <= 0) return Promise.reject(new Error("renewal timed out"));
+    return fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(left) });
+  };
+}
 
 /**
  * Identity headers forwarded to server components / actions.
@@ -78,7 +89,10 @@ const JWT_SECRET = process.env.SUPABASE_JWT_SECRET
   : null;
 const JWKS = createRemoteJWKSet(new URL(`${SUPABASE_URL}/auth/v1/.well-known/jwks.json`));
 const ISSUER = `${SUPABASE_URL}/auth/v1`;
-const REFRESH_MARGIN_S = 60;
+// Renewed here (shared by every request of this login) before the Supabase library would renew it
+// by itself (it does so 90 s before expiry, e.g. in /api/realtime/token): two renewals of one login
+// at once replaced its refresh token twice and bounced the person out
+const REFRESH_MARGIN_S = 120;
 
 /** Reads the (possibly chunked) Supabase session cookie and returns its access token. */
 function readAccessToken(request: NextRequest): string | null {
@@ -156,7 +170,8 @@ function isTransientAuthError(error: unknown): boolean {
   if (!error) return false;
   const e = error as { name?: string; status?: number; message?: string };
   if (e.name === "AuthRetryableFetchError") return true;
-  if (typeof e.status === "number" && (e.status === 0 || e.status >= 500)) return true;
+  // 429: Supabase Auth busy (rate limit) — not a refused login
+  if (typeof e.status === "number" && (e.status === 0 || e.status === 429 || e.status >= 500)) return true;
   return /fetch|network|timeout|timed out|abort|ECONN|ENOTFOUND|socket/i.test(e.message ?? "");
 }
 
@@ -178,7 +193,7 @@ function renewSession(request: NextRequest, key: string): Promise<Renewal> {
   if (running) return running;
   const cookies: Renewal["cookies"] = [];
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-    global: { fetch: timedFetch },
+    global: { fetch: deadlineFetch(Date.now() + RENEW_DEADLINE_MS) },
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -189,14 +204,40 @@ function renewSession(request: NextRequest, key: string): Promise<Renewal> {
     },
   });
   // getClaims() verifies the JWT signature and refreshes the session when needed.
-  const p: Promise<Renewal> = supabase.auth
+  const run: Promise<Renewal> = supabase.auth
     .getClaims()
     .then(({ data, error }) => ({ claims: (data?.claims as Record<string, unknown> | undefined) ?? null, error, cookies }))
     .catch((err: unknown) => ({ claims: null, error: err, cookies }));
+  // Never waits past the deadline (+ a moment for the answer), whatever the library does meanwhile
+  const p: Promise<Renewal> = Promise.race([
+    run,
+    new Promise<Renewal>((resolve) =>
+      setTimeout(() => resolve({ claims: null, error: Object.assign(new Error("renewal timed out"), { name: "AuthRetryableFetchError" }), cookies: [] }), RENEW_DEADLINE_MS + 500)
+    ),
+  ]);
   renewals.set(key, p);
   if (renewals.size > 500) renewals.delete(renewals.keys().next().value!);
   p.finally(() => setTimeout(() => renewals.get(key) === p && renewals.delete(key), RENEWAL_SHARE_MS));
   return p;
+}
+
+/**
+ * Pages / routes that never need a renewed login: the sign-in page and its request, the version /
+ * health checks the app sends when a tab returns, the phone-alert worker, crons, the visitor form.
+ * An old login cookie there is only checked locally (no Supabase call), so they never wait.
+ */
+function skipsRenewal(pathname: string): boolean {
+  return (
+    pathname === "/login" ||
+    pathname === "/api/auth/login" ||
+    pathname === "/api/health" ||
+    pathname === "/api/version" ||
+    pathname === "/sw.js" ||
+    pathname === "/manifest.webmanifest" ||
+    pathname.startsWith("/api/cron/") ||
+    pathname.startsWith("/v/") ||
+    pathname.startsWith("/api/visit/")
+  );
 }
 
 function isPublicPath(pathname: string): boolean {
@@ -291,7 +332,7 @@ export async function updateSession(request: NextRequest) {
       if (token) user = await verifyLocally(token);
     }
 
-    if (!user) {
+    if (!user && !skipsRenewal(pathname)) {
       // Shared with any other request renewing this same login right now
       const renewal = await renewSession(request, authCookieKey);
       const { error } = renewal;
