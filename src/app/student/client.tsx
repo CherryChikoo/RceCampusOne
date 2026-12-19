@@ -1067,15 +1067,15 @@ function PermissionFormView({
           {(() => {
             const d =
               requestType === "ENTRY"
-                ? { Icon: LogIn, name: "Entry pass", line: "Coming into campus", sub: "Checked at the gate when you arrive", tag: "IN", wash: "from-emerald-500/[0.13] via-emerald-400/[0.05]", chip: "from-[#34d399] via-[#16a34a] to-[#15803d] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(21,128,61,0.65)]", tagCls: "from-emerald-500 to-emerald-700", mark: "text-emerald-600/[0.07]", text: "text-emerald-700" }
+                ? { Icon: LogIn, name: "Entry pass", line: "Coming into campus", sub: "Checked at the gate when you arrive", tag: "IN", wash: "from-emerald-500/[0.13] via-emerald-400/[0.05]", chip: "from-[#34d399] via-[#16a34a] to-[#15803d] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(21,128,61,0.65)]", tagCls: "from-emerald-500 to-emerald-700", mark: "text-emerald-600 opacity-[0.07]", text: "text-emerald-700" }
                 : requestType === "HOSTEL"
-                ? { Icon: BedDouble, name: "Hostel pass", line: "College to hostel", sub: "Checked at the gate", tag: "HOSTEL", wash: "from-sky-500/[0.13] via-sky-400/[0.05]", chip: "from-[#7dd3fc] via-[#0ea5e9] to-[#0369a1] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(3,105,161,0.65)]", tagCls: "from-sky-500 to-sky-700", mark: "text-sky-600/[0.07]", text: "text-sky-700" }
-                : { Icon: LogOut, name: "Exit pass", line: "Going out of campus", sub: "Checked at the gate as you leave", tag: "OUT", wash: "from-orange-500/[0.14] via-orange-400/[0.05]", chip: "from-[#ff8a75] via-[#ff5a43] to-[#d23420] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(224,68,42,0.7)]", tagCls: "from-[#ff6a55] to-[#d23420]", mark: "text-orange-600/[0.07]", text: "text-[#c2410c]" };
+                ? { Icon: BedDouble, name: "Hostel pass", line: "College to hostel", sub: "Checked at the gate", tag: "HOSTEL", wash: "from-sky-500/[0.13] via-sky-400/[0.05]", chip: "from-[#7dd3fc] via-[#0ea5e9] to-[#0369a1] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(3,105,161,0.65)]", tagCls: "from-sky-500 to-sky-700", mark: "text-sky-600 opacity-[0.07]", text: "text-sky-700" }
+                : { Icon: LogOut, name: "Exit pass", line: "Going out of campus", sub: "Checked at the gate as you leave", tag: "OUT", wash: "from-orange-500/[0.14] via-orange-400/[0.05]", chip: "from-[#ff8a75] via-[#ff5a43] to-[#d23420] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_26px_-10px_rgba(224,68,42,0.7)]", tagCls: "from-[#ff6a55] to-[#d23420]", mark: "text-orange-600 opacity-[0.07]", text: "text-[#c2410c]" };
             return (
               <div className="relative -mx-4 -mt-4 mb-4 overflow-hidden rounded-t-3xl px-4 pb-6 pt-5 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
                 {/* The colour wash fades away at the bottom, so the header melts into the form (no line, no edge) */}
                 <div ref={washRef} aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-gradient-to-br to-transparent [mask-image:linear-gradient(to_bottom,black_45%,transparent)] ${d.wash}`} />
-                {/* Faint big icon on the right: the pass's mark, like a watermark on a ticket */}
+                {/* Faint big icon on the right: the pass's mark, like a watermark on a ticket; faded as one piece so crossing lines do not darken */}
                 <d.Icon aria-hidden="true" className={`pointer-events-none absolute -right-3 -top-3 h-28 w-28 rotate-[-12deg] ${d.mark}`} strokeWidth={1.5} />
                 <div ref={headRef} className="relative flex min-w-0 items-center gap-4">
                   <span className={`relative flex h-14 w-14 shrink-0 items-center justify-center rounded-[1.1rem] bg-gradient-to-br text-white ring-4 ring-white/70 ${d.chip}`}>
